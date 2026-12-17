@@ -9,6 +9,8 @@
 
 品牌主张：**会交易的智能，但控制权在你手里。**
 
+社区：[Discord](https://discord.gg/8BNrmryDQ3) · [Telegram](https://t.me/strand_dev_community)
+
 ---
 
 ## 1. 产生了什么价值

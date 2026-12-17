@@ -10,8 +10,11 @@ export function SiteFooter({ language }: { language: Language }) {
     OFFICIAL_LINKS.twitter
       ? { label: 'X / Twitter ↗', href: OFFICIAL_LINKS.twitter }
       : null,
+    OFFICIAL_LINKS.discord
+      ? { label: 'Discord ↗', href: OFFICIAL_LINKS.discord }
+      : null,
     OFFICIAL_LINKS.telegram
-      ? { label: 'Community ↗', href: OFFICIAL_LINKS.telegram }
+      ? { label: 'Telegram ↗', href: OFFICIAL_LINKS.telegram }
       : null,
   ].filter(Boolean) as { label: string; href: string }[]
 

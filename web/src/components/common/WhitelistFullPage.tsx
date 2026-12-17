@@ -95,7 +95,7 @@ export function WhitelistFullPage({ onBack }: WhitelistFullPageProps) {
                 RETURN TO LOGIN
               </button>
 
-              <div className="grid grid-cols-2 gap-3 mt-4">
+              <div className="grid grid-cols-3 gap-3 mt-4">
                 {OFFICIAL_LINKS.twitter ? (
                   <a
                     href={OFFICIAL_LINKS.twitter}
@@ -107,6 +107,17 @@ export function WhitelistFullPage({ onBack }: WhitelistFullPageProps) {
                     Updates
                   </a>
                 ) : null}
+                {OFFICIAL_LINKS.discord ? (
+                  <a
+                    href={OFFICIAL_LINKS.discord}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-2 py-2 border border-strand-border bg-strand-bg hover:bg-strand-bg-deeper text-strand-text-muted hover:text-strand-text transition-colors text-[10px] uppercase"
+                  >
+                    <Send className="w-3 h-3" />
+                    Discord
+                  </a>
+                ) : null}
                 {OFFICIAL_LINKS.telegram ? (
                   <a
                     href={OFFICIAL_LINKS.telegram}
@@ -115,7 +126,7 @@ export function WhitelistFullPage({ onBack }: WhitelistFullPageProps) {
                     className="flex items-center justify-center gap-2 py-2 border border-strand-border bg-strand-bg hover:bg-strand-bg-deeper text-strand-text-muted hover:text-strand-text transition-colors text-[10px] uppercase"
                   >
                     <Send className="w-3 h-3" />
-                    Support
+                    Telegram
                   </a>
                 ) : null}
               </div>

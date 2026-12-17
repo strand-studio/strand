@@ -337,8 +337,11 @@ export default function HeaderBar({
                     OFFICIAL_LINKS.twitter
                       ? { name: 'X / Twitter', href: OFFICIAL_LINKS.twitter }
                       : null,
+                    OFFICIAL_LINKS.discord
+                      ? { name: 'Discord', href: OFFICIAL_LINKS.discord }
+                      : null,
                     OFFICIAL_LINKS.telegram
-                      ? { name: 'Community', href: OFFICIAL_LINKS.telegram }
+                      ? { name: 'Telegram', href: OFFICIAL_LINKS.telegram }
                       : null,
                   ]
                     .filter(Boolean)

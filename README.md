@@ -6,6 +6,8 @@ Open-source, **self-hosted AI trading terminal**. Run the console and API on you
 
 **Intelligence that can trade. Control that stays yours.**
 
+[Discord](https://discord.gg/8BNrmryDQ3) · [Telegram](https://t.me/strand_dev_community) · [GitHub](https://github.com/Strand/strand)
+
 | You want to… | Go to |
 |--------------|--------|
 | Browse multi-exchange perps / symbol detail | **Markets** (no login) |

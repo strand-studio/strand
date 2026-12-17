@@ -93,7 +93,7 @@ export function PricingPage() {
         copy(language, '基础邮件 / 社区支持', 'Basic email / community support', 'Dukungan email / komunitas dasar'),
       ],
       cta: copy(language, '加入候补 / 社区', 'Join waitlist / community', 'Gabung waitlist / komunitas'),
-      href: OFFICIAL_LINKS.telegram || ROUTES.register,
+      href: OFFICIAL_LINKS.discord || OFFICIAL_LINKS.telegram || ROUTES.register,
       featured: true,
       note: copy(
         language,

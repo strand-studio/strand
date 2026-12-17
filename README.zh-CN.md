@@ -6,6 +6,8 @@
 
 **会交易的智能，但控制权在你手里。**
 
+[Discord](https://discord.gg/8BNrmryDQ3) · [Telegram](https://t.me/strand_dev_community) · [GitHub](https://github.com/Strand/strand)
+
 | 你想… | 去哪 |
 |------|------|
 | 看多所永续行情 / 标的详情 | **Markets**（无需登录） |

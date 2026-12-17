@@ -125,12 +125,22 @@ export function FAQLayout() {
                 GitHub
               </a>
             ) : null}
+            {OFFICIAL_LINKS.discord ? (
+              <a
+                href={OFFICIAL_LINKS.discord}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-lg bg-strand-gold px-5 py-2.5 font-sans text-xs font-bold tracking-normal text-white hover:bg-strand-accent"
+              >
+                {t('helpDiscordCta', language)}
+              </a>
+            ) : null}
             {OFFICIAL_LINKS.telegram ? (
               <a
                 href={OFFICIAL_LINKS.telegram}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-lg bg-strand-gold px-5 py-2.5 font-sans text-xs font-bold tracking-normal text-white hover:bg-strand-accent"
+                className="rounded-lg border border-strand-border bg-strand-bg-deeper px-5 py-2.5 font-sans text-xs font-bold tracking-normal text-strand-text hover:border-strand-gold/40"
               >
                 {t('helpTelegramCta', language)}
               </a>
