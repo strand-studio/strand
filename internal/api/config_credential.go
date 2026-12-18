@@ -65,7 +65,7 @@ func buildCredentialAIClient(in modelCredentialInput) (mcp.AIClient, error) {
 	}
 	apiKey := strings.TrimSpace(in.APIKey)
 	if apiKey == "" {
-		return nil, fmt.Errorf("API key / wallet key required")
+		return nil, fmt.Errorf("API key required")
 	}
 
 	var client mcp.AIClient
@@ -79,12 +79,7 @@ func buildCredentialAIClient(in modelCredentialInput) (mcp.AIClient, error) {
 	}
 
 	baseURL, model := resolveAIEndpoint(provider, in.CustomAPIURL, in.CustomModelName)
-	switch provider {
-	case "claw402":
-		client.SetAPIKey(apiKey, "", model)
-	default:
-		client.SetAPIKey(apiKey, baseURL, model)
-	}
+	client.SetAPIKey(apiKey, baseURL, model)
 	if setter, ok := client.(interface{ SetTimeout(time.Duration) }); ok {
 		// Credential probes can be slow behind an outbound proxy.
 		setter.SetTimeout(45 * time.Second)
@@ -235,19 +230,12 @@ func annotateAINetworkError(err error, baseURL string) error {
 }
 
 // testModelCredentials verifies credentials without persisting them.
-// Claw402 only validates the EVM private key (users may save and fund later).
 // OpenAI-compatible providers use GET /models; others issue a tiny completion.
 func testModelCredentials(in modelCredentialInput) error {
 	provider := strings.ToLower(strings.TrimSpace(in.Provider))
 	apiKey := strings.TrimSpace(in.APIKey)
 	if apiKey == "" {
-		return fmt.Errorf("API key / wallet key required")
-	}
-	if provider == "claw402" {
-		if _, err := addressFromPrivateKey(apiKey); err != nil {
-			return fmt.Errorf("invalid Claw402 wallet key: %w", err)
-		}
-		return nil
+		return fmt.Errorf("API key required")
 	}
 
 	baseURL, _ := resolveAIEndpoint(provider, in.CustomAPIURL, in.CustomModelName)

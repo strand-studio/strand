@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -20,7 +19,6 @@ import (
 	"strand/internal/store"
 	"strand/internal/trader/types"
 
-	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/gin-gonic/gin"
 )
 
@@ -186,83 +184,6 @@ func (s *Service) consolePlanningPreferencesPut(c *gin.Context) {
 	writeJSON(c, http.StatusOK, gin.H{"text": body.Text})
 }
 
-func (s *Service) consolePlanningSetupWallet(c *gin.Context) {
-	userID := currentUserID(c)
-	st := s.eng.Store()
-	if st == nil {
-		writeErr(c, http.StatusServiceUnavailable, errStoreUnavailable)
-		return
-	}
-
-	if c.Request.Method == http.MethodPost {
-		var body struct {
-			ModelID string `json:"model_id"`
-		}
-		_ = c.ShouldBindJSON(&body)
-		modelID, address, _, enabled, found := s.findClaw402Model(userID)
-		if found {
-			if !enabled && modelID != "" {
-				_ = st.AIModel().UpdateWithName(userID, modelID, "Claw402", true, "", "", beginnerDefaultModel)
-			}
-		} else {
-			// Create a fee wallet the same way beginner onboarding does.
-			pk, err := crypto.GenerateKey()
-			if err != nil {
-				writeErr(c, http.StatusInternalServerError, err)
-				return
-			}
-			priv := "0x" + hex.EncodeToString(crypto.FromECDSA(pk))
-			address = crypto.PubkeyToAddress(pk.PublicKey).Hex()
-			if err := st.AIModel().UpdateWithName(
-				userID, "claw402", "Claw402", true, priv, "", beginnerDefaultModel,
-			); err != nil {
-				writeErr(c, http.StatusInternalServerError, err)
-				return
-			}
-			modelID, address, _, _, found = s.findClaw402Model(userID)
-			if !found {
-				writeErr(c, http.StatusInternalServerError, errors.New("failed to persist Claw402 fee wallet"))
-				return
-			}
-		}
-		_ = body
-		bal, status := cachedBaseUSDCBalance(address)
-		writeJSON(c, http.StatusOK, gin.H{
-			"found":          true,
-			"enabled":        true,
-			"address":        address,
-			"model_id":       modelID,
-			"chain":          "base",
-			"asset":          "USDC",
-			"balance_usdc":   bal,
-			"balance_status": status,
-		})
-		return
-	}
-
-	modelID, address, _, enabled, found := s.findClaw402Model(userID)
-	if !found {
-		writeJSON(c, http.StatusOK, gin.H{
-			"found":          false,
-			"enabled":        false,
-			"chain":          "base",
-			"asset":          "USDC",
-			"balance_status": "unavailable",
-		})
-		return
-	}
-	bal, status := cachedBaseUSDCBalance(address)
-	writeJSON(c, http.StatusOK, gin.H{
-		"found":          true,
-		"enabled":        enabled,
-		"address":        address,
-		"model_id":       modelID,
-		"chain":          "base",
-		"asset":          "USDC",
-		"balance_usdc":   bal,
-		"balance_status": status,
-	})
-}
 
 func (s *Service) consolePlanningMarkets(c *gin.Context) {
 	venue := normalizeExchangeQuery(c.DefaultQuery("venue", "binance"))
@@ -355,11 +276,11 @@ func (s *Service) consolePlanningMarkets(c *gin.Context) {
 func (s *Service) consolePlanningAI500(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 25*time.Second)
 	defer cancel()
-	// Paid Claw402 AI500 feed is not wired; expose Binance volume board as a
+	// The AI500 feed needs a paid data gateway that is not shipped; expose Binance volume board as a
 	// usable long-candidate shortcut with an explicit proxy source.
 	coins := make([]gin.H, 0)
 	source := "binance_volume_proxy"
-	message := "Claw402 AI500 paid feed is not wired; showing Binance USDT perpetual volume leaders as a temporary shortcut."
+	message := "AI500 feed is unavailable without a paid data gateway; showing Binance USDT perpetual volume leaders as a temporary shortcut."
 	if market.SupportsLiveCEXBoard("binance") {
 		live, err := market.FetchCEXBoard(ctx, "binance", 80)
 		if err != nil {

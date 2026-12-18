@@ -26,20 +26,20 @@ func (MessagingWorkspace) TableName() string { return "messaging_workspaces" }
 
 // MessagingChannel is one social platform binding (chat and/or alerts).
 type MessagingChannel struct {
-	ID             string                 `gorm:"primaryKey;size:64" json:"id"`
-	UserID         string                 `gorm:"index;size:64;not null" json:"user_id"`
-	Name           string                 `gorm:"size:128;not null" json:"name"`
-	PlatformType   string                 `gorm:"index;size:64;not null" json:"platform_type"`
-	Credentials    crypto.EncryptedString `gorm:"type:text" json:"-"`
-	ChatEnabled    bool                   `gorm:"not null;default:true" json:"chat_enabled"`
-	AlertsEnabled  bool                   `gorm:"not null;default:true" json:"alerts_enabled"`
-	Enabled        bool                   `gorm:"not null;default:true" json:"enabled"`
-	AllowFrom      string                 `gorm:"size:512;default:''" json:"allow_from"`
-	BoundPeer      string                 `gorm:"size:256;default:''" json:"bound_peer"`
-	Status         string                 `gorm:"size:32;default:'stopped'" json:"status"`
-	LastError      string                 `gorm:"type:text" json:"last_error,omitempty"`
-	CreatedAt      time.Time              `json:"created_at"`
-	UpdatedAt      time.Time              `json:"updated_at"`
+	ID            string                 `gorm:"primaryKey;size:64" json:"id"`
+	UserID        string                 `gorm:"index;size:64;not null" json:"user_id"`
+	Name          string                 `gorm:"size:128;not null" json:"name"`
+	PlatformType  string                 `gorm:"index;size:64;not null" json:"platform_type"`
+	Credentials   crypto.EncryptedString `gorm:"type:text" json:"-"`
+	ChatEnabled   bool                   `gorm:"not null;default:true" json:"chat_enabled"`
+	AlertsEnabled bool                   `gorm:"not null;default:true" json:"alerts_enabled"`
+	Enabled       bool                   `gorm:"not null;default:true" json:"enabled"`
+	AllowFrom     string                 `gorm:"size:512;default:''" json:"allow_from"`
+	BoundPeer     string                 `gorm:"size:256;default:''" json:"bound_peer"`
+	Status        string                 `gorm:"size:32;default:'stopped'" json:"status"`
+	LastError     string                 `gorm:"type:text" json:"last_error,omitempty"`
+	CreatedAt     time.Time              `json:"created_at"`
+	UpdatedAt     time.Time              `json:"updated_at"`
 }
 
 func (MessagingChannel) TableName() string { return "messaging_channels" }

@@ -353,8 +353,8 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
           toast.error(detail)
           if (preflight) {
             const target = primarySetupTarget(preflight)
-            if (target === 'claw402') {
-              navigate(`${ROUTES.welcome}?deposit=1`)
+            if (target === 'ai-model') {
+              goConfigureModel()
             } else if (target === 'hyperliquid') {
               goConfigureExchange(null, 'hyperliquid')
             } else if (target === 'exchange') {
@@ -409,8 +409,8 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
     const setupTarget = searchParams.get('setup')
     if (!setupTarget) return
 
-    if (setupTarget === 'claw402') {
-      navigate(`${ROUTES.welcome}?deposit=1`)
+    if (setupTarget === 'ai-model') {
+      goConfigureModel()
     } else if (setupTarget === 'hyperliquid') {
       const existing = allExchanges?.find(
         (exchange) =>
@@ -453,7 +453,7 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
       isLoggedIn={Boolean(user && token)}
       language={language}
       onRefresh={refreshLaunchState}
-      onOpenClaw402Config={() => navigate(`${ROUTES.welcome}?deposit=1`)}
+      onOpenModelConfig={() => goConfigureModel()}
       onOpenHyperliquidConfig={() => {
         const existing = allExchanges?.find(
           (exchange) =>

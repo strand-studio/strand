@@ -42,10 +42,6 @@ export interface SystemStatus {
   last_order_error_at?: string
   last_order_error_symbol?: string
   last_order_error_action?: string
-  /** Claw402 AI fee wallet health, observed by the run loop. */
-  ai_wallet_status?: 'ok' | 'low' | 'empty' | 'unknown'
-  ai_wallet_balance_usdc?: number
-  ai_wallet_checked_at?: string
 }
 
 export interface AccountInfo {

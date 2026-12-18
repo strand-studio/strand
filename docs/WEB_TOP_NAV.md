@@ -91,7 +91,7 @@
 
 ```
 落地页 → 注册 / 登录
-  → Autopilot：绑 AI（Claw402）+ 交易所，Preflight 绿灯后启动
+  → Autopilot：绑 AI（自带 API Key）+ 交易所，Preflight 绿灯后启动
   → Portfolio：看权益、持仓、决策；必要时暂停
   → Trade：手动确认计划再下单
   → Strategy：调硬闸与方向板规则

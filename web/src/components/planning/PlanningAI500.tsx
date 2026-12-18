@@ -12,18 +12,12 @@ export function PlanningAI500({
   onSelect,
   disabled,
   selected,
-  walletReady = true,
-  walletChecking = false,
-  onSetup,
   onMarkets,
 }: {
   venue: string
   onSelect: (symbol: string) => void
   disabled: boolean
   selected?: string
-  walletReady?: boolean
-  walletChecking?: boolean
-  onSetup?: () => void
   onMarkets?: (symbols: string[]) => void
 }) {
   const [board, setBoard] = useState<Board | null>(null)
@@ -32,7 +26,7 @@ export function PlanningAI500({
   const [search, setSearch] = useState('')
   const [revision, setRevision] = useState(0)
   useEffect(() => {
-    if (venue !== 'binance' || !walletReady) return
+    if (venue !== 'binance') return
     let current = true
     setLoading(true)
     setError('')
@@ -59,7 +53,7 @@ export function PlanningAI500({
     return () => {
       current = false
     }
-  }, [venue, revision, walletReady, onMarkets])
+  }, [venue, revision, onMarkets])
   if (venue !== 'binance') return null
   const coins =
     board?.coins.filter((v) =>
@@ -71,10 +65,10 @@ export function PlanningAI500({
         <b>AI500</b>
         <small>
           {board?.source === 'binance_volume_proxy'
-            ? 'Temporary Binance volume leaders · AI500 paid feed not wired'
+            ? 'Binance volume leaders · AI500 feed unavailable without a paid data gateway'
             : board?.source === 'unavailable'
               ? 'AI500 unavailable'
-              : 'Claw402 paid data · cached 5 min'}
+              : 'AI500 · cached 5 min'}
         </small>
         <small>Long entries · market or pullback opportunities</small>
         <input
@@ -84,27 +78,15 @@ export function PlanningAI500({
           onChange={(e) => setSearch(e.target.value)}
         />
         <button
-          disabled={loading || disabled || !walletReady}
+          disabled={loading || disabled}
           onClick={() => setRevision((v) => v + 1)}
         >
           Refresh list
         </button>
       </div>
-      {!walletReady && (
-        <div className="planning-ai500-setup">
-          <span>
-            {walletChecking
-              ? 'Checking AI wallet…'
-              : 'Enable your AI fee wallet to load AI500 shortcuts.'}
-          </span>
-          {!walletChecking && onSetup && (
-            <button onClick={onSetup}>Set up AI wallet</button>
-          )}
-        </div>
-      )}
       {loading && <p role="status">Loading AI500…</p>}
       {error && <p role="alert">{error}</p>}
-      {walletReady && !loading && !error && board && (
+      {!loading && !error && board && (
         <>
           <div className="planning-ai500-symbols">
             {coins.map((v) => (

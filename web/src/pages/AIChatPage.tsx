@@ -16,6 +16,7 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { t } from '../i18n/translations'
 import { ROUTES } from '../router/paths'
 import { pickPreferredModel, selectableResources } from '../lib/preferredModel'
+import { isBYOKModel } from '../lib/launch/resolve'
 import './AIChatPage.css'
 
 type Bubble =
@@ -137,7 +138,9 @@ export function AIChatPage() {
   const enabledModels = useMemo(
     () =>
       selectableResources(
-        (models || []).filter((m) => m.enabled && (m.has_api_key || m.apiKey))
+        (models || []).filter(
+          (m) => m.enabled && (m.has_api_key || m.apiKey) && isBYOKModel(m)
+        )
       ),
     [models]
   )
@@ -526,7 +529,7 @@ export function AIChatPage() {
                       {t('aiChatOpenConfig', language)}
                     </Link>
                   </li>
-                  <li>{t('aiChatAddClaw402', language)}</li>
+                  <li>{t('aiChatAddModelKey', language)}</li>
                   <li>{t('aiChatReturnRefresh', language)}</li>
                 </ol>
                 <button type="button" onClick={() => void mutateModels()}>

@@ -14,7 +14,7 @@ import (
 	"strand/internal/store"
 )
 
-func TestMainPath_RegisterOnboardingPreflightKeys(t *testing.T) {
+func TestMainPath_RegisterBYOKPreflightKeys(t *testing.T) {
 	auth.SetJWTSecret("test-secret-mainpath-0123456789")
 
 	dir := t.TempDir()
@@ -51,35 +51,15 @@ func TestMainPath_RegisterOnboardingPreflightKeys(t *testing.T) {
 
 	authHeader := "Bearer " + reg.Token
 
-	// beginner onboarding creates claw402 wallet
-	req = httptest.NewRequest(http.MethodPost, "/api/onboarding/beginner", nil)
-	req.Header.Set("Authorization", authHeader)
-	w = httptest.NewRecorder()
-	r.ServeHTTP(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("onboarding status=%d body=%s", w.Code, w.Body.String())
+	// BYOK: user binds their own provider API key
+	if err := st.AIModel().UpdateWithName(reg.UserID, "deepseek", "DeepSeek", true, "sk-test-byok", "", ""); err != nil {
+		t.Fatalf("create byok model: %v", err)
 	}
-	var onboard map[string]any
-	if err := json.Unmarshal(w.Body.Bytes(), &onboard); err != nil {
-		t.Fatal(err)
+	models, err := st.AIModel().List(reg.UserID)
+	if err != nil || len(models) == 0 {
+		t.Fatalf("list models: %v (n=%d)", err, len(models))
 	}
-	if onboard["ready"] != true {
-		t.Fatalf("onboarding not ready: %#v", onboard)
-	}
-	addr, _ := onboard["address"].(string)
-	modelID, _ := onboard["configured_model_id"].(string)
-	if addr == "" || modelID == "" {
-		t.Fatalf("missing wallet fields: %#v", onboard)
-	}
-
-	// current wallet
-	req = httptest.NewRequest(http.MethodGet, "/api/onboarding/beginner/current", nil)
-	req.Header.Set("Authorization", authHeader)
-	w = httptest.NewRecorder()
-	r.ServeHTTP(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("current wallet status=%d body=%s", w.Code, w.Body.String())
-	}
+	modelID := models[0].ID
 
 	// preflight without exchange → failed with checks
 	preBody := `{"ai_model_id":"` + modelID + `","exchange_id":"","strategy_id":""}`

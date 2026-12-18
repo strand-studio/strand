@@ -24,15 +24,6 @@ export type ResourceAgent = ResourceHealthFields & {
   agent_type?: string
 }
 
-export type ResourcesUsageClaw402 = {
-  wallet_address?: string
-  balance_usdc?: string
-  balance_status?: 'ready' | 'empty' | 'unknown' | string
-  est_daily_usd?: number
-  est_runway_days?: number
-  model_hint?: string
-}
-
 export type ResourcesUsageBucket = {
   usd?: number
   calls?: number
@@ -50,7 +41,6 @@ export type ResourcesUsageSpend = {
 }
 
 export type ResourcesUsage = {
-  claw402?: ResourcesUsageClaw402
   spend?: ResourcesUsageSpend
 }
 
@@ -63,8 +53,6 @@ export type ResourcesOverview = {
         enabled?: boolean
         provider?: string
         customModelName?: string
-        balance_usdc?: string
-        balance_status?: string
         spend_today_usd?: number
         spend_today_calls?: number
         spend_week_usd?: number

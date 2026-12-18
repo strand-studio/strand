@@ -46,19 +46,19 @@ func defaultPlanningPlugins() []planningPluginManifest {
 		{
 			ID:          "hyperdata_cost",
 			Name:        "Cost and liquidation",
-			Description: "Claw402 / Vergex holder cost and liquidation heatmap (Hyperliquid).",
+			Description: "Vergex holder cost and liquidation heatmap (Hyperliquid; unavailable without a paid data gateway).",
 			Enabled:     false,
 		},
 		{
 			ID:          "hyperdata_profit",
 			Name:        "Direction leaders",
-			Description: "Claw402 / Vergex direction-change leaders (proxy ranking for Trade).",
+			Description: "Vergex direction-change leaders (proxy ranking for Trade; unavailable without a paid data gateway).",
 			Enabled:     false,
 		},
 		{
 			ID:          "hyperdata_winrate",
 			Name:        "Holder win rate",
-			Description: "Claw402 / Vergex holder win-rate map (Hyperliquid).",
+			Description: "Vergex holder win-rate map (Hyperliquid; unavailable without a paid data gateway).",
 			Enabled:     false,
 		},
 	}
@@ -149,7 +149,7 @@ func (s *Service) consolePlanningPluginData(c *gin.Context) {
 			return
 		}
 		metrics := []gin.H{}
-		notice := "Public market data · not a paid Claw402 read."
+		notice := "Public market data · free exchange feed."
 		if plugin == "funding" {
 			metrics = append(metrics, gin.H{
 				"key": "funding_rate", "label": "Funding rate",
@@ -189,15 +189,11 @@ func (s *Service) consolePlanningPluginData(c *gin.Context) {
 			return
 		}
 		client, err := s.resolveVergexClient(userID)
-		if err != nil {
-			writeErr(c, http.StatusBadGateway, err)
-			return
-		}
-		if client == nil {
+		if err != nil || client == nil {
 			writeJSON(c, http.StatusOK, gin.H{
 				"plugin": plugin, "venue": venue, "symbol": symbol,
 				"source": "unavailable", "observed": now,
-				"notice":  "Configure a Claw402 fee wallet to unlock Vergex holder analytics.",
+				"notice":  "Vergex holder analytics are unavailable without a paid data gateway.",
 				"metrics": []any{},
 			})
 			return
@@ -320,7 +316,7 @@ func adaptVergexHeatmap(raw json.RawMessage) (gin.H, error) {
 	}
 	return gin.H{
 		"source": "vergex",
-		"notice": "Vergex cost / liquidation heatmap via Claw402.",
+		"notice": "Vergex cost / liquidation heatmap.",
 		"metrics": []gin.H{
 			{"key": "long_cost", "label": "Long cost total", "value": strconv.FormatFloat(totalLong, 'f', 2, 64), "unit": "USDC"},
 			{"key": "short_cost", "label": "Short cost total", "value": strconv.FormatFloat(totalShort, 'f', 2, 64), "unit": "USDC"},
@@ -395,7 +391,7 @@ func adaptVergexWinrate(raw json.RawMessage) (gin.H, error) {
 	}
 	return gin.H{
 		"source": "vergex",
-		"notice": "Vergex holder win-rate map via Claw402.",
+		"notice": "Vergex holder win-rate map.",
 		"metrics": []gin.H{
 			{"key": "cells", "label": "Cells", "value": strconv.Itoa(len(cells)), "unit": "count"},
 			{"key": "mark", "label": "Mark", "value": strconv.FormatFloat(mark, 'f', -1, 64), "unit": "USDC"},

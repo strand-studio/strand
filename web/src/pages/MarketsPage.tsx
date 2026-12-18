@@ -466,18 +466,18 @@ export function MarketsPage() {
                 <p className="markets-side-empty">
                   {text(
                     language,
-                    '登录后可查看 Claw402 / Vergex 方向排行。',
-                    'Sign in to load Claw402 / Vergex direction ranks.',
-                    'Masuk untuk melihat peringkat arah Claw402 / Vergex.'
+                    '登录后可查看 Vergex 方向排行。',
+                    'Sign in to load Vergex direction ranks.',
+                    'Masuk untuk melihat peringkat arah Vergex.'
                   )}
                 </p>
               ) : (direction?.items || []).length === 0 ? (
                 <p className="markets-side-empty">
                   {text(
                     language,
-                    '暂无方向数据（需配置 Claw402）。',
-                    'No direction data yet (Claw402 required).',
-                    'Belum ada data arah (perlu Claw402).'
+                    '暂无方向数据（Vergex 数据源暂不可用）。',
+                    'No direction data yet (Vergex feed unavailable).',
+                    'Belum ada data arah (feed Vergex tidak tersedia).'
                   )}
                 </p>
               ) : (

@@ -340,7 +340,7 @@ func normalizeCoinSourceType(value string) string {
 		return "oi_low"
 	case strings.Contains(compact, "hyperrank"):
 		return "hyper_rank"
-	case strings.Contains(compact, "vergex") || strings.Contains(compact, "claw402") || strings.Contains(compact, "dynamicranking") || strings.Contains(value, "dynamic board") || strings.Contains(value, "gainers board") || strings.Contains(value, "signal board"):
+	case strings.Contains(compact, "vergex") || strings.Contains(compact, "dynamicranking") || strings.Contains(value, "dynamic board") || strings.Contains(value, "gainers board") || strings.Contains(value, "signal board"):
 		return "vergex_signal"
 	case strings.Contains(compact, "hyperall"):
 		return "hyper_all"
@@ -906,7 +906,7 @@ type IndicatorConfig struct {
 	ExternalDataSources []ExternalDataSource `json:"external_data_sources,omitempty"`
 
 	// ========== Market-data provider API configuration ==========
-	// Legacy wire field name kept for config compatibility (quant / Claw402 key).
+	// Legacy wire field name kept for config compatibility (quant data key).
 	NofxOSAPIKey string `json:"nofxos_api_key,omitempty"`
 
 	// quantitative data sources (capital flow, position changes, price changes)
@@ -1073,7 +1073,7 @@ func GetDefaultStrategyConfig(lang string) StrategyConfig {
 			AltcoinMaxLeverage:           10,                             // Moderate leverage: a wide (-5%) stop is ~-50% margin, survivable, not an instant liquidation
 			BTCETHMaxPositionValueRatio:  AutopilotMaxPositionValueRatio, // Per-position hard cap = equity × 5
 			AltcoinMaxPositionValueRatio: AutopilotMaxPositionValueRatio, // Per-position hard cap = equity × 5
-			MaxMarginUsage:               1.0,                            // Claw402 Autopilot intentionally uses full margin when opening
+			MaxMarginUsage:               1.0,                            // Autopilot intentionally uses full margin when opening
 			MinPositionSize:              12,                             // Min 12 USDT per position (CODE ENFORCED)
 			MinRiskRewardRatio:           3.0,                            // Min 3:1 profit/loss ratio (AI guided)
 			MinConfidence:                78,                             // Min 78% confidence (AI guided)
@@ -1084,9 +1084,9 @@ func GetDefaultStrategyConfig(lang string) StrategyConfig {
 
 	if lang == "zh" {
 		config.PromptSections = PromptSectionsConfig{
-			RoleDefinition: `# You are the Strand Claw402 auto-trader
+			RoleDefinition: `# You are the Strand Vergex direction-board auto-trader
 
-	Trade only the Hyperliquid instruments returned by the current Claw402.ai direction board. The board direction is authoritative; direction history, cost/liquidation heatmap and raw candles are supporting context only.`,
+	Trade only the Hyperliquid instruments returned by the current Vergex direction board. The board direction is authoritative; direction history, cost/liquidation heatmap and raw candles are supporting context only.`,
 			TradingFrequency: `# Trading Frequency
 
 	- A bullish symbol may open long; a bearish symbol may open short.
@@ -1094,19 +1094,19 @@ func GetDefaultStrategyConfig(lang string) StrategyConfig {
 	- Close only after the direction changes, becomes neutral, or leaves the valid board.`,
 			EntryStandards: `# Entry Standards
 
-	Follow the Claw402 direction exactly. Supporting detail and candles may explain a signal but cannot veto, reverse, or prematurely exit it.`,
+	Follow the board direction exactly. Supporting detail and candles may explain a signal but cannot veto, reverse, or prematurely exit it.`,
 			DecisionProcess: `# Decision Process
 
-	1. Read the current Claw402 direction board.
+	1. Read the current Vergex direction board.
 	2. Hold positions whose direction is unchanged; close changed, neutral or absent signals.
 	3. For flat symbols, map bullish to long and bearish to short.
 	4. Use detail data and candles as context, then output strict JSON.`,
 		}
 	} else {
 		config.PromptSections = PromptSectionsConfig{
-			RoleDefinition: `# You are the Strand Claw402 auto-trader
+			RoleDefinition: `# You are the Strand Vergex direction-board auto-trader
 
-	Trade Hyperliquid instruments from the current Claw402.ai direction board only. The board direction is authoritative; direction history, cost/liquidation heatmap and raw candles are supporting context only.`,
+	Trade Hyperliquid instruments from the current Vergex direction board only. The board direction is authoritative; direction history, cost/liquidation heatmap and raw candles are supporting context only.`,
 			TradingFrequency: `# Trading Frequency
 
 	- A bullish symbol may open long; a bearish symbol may open short.
@@ -1114,10 +1114,10 @@ func GetDefaultStrategyConfig(lang string) StrategyConfig {
 	- Close only after the direction changes, becomes neutral, or leaves the valid board.`,
 			EntryStandards: `# Entry Standards
 
-	Follow the Claw402 direction exactly. Supporting detail and candles may explain a signal but cannot veto, reverse, or prematurely exit it.`,
+	Follow the board direction exactly. Supporting detail and candles may explain a signal but cannot veto, reverse, or prematurely exit it.`,
 			DecisionProcess: `# Decision Process
 
-	1. Read the current Claw402 direction board.
+	1. Read the current Vergex direction board.
 	2. Hold positions whose direction is unchanged; close changed, neutral or absent signals.
 	3. For flat symbols, map bullish to long and bearish to short.
 	4. Use detail data and candles as context, then output strict JSON.`,
@@ -1348,30 +1348,7 @@ func GetContextLimit(provider string) int {
 }
 
 // GetContextLimitForClient returns context limit for a provider+model pair.
-// For claw402, the underlying model is inferred from the model name prefix.
 func GetContextLimitForClient(provider, model string) int {
-	if provider == "claw402" {
-		switch {
-		case strings.HasPrefix(model, "claude"):
-			return ModelContextLimits["claude"]
-		case strings.HasPrefix(model, "gpt"), strings.HasPrefix(model, "o1"), strings.HasPrefix(model, "o3"):
-			return ModelContextLimits["openai"]
-		case strings.HasPrefix(model, "gemini"):
-			return ModelContextLimits["gemini"]
-		case strings.HasPrefix(model, "grok"):
-			return ModelContextLimits["grok"]
-		case strings.HasPrefix(model, "kimi"):
-			return ModelContextLimits["kimi"]
-		case strings.HasPrefix(model, "qwen"):
-			return ModelContextLimits["qwen"]
-		case strings.HasPrefix(model, "minimax"):
-			return ModelContextLimits["minimax"]
-		case strings.HasPrefix(model, "deepseek"):
-			return ModelContextLimits["deepseek"]
-		default:
-			return ModelContextLimits["deepseek"]
-		}
-	}
 	return GetContextLimit(provider)
 }
 

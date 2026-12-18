@@ -2,6 +2,7 @@ package nofxos
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -33,14 +34,6 @@ type AI500Response struct {
 // GetAI500List retrieves AI500 coin list with retry mechanism
 func (c *Client) GetAI500List() ([]CoinData, error) {
 	maxRetries := 3
-	// The payment layer retries unsigned discovery only. Never wrap a paid
-	// request (including a successful charge followed by malformed JSON) in
-	// another retry loop that creates a fresh spending authorization.
-	c.mu.RLock()
-	if c.claw402 != nil || c.gatewayErr != nil {
-		maxRetries = 1
-	}
-	c.mu.RUnlock()
 	var lastErr error
 
 	for attempt := 1; attempt <= maxRetries; attempt++ {
@@ -58,6 +51,9 @@ func (c *Client) GetAI500List() ([]CoinData, error) {
 		}
 
 		lastErr = err
+		if errors.Is(err, ErrUnavailable) {
+			break
+		}
 		log.Printf("❌ AI500 request attempt %d failed: %v", attempt, err)
 	}
 

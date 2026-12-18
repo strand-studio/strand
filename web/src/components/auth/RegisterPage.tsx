@@ -140,7 +140,7 @@ export function RegisterPage() {
             Create your account
           </h1>
           <p className="text-strand-text-muted text-sm">
-            Set up your local Strand workspace. Connect your AI wallet and trading
+            Set up your local Strand workspace. Add your AI API key and trading
             accounts when you are ready.
           </p>
         </div>

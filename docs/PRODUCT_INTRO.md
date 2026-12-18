@@ -5,11 +5,11 @@
 
 ## 一句话
 
-**Strand 是开源、自托管的 AI 交易终端：Autopilot 跟随 Claw402 方向板自动交易，Trade 让你先规划再下单；状态可跟进你日常用的社交工具——密钥与资金始终在你自己的机器上。**
+**Strand 是开源、自托管的 AI 交易终端：Autopilot 跟随 Vergex 方向板自动交易，Trade 让你先规划再下单；状态可跟进你日常用的社交工具——密钥与资金始终在你自己的机器上。**
 
 品牌主张：**会交易的智能，但控制权在你手里。**
 
-社区：[Discord](https://discord.gg/8BNrmryDQ3) · [Telegram](https://t.me/strand_dev_community)
+社区：[Discord](https://discord.gg/8BNrmryDQ3) · [Telegram](https://t.me/strand_official_support)
 
 ---
 
@@ -21,7 +21,7 @@ Strand 把「看市场 → 做决策 → 下单执行 → 风控复盘 → 社�
 |------|------|
 | **决策可执行** | AI 不只聊天看图，还能按策略周期开平仓，并留下完整决策与执行日志 |
 | **资金可控** | 自托管、非托管；Hyperliquid Agent 可交易但不可提现；密钥留在本机 |
-| **费用分账清晰** | AI 分析费（Claw402 / Base USDC 按次）与交易保证金分离，避免「AI 把保证金扣光」 |
+| **费用分账清晰** | AI 分析费（自带 API Key，由服务商直接结算）与交易保证金分离，避免「AI 把保证金扣光」 |
 | **风控在模型之外** | 日亏、回撤等硬闸独立于 AI，触发后暂停新开仓、保留持仓，并可推送到消息通道 |
 | **两种交易节奏** | 全自动 Autopilot，或 Trade 对比市价/限价/Ladder/TWAP 后再确认 |
 | **状态跟到 IM** | Telegram / Discord / Slack / 飞书 / 钉钉 / 微信 / 企微等：运维告警与可选 Agent 对话；Web Chat 只读问行情 |
@@ -34,9 +34,9 @@ Strand 把「看市场 → 做决策 → 下单执行 → 风控复盘 → 社�
 |------|----------------|
 | 人工盯盘累、错过时机 | Autopilot 按周期读方向板 → Signal Lab / 清算结构校验 → K 线确认 → 自动执行 |
 | SaaS 机器人要托管、不透明 | 开源自托管，账户与密钥在自己服务器 |
-| 多模型 API Key 难管 | Claw402 按次付费；也支持 BYOK（自带模型） |
+| 多模型 API Key 难管 | 统一在「设置 → 模型」管理 BYOK（自带 Key），支持 DeepSeek / OpenAI / Claude / Qwen / Gemini / Grok / Kimi / MiniMax |
 | AI「自信过头」乱开仓 | 置信度阈值、仓位/杠杆上限、日亏/回撤硬闸、Safe Mode |
-| 半配置就上线亏钱 | 启动前 Preflight：AI 钱包、交易所余额、交易授权未就绪则拒绝启动 |
+| 半配置就上线亏钱 | 启动前 Preflight：AI Key、交易所余额、交易授权未就绪则拒绝启动 |
 | 有时想自己拍板 | Trade：人机共策，审阅计划后再下单；Markets / Portfolio 可 Chart-to-order |
 | 跑了不知道赚没赚净 | Portfolio（资产）权益曲线、费用、持仓与决策可追溯 |
 | 人不在控制台就失联 | 消息通道推送硬闸 / Safe Mode / 崩溃告警；Telegram `/status` 可查运行中 Autopilot |
@@ -56,7 +56,7 @@ Strand 把「看市场 → 做决策 → 下单执行 → 风控复盘 → 社�
 ### 具体收益
 
 1. **省盯盘时间**：候选标的与方向由方向板驱动，出场也跟板状态走（转向 / 中性 / 掉板则平）
-2. **上手路径短**：充值 AI 费钱包（约 ≥ $1 Base USDC）→ 连接 Hyperliquid 或 CEX → 交易保证金就绪 → 一键启动
+2. **上手路径短**：在设置里绑定自有 AI API Key → 连接 Hyperliquid 或 CEX → 交易保证金就绪 → 一键启动
 3. **多交易所**：Hyperliquid、Binance、Bybit、OKX、Gate、Bitget、KuCoin 等；另有 Lighter / Aster；HL 还可覆盖部分 HIP-3（`xyz:`）合成市场
 4. **看得见的过程**：Portfolio（资产）看权益、持仓、硬闸与 AI 决策；Web Chat 用只读工具问行情与账户快照
 5. **出事能感知**：Telegram / Discord / Slack 等可收启停、暂停、Safe Mode、崩溃告警；Messaging 可绑更多 IM
@@ -82,7 +82,7 @@ Strand 把「看市场 → 做决策 → 下单执行 → 风控复盘 → 社�
 ## 4. 产品怎么用（30 秒讲清）
 
 ```
-注册登录 → Markets 看行情 → Autopilot 配 Claw402 / 交易所 → Preflight 绿灯启动
+注册登录 → Markets 看行情 → Autopilot 配 AI API Key / 交易所 → Preflight 绿灯启动
     ├─ Portfolio：盯权益、持仓、硬风控与决策日志
     └─ Trade：选市场 → 对比下单计划 → 确认执行
 可选：Strategy 调硬闸 · Chat 问行情 · Leaderboard 对比
@@ -126,7 +126,7 @@ Strand：自托管 AI 交易终端。方向板自动交易，也能先规划再�
 
 ### 60 秒口播版
 
-很多人想用 AI 交易，但怕两件事：钱被托管、机器人是黑盒。Strand（牵发）是你自己跑的开源终端：Autopilot 读 Claw402 方向板，校验后自动开平仓；想自己拍板就用 Trade 对比计划再下单。AI 分析费和交易保证金分开，日亏回撤有硬闸。Telegram、飞书、钉钉等可收告警，Web Chat 只读问行情——交易仍在你的机器上执行。适合愿意自托管、要可控自动交易的人——不是承诺暴利，是把决策、执行和风控放回你手里。
+很多人想用 AI 交易，但怕两件事：钱被托管、机器人是黑盒。Strand（牵发）是你自己跑的开源终端：Autopilot 读 Vergex 方向板，校验后自动开平仓；想自己拍板就用 Trade 对比计划再下单。AI 分析费和交易保证金分开，日亏回撤有硬闸。Telegram、飞书、钉钉等可收告警，Web Chat 只读问行情——交易仍在你的机器上执行。适合愿意自托管、要可控自动交易的人——不是承诺暴利，是把决策、执行和风控放回你手里。
 
 ### 差异化三句
 
@@ -136,7 +136,7 @@ Strand：自托管 AI 交易终端。方向板自动交易，也能先规划再�
 
 ### 英文一句话（可选）
 
-Open-source AI trading terminal you host yourself—Autopilot follows Claw402’s board; Trade lets you plan before you trade; alerts meet you in the apps you already use.
+Open-source AI trading terminal you host yourself—Autopilot follows the Vergex direction board; Trade lets you plan before you trade; alerts meet you in the apps you already use.
 
 ---
 
@@ -159,5 +159,5 @@ Open-source AI trading terminal you host yourself—Autopilot follows Claw402’
 | **品类** | Self-hosted AI Trading Terminal（非托管执行层，不是云端跟单 SaaS） |
 | **主卖点** | 可控自动化 + 可审计闭环 + IM 运维触达 |
 | **不主打** | 稳赚 / 暴利；「一句话聊天下单」 |
-| **变现贴合点** | 开源获客；AI 用量（Claw402）；可选 Cloud 托管订阅；企业 IM 私有化实施 |
+| **变现贴合点** | 开源获客；AI 能力自带 Key（BYOK）；可选 Cloud 托管订阅；企业 IM 私有化实施 |
 |

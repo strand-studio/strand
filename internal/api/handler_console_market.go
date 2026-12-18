@@ -4,12 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
-	"strand/internal/logger"
 	"strand/internal/market"
 	"strand/internal/provider/hyperliquid"
 	"strand/internal/provider/vergex"
@@ -77,15 +75,6 @@ func (s *Service) consoleChains(c *gin.Context) {
 				"assets":      []string{"USDC"},
 				"categories":  []string{"crypto", "stock", "forex", "commodity", "index", "pre_ipo"},
 				"description": "Native perps plus HIP-3 / XYZ multi-asset markets",
-			},
-			{
-				"id":          "base",
-				"name":        "Base",
-				"kind":        "evm_l2",
-				"networks":    []string{"mainnet"},
-				"assets":      []string{"USDC", "ETH"},
-				"categories":  []string{"payments"},
-				"description": "Claw402 AI fee wallet settlement (USDC)",
 			},
 			{
 				"id":          "ethereum",
@@ -420,26 +409,10 @@ func (s *Service) consoleKlines(c *gin.Context) {
 	writeJSON(c, http.StatusOK, out)
 }
 
+// resolveVergexClient always reports vergex.ErrUnavailable: Vergex data needs a
+// paid gateway that Strand does not ship, so callers return empty payloads.
 func (s *Service) resolveVergexClient(userID string) (*vergex.Client, error) {
-	st := s.eng.Store()
-	walletKey := ""
-	if st != nil {
-		key, err := st.AIModel().ResolveClaw402WalletKey(userID, "")
-		if err == nil {
-			walletKey = strings.TrimSpace(key)
-		}
-	}
-	if walletKey == "" {
-		walletKey = strings.TrimSpace(os.Getenv("CLAW402_WALLET_KEY"))
-	}
-	if walletKey == "" {
-		return nil, nil
-	}
-	baseURL := strings.TrimSpace(os.Getenv("CLAW402_URL"))
-	if baseURL == "" {
-		baseURL = vergex.DefaultBaseURL
-	}
-	return vergex.NewClient(baseURL, walletKey, &logger.MCPLogger{})
+	return vergex.NewClient()
 }
 
 func vergexUnavailable(c *gin.Context, message string, extra gin.H) {
@@ -464,7 +437,7 @@ func (s *Service) consoleVergexLeaderboard(c *gin.Context) {
 	if client == nil {
 		writeJSON(c, http.StatusOK, gin.H{
 			"band": 0, "universeSize": 0, "rankBy": "", "asOf": 0, "items": []any{},
-			"message": "configure claw402 wallet to unlock Vergex signals",
+			"message": vergex.ErrUnavailable.Error(),
 		})
 		return
 	}

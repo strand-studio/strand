@@ -546,9 +546,9 @@ export function MarketSymbolPage() {
                 <p className="msd-note">
                   {text(
                     language,
-                    '来自 Claw402 / Vergex（需配置）。',
-                    'From Claw402 / Vergex when configured.',
-                    'Dari Claw402 / Vergex jika dikonfigurasi.'
+                    '来自 Vergex（数据源可用时）。',
+                    'From Vergex when the feed is available.',
+                    'Dari Vergex jika feed tersedia.'
                   )}
                 </p>
               </section>

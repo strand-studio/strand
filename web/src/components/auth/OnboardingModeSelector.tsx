@@ -24,14 +24,14 @@ export function OnboardingModeSelector({
       title: isZh ? 'Beginner Mode' : 'Beginner Mode',
       badge: isZh ? 'Recommended' : 'Recommended',
       description: isZh
-        ? 'Generate a Base wallet automatically and start with Claw402 + GLM by default.'
-        : 'Generate a Base wallet automatically and start with Claw402 + GLM by default.',
+        ? '引导你接入自己的 AI API Key（DeepSeek、OpenAI、Claude 等），再连接交易所。'
+        : 'Guided setup: add your own AI API key (DeepSeek, OpenAI, Claude…), then connect an exchange.',
     },
     {
       id: 'advanced',
       title: isZh ? 'Advanced Mode' : 'Advanced Mode',
       description: isZh
-        ? 'Keep the full manual flow and configure models, wallets, and exchanges yourself.'
+        ? '完整手动流程：自行配置模型、钱包与交易所。'
         : 'Keep the full manual flow and configure models, wallets, and exchanges yourself.',
     },
   ]

@@ -52,16 +52,6 @@ func (s *AIModelStore) initDefaultData() error {
 	return nil
 }
 
-func (s *AIModelStore) FindOrphanClaw402() (*AIModel, error) {
-	var model AIModel
-	err := s.db.Where("provider = ? AND api_key != '' AND user_id NOT IN (SELECT id FROM users)", "claw402").
-		First(&model).Error
-	if err != nil {
-		return nil, err
-	}
-	return &model, nil
-}
-
 func (s *AIModelStore) AdoptModel(modelID, newUserID string) error {
 	return s.db.Model(&AIModel{}).Where("id = ?", modelID).
 		Update("user_id", newUserID).Error
@@ -285,38 +275,6 @@ func (s *AIModelStore) UpdateWithName(userID, id, name string, enabled bool, api
 		CustomModelName: customModelName,
 	}
 	return s.db.Create(newModel).Error
-}
-
-func (s *AIModelStore) ResolveClaw402WalletKey(userID, preferredModelID string) (string, error) {
-	if preferredModelID != "" {
-		model, err := s.Get(userID, preferredModelID)
-		if err != nil {
-			return "", fmt.Errorf("failed to load selected AI model")
-		}
-		if model.Provider == "claw402" {
-			walletKey := string(model.APIKey)
-			if walletKey == "" {
-				return "", fmt.Errorf("selected claw402 model is missing wallet private key")
-			}
-			return walletKey, nil
-		}
-	}
-
-	models, err := s.List(userID)
-	if err != nil {
-		return "", fmt.Errorf("failed to load AI models")
-	}
-
-	for _, model := range models {
-		if model == nil || model.Provider != "claw402" {
-			continue
-		}
-		if walletKey := string(model.APIKey); walletKey != "" {
-			return walletKey, nil
-		}
-	}
-
-	return "", nil
 }
 
 func (s *AIModelStore) Create(userID, id, name, provider string, enabled bool, apiKey, customAPIURL string) error {

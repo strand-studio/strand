@@ -406,30 +406,7 @@ export function ResourcesHubPanel() {
 
   const handleDeleteModel = async (modelId: string) => {
     try {
-      const updatedModels = configuredModels.map((m) =>
-        m.id === modelId
-          ? {
-              ...m,
-              apiKey: '',
-              customApiUrl: '',
-              customModelName: '',
-              enabled: false,
-            }
-          : m
-      )
-      await api.updateModelConfigs({
-        models: Object.fromEntries(
-          updatedModels.map((m) => [
-            m.provider,
-            {
-              enabled: m.enabled,
-              api_key: m.apiKey || '',
-              custom_api_url: m.customApiUrl || '',
-              custom_model_name: m.customModelName || '',
-            },
-          ])
-        ),
-      })
+      await api.deleteModel(modelId)
       toast.success(t('settingsModelRemoved', language))
       setShowModelModal(false)
       setEditingModel(null)
@@ -771,22 +748,12 @@ export function ResourcesHubPanel() {
         empty={t('settingsNoModelsYet', language)}
         addLabel={t('settingsAddModel', language)}
         onAdd={openAddModel}
-        rows={(overview?.models || []).map((m) => {
+        rows={(overview?.models || [])
+          .filter((m) => m.enabled !== false)
+          .map((m) => {
           const provider = String(m.provider || '')
           const parts: string[] = []
           if (provider) parts.push(provider)
-          if (
-            provider.toLowerCase() === 'claw402' &&
-            m.balance_usdc != null &&
-            String(m.balance_usdc).trim() !== ''
-          ) {
-            const bal = Number(m.balance_usdc)
-            parts.push(
-              Number.isFinite(bal)
-                ? `${bal.toFixed(2)} USDC`
-                : `${m.balance_usdc} USDC`
-            )
-          }
           const todayUsd = Number(m.spend_today_usd ?? 0)
           const todayCalls = Number(m.spend_today_calls ?? 0)
           const weekUsd = Number(m.spend_week_usd ?? 0)
@@ -964,36 +931,7 @@ function ResourcesUsageStrip({
   usage?: ResourcesUsage
   language: 'en' | 'zh' | 'id'
 }) {
-  const claw = usage?.claw402
   const spend = usage?.spend
-  const balRaw = claw?.balance_usdc
-  const balNum =
-    balRaw != null && String(balRaw).trim() !== '' ? Number(balRaw) : NaN
-  const hasClaw = Boolean(claw?.wallet_address)
-  const status = claw?.balance_status || (hasClaw ? 'unknown' : '')
-  const runway =
-    claw?.est_runway_days != null && Number.isFinite(claw.est_runway_days)
-      ? Math.max(0, claw.est_runway_days)
-      : null
-
-  let remainingLabel = t('resourcesUsageNoClaw', language)
-  let remainingTone = 'text-strand-text-muted'
-  if (hasClaw) {
-    if (status === 'ready' && Number.isFinite(balNum)) {
-      remainingLabel = `${balNum.toFixed(2)} USDC`
-      remainingTone =
-        balNum < 1 ? 'text-amber-500' : 'text-strand-success'
-    } else if (status === 'empty') {
-      remainingLabel = '0.00 USDC'
-      remainingTone = 'text-red-500'
-    } else if (Number.isFinite(balNum)) {
-      remainingLabel = `${balNum.toFixed(2)} USDC`
-      remainingTone = 'text-strand-text'
-    } else {
-      remainingLabel = t('resourcesUsageUnknown', language)
-      remainingTone = 'text-strand-text-muted'
-    }
-  }
 
   return (
     <section className="space-y-3 border-t border-strand-border/40 pt-6">
@@ -1006,30 +944,10 @@ function ResourcesUsageStrip({
       <p className="text-[11px] text-strand-text-muted leading-relaxed">
         {t('resourcesUsageDesc', language)}
       </p>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="min-w-0">
-          <div className="text-[11px] text-strand-text-muted">
-            {t('resourcesUsageRemaining', language)}
-          </div>
-          <div className={`mt-1 text-sm font-medium tabular-nums ${remainingTone}`}>
-            {remainingLabel}
-          </div>
-          {hasClaw && status === 'empty' ? (
-            <p className="mt-1 text-[11px] text-red-500/90">
-              {t('resourcesUsageEmpty', language)}
-            </p>
-          ) : hasClaw && runway != null && runway > 0 ? (
-            <p className="mt-1 text-[11px] text-strand-text-muted">
-              {t('resourcesUsageRunway', language, {
-                days: runway >= 10 ? runway.toFixed(0) : runway.toFixed(1),
-              })}
-            </p>
-          ) : !hasClaw ? (
-            <p className="mt-1 text-[11px] text-strand-text-muted">
-              {t('resourcesUsageByokHint', language)}
-            </p>
-          ) : null}
-        </div>
+      <p className="text-[11px] text-strand-text-muted leading-relaxed">
+        {t('resourcesUsageByokHint', language)}
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
         <div className="min-w-0">
           <div className="text-[11px] text-strand-text-muted">
             {t('resourcesUsageSpentToday', language)}

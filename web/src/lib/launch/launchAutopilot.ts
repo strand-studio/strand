@@ -39,8 +39,8 @@ export async function launchAutopilot(
         ok: false,
         kind: 'setup',
         message:
-          'No enabled AI model is ready. Create or fund the Claw402 wallet first.',
-        setupTarget: 'claw402',
+          'No enabled AI model is ready. Add your own AI provider API key first.',
+        setupTarget: 'ai-model',
       }
     }
 
@@ -99,7 +99,7 @@ export async function launchAutopilot(
         )
       ) ||
       existingTraders.find((trader) =>
-        (trader.strategy_name || '').toLowerCase().includes('claw402')
+        (trader.strategy_name || '').toLowerCase().includes('vergex')
       ) ||
       null
 
@@ -154,9 +154,9 @@ export async function launchAutopilot(
 
 /**
  * Default strategy provisioning for the guided panel: reuse the active
- * Claw402 strategy, otherwise create and activate it.
+ * Vergex direction-board strategy, otherwise create and activate it.
  */
-export async function ensureClaw402Strategy(): Promise<string> {
+export async function ensureVergexStrategy(): Promise<string> {
   const strategies = await api.getStrategies()
   const existing =
     strategies.find(
@@ -165,7 +165,7 @@ export async function ensureClaw402Strategy(): Promise<string> {
         strategy.config?.ai_config?.coin_source?.source_type === 'vergex_signal'
     ) ||
     strategies.find((strategy) =>
-      strategy.name.toLowerCase().includes('claw402')
+      strategy.name.toLowerCase().includes('vergex')
     )
 
   if (existing) {
@@ -177,9 +177,9 @@ export async function ensureClaw402Strategy(): Promise<string> {
 
   const config = await api.getDefaultStrategyConfig()
   const created = await api.createStrategy({
-    name: 'Strand Claw402 Auto Strategy',
+    name: 'Strand Vergex Auto Strategy',
     description:
-      'Single built-in strategy: Claw402 board, per-symbol details, raw candles, then execution.',
+      'Single built-in strategy: Vergex direction board, per-symbol details, raw candles, then execution.',
     config,
   })
   if (created?.id) {
@@ -189,9 +189,9 @@ export async function ensureClaw402Strategy(): Promise<string> {
 
   const refreshed = await api.getStrategies()
   const fallback = refreshed.find((strategy) =>
-    strategy.name.toLowerCase().includes('claw402')
+    strategy.name.toLowerCase().includes('vergex')
   )
-  if (!fallback) throw new Error('Failed to create Claw402 strategy')
+  if (!fallback) throw new Error('Failed to create Vergex strategy')
   await api.activateStrategy(fallback.id)
   return fallback.id
 }

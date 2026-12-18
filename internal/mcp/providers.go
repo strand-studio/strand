@@ -14,8 +14,6 @@ const (
 	ProviderKimi     = "kimi"
 	ProviderMiniMax  = "minimax"
 
-	ProviderClaw402 = "claw402"
-
 	DefaultDeepSeekBaseURL = "https://api.deepseek.com"
 	DefaultDeepSeekModel   = "deepseek-flash"
 
@@ -35,8 +33,6 @@ const (
 	DefaultKimiModel   = "kimi-k3"
 
 	DefaultClaudeModel = "claude-sonnet-5-5"
-
-	DefaultClaw402Model = "gpt-6-luna"
 
 	DefaultMiniMaxBaseURL = "https://api.minimax.io/v1"
 	DefaultMiniMaxModel   = "MiniMax-M2.7"
@@ -101,10 +97,6 @@ func ResolveEndpoint(provider, customURL, customModel string) (baseURL, model st
 			model = DefaultClaudeModel
 		}
 		// Claude keeps its own default base URL when custom URL is empty.
-	case ProviderClaw402:
-		if model == "" {
-			model = DefaultClaw402Model
-		}
 	default:
 		if baseURL == "" {
 			baseURL = DefaultDeepSeekBaseURL

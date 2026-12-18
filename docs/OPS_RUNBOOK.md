@@ -26,7 +26,7 @@ Credential tests use `GET /v1/models` for OpenAI-compatible providers (auth chec
 
 Follow [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md):
 
-- Claw402 fee wallet ≥ $1 USDC on Base
+- An enabled AI model with your own provider API key
 - Hyperliquid Agent + builder fee (or CEX API + IP whitelist)
 - Strategy risk gates saved
 - `POST /api/launch/preflight` green → start Autopilot
@@ -62,7 +62,6 @@ Portfolio (`/portfolio`) shows a **Failure attribution** panel when:
 - Runtime crash / stop (`last_runtime_error`)
 - Trading auth blocked
 - Latest AI cycle error / order action error
-- Fee wallet empty/low
 - Safe mode / pause (daily loss / drawdown)
 
 Use it before digging through server logs.

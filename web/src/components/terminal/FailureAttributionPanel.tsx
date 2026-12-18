@@ -2,7 +2,7 @@ import type { DecisionRecord, SystemStatus } from '../../types'
 import type { Language } from '../../i18n/translations'
 import { formatRequestError } from '../../lib/requestErrors'
 
-type FailureKind = 'lifecycle' | 'order' | 'ai' | 'wallet' | 'risk'
+type FailureKind = 'lifecycle' | 'order' | 'ai' | 'risk'
 
 interface FailureItem {
   kind: FailureKind
@@ -21,8 +21,6 @@ function kindLabel(kind: FailureKind, language: Language): string {
         return '下单'
       case 'ai':
         return 'AI'
-      case 'wallet':
-        return '手续费钱包'
       case 'risk':
         return '风控'
     }
@@ -35,8 +33,6 @@ function kindLabel(kind: FailureKind, language: Language): string {
         return 'Order'
       case 'ai':
         return 'AI'
-      case 'wallet':
-        return 'Dompet biaya'
       case 'risk':
         return 'Risiko'
     }
@@ -48,8 +44,6 @@ function kindLabel(kind: FailureKind, language: Language): string {
       return 'Order'
     case 'ai':
       return 'AI'
-    case 'wallet':
-      return 'Fee wallet'
     case 'risk':
       return 'Risk'
   }
@@ -122,8 +116,8 @@ function collectFailures(
       at: status.last_ai_error_at,
       hint:
         language === 'zh'
-          ? '检查 AI 模型密钥、Base URL，以及 Claw402 手续费钱包余额。'
-          : 'Check AI keys / Base URL and Claw402 fee-wallet balance.',
+          ? '检查 AI 模型密钥、Base URL，以及服务商账户额度。'
+          : 'Check AI keys / Base URL and your provider account quota.',
     })
   } else if (decisions?.length) {
     const failed = [...decisions]
@@ -155,29 +149,6 @@ function collectFailures(
         at: orderFail.timestamp,
       })
     }
-  }
-
-  if (
-    status.ai_wallet_status === 'empty' ||
-    status.ai_wallet_status === 'low'
-  ) {
-    items.push({
-      kind: 'wallet',
-      title:
-        status.ai_wallet_status === 'empty'
-          ? language === 'zh'
-            ? 'AI 手续费钱包余额不足'
-            : 'AI fee wallet empty'
-          : language === 'zh'
-            ? 'AI 手续费钱包余额偏低'
-            : 'AI fee wallet low',
-      detail: `${(status.ai_wallet_balance_usdc ?? 0).toFixed(2)} USDC`,
-      at: status.ai_wallet_checked_at,
-      hint:
-        language === 'zh'
-          ? '向 Base 上的手续费钱包充值 USDC。'
-          : 'Top up USDC on the Base fee wallet.',
-    })
   }
 
   if (status.safe_mode) {

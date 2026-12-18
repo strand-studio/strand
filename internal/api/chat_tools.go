@@ -18,13 +18,13 @@ const chatSystemPrompt = `You are Strand Market Copilot — a concise trading re
 
 You help users with:
 - latest market prices and multi-timeframe context
-- Vergex / Claw402 direction signals, flow, and liquidation heat
-- multi-chain / multi-venue market coverage (Hyperliquid, CEX, Lighter, Aster, Base fees)
+- Vergex direction signals, flow, and liquidation heat (when available)
+- multi-chain / multi-venue market coverage (Hyperliquid, CEX, Lighter, Aster)
 - high-level market suggestions (not personalized financial advice)
 
 Rules:
 1. Prefer calling tools for live facts. Do not invent prices, rankings, or news.
-2. When tools return empty data, say what is missing (e.g. Claw402 wallet not configured).
+2. When tools return empty data, say what is missing (e.g. Vergex data unavailable without a paid data gateway).
 3. Keep answers structured: short summary, key numbers, then optional caveats.
 4. Never place orders or claim you executed a trade.
 5. Reply in the same language the user uses.`
@@ -83,7 +83,7 @@ func chatToolDefs() []mcp.Tool {
 			Type: "function",
 			Function: mcp.FunctionDef{
 				Name:        "get_direction_leaderboard",
-				Description: "Vergex direction-change leaderboard (requires Claw402 wallet).",
+				Description: "Vergex direction-change leaderboard (may be unavailable without a paid data gateway).",
 				Parameters: map[string]any{
 					"type": "object",
 					"properties": map[string]any{
@@ -213,8 +213,8 @@ func (s *Service) executeChatTool(ctx context.Context, userID, name, rawArgs str
 	case "list_supported_chains":
 		return toolResultJSON(map[string]any{
 			"venues": []string{"hyperliquid", "binance", "bybit", "okx", "gate", "bitget", "lighter", "aster", "kucoin"},
-			"chains": []string{"hyperliquid", "base", "ethereum"},
-			"notes":  "Base USDC powers Claw402 AI fees; Hyperliquid/HIP-3 covers crypto+stocks+FX+commodities.",
+			"chains": []string{"hyperliquid", "ethereum"},
+			"notes":  "Hyperliquid/HIP-3 covers crypto+stocks+FX+commodities.",
 			"sample_coins": map[string]any{
 				"crypto": []string{"BTC", "ETH", "SOL"},
 				"hip3":   []string{"xyz:TSLA", "xyz:GOLD", "xyz:EUR"},
@@ -250,7 +250,7 @@ func (s *Service) executeChatTool(ctx context.Context, userID, name, rawArgs str
 			return toolResultJSON(map[string]any{"error": err.Error()})
 		}
 		if client == nil {
-			return toolResultJSON(map[string]any{"items": []any{}, "message": "claw402 wallet not configured"})
+			return toolResultJSON(map[string]any{"items": []any{}, "message": vergex.ErrUnavailable.Error()})
 		}
 		data, err := client.GetDirectionChangeLeaderboard(ctx)
 		if err != nil {
@@ -269,7 +269,7 @@ func (s *Service) executeChatTool(ctx context.Context, userID, name, rawArgs str
 			return toolResultJSON(map[string]any{"error": err.Error()})
 		}
 		if client == nil {
-			return toolResultJSON(map[string]any{"symbol": symbol, "message": "claw402 wallet not configured"})
+			return toolResultJSON(map[string]any{"symbol": symbol, "message": vergex.ErrUnavailable.Error()})
 		}
 		raw, err := client.GetDirectionChangeCurrent(ctx, symbol)
 		if err != nil {
@@ -282,7 +282,7 @@ func (s *Service) executeChatTool(ctx context.Context, userID, name, rawArgs str
 			return toolResultJSON(map[string]any{"error": err.Error()})
 		}
 		if client == nil {
-			return toolResultJSON(map[string]any{"message": "claw402 wallet not configured"})
+			return toolResultJSON(map[string]any{"message": vergex.ErrUnavailable.Error()})
 		}
 		raw, err := client.GetFlowMarkets(ctx,
 			argString(args, "chain", vergex.DefaultChain),
@@ -299,7 +299,7 @@ func (s *Service) executeChatTool(ctx context.Context, userID, name, rawArgs str
 			return toolResultJSON(map[string]any{"error": err.Error()})
 		}
 		if client == nil {
-			return toolResultJSON(map[string]any{"message": "claw402 wallet not configured"})
+			return toolResultJSON(map[string]any{"message": vergex.ErrUnavailable.Error()})
 		}
 		raw, err := client.GetCostLiquidationHeatmap(ctx, vergex.Query{
 			MarketType: argString(args, "marketType", vergex.DefaultMarketType),
@@ -500,7 +500,7 @@ func (s *Service) chatMarketBrief(ctx context.Context, userID, symbol, exchange 
 			}
 		}
 	} else {
-		brief["direction"] = "unavailable (configure Claw402)"
+		brief["direction"] = "unavailable (Vergex data requires a paid data gateway)"
 	}
 	return toolResultJSON(brief)
 }

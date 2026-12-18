@@ -65,11 +65,11 @@ export function PricingPage() {
       ),
       highlights: [
         copy(language, 'Markets / Trade / Autopilot / Portfolio', 'Markets / Trade / Autopilot / Portfolio', 'Markets / Trade / Autopilot / Portfolio'),
-        copy(language, 'Claw402 方向板 + Preflight + 硬风控闸', 'Claw402 board + Preflight + hard gates', 'Papan Claw402 + Preflight + hard gate'),
+        copy(language, 'Vergex 方向板 + Preflight + 硬风控闸', 'Vergex direction board + Preflight + hard gates', 'Papan arah Vergex + Preflight + hard gate'),
         copy(language, '多交易所（HL / CEX / Lighter / Aster）', 'Multi-venue (HL / CEX / Lighter / Aster)', 'Multi-venue (HL / CEX / Lighter / Aster)'),
         copy(language, 'Messaging 多 IM 绑定 + 告警', 'Multi-IM messaging + alerts', 'Messaging multi-IM + peringatan'),
         copy(language, 'Web Chat 只读行情 Copilot', 'Web Chat read-only market Copilot', 'Web Chat Copilot pasar baca-saja'),
-        copy(language, 'AI 用量按 Claw402 / BYOK 自付', 'AI usage via Claw402 / BYOK', 'Pemakaian AI via Claw402 / BYOK'),
+        copy(language, 'AI 用量自带 API Key（BYOK）自付', 'AI usage via your own API key (BYOK)', 'Pemakaian AI via API key sendiri (BYOK)'),
       ],
       cta: copy(language, '打开 Markets 开始', 'Open Markets to start', 'Buka Markets untuk mulai'),
       to: ROUTES.markets,
@@ -146,7 +146,7 @@ export function PricingPage() {
         copy(language, '实施与年度维护', 'Implementation & annual maintenance', 'Implementasi & pemeliharaan tahunan'),
       ],
       cta: copy(language, '联系团队方案', 'Contact for Team', 'Hubungi untuk Tim'),
-      href: OFFICIAL_LINKS.telegram || OFFICIAL_LINKS.twitter,
+      href: OFFICIAL_LINKS.telegram,
     },
   ]
 
@@ -166,9 +166,9 @@ export function PricingPage() {
       title: copy(language, 'AI 用量另行结算', 'AI usage billed separately', 'Pemakaian AI ditagih terpisah'),
       body: copy(
         language,
-        'Claw402 / Base USDC 按次分析费与交易保证金分离；也可 BYOK 自带模型。',
-        'Claw402 / Base USDC per-call analysis fees stay separate from trading margin. Or bring your own key (BYOK).',
-        'Biaya analisis Claw402 / Base USDC terpisah dari margin. Atau BYOK.'
+        '自带 API Key（BYOK）：模型费用由 DeepSeek、OpenAI、Claude 等服务商直接向你结算，与交易保证金分离。',
+        'Bring your own API key (BYOK): DeepSeek, OpenAI, Claude and other providers bill you directly, separate from trading margin.',
+        'Bawa API key sendiri (BYOK): DeepSeek, OpenAI, Claude, dll. menagih Anda langsung, terpisah dari margin.'
       ),
     },
     {
@@ -221,10 +221,10 @@ export function PricingPage() {
     },
     {
       name: copy(language, 'AI 分析费', 'AI analysis fees', 'Biaya analisis AI'),
-      community: 'Claw402 / BYOK',
-      cloud: 'Claw402 / BYOK',
-      pro: 'Claw402 / BYOK',
-      team: 'Claw402 / BYOK',
+      community: 'BYOK',
+      cloud: 'BYOK',
+      pro: 'BYOK',
+      team: 'BYOK',
     },
   ]
 

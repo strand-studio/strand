@@ -7,9 +7,6 @@ export function SiteFooter({ language }: { language: Language }) {
     OFFICIAL_LINKS.github
       ? { label: 'GitHub ↗', href: OFFICIAL_LINKS.github }
       : null,
-    OFFICIAL_LINKS.twitter
-      ? { label: 'X / Twitter ↗', href: OFFICIAL_LINKS.twitter }
-      : null,
     OFFICIAL_LINKS.discord
       ? { label: 'Discord ↗', href: OFFICIAL_LINKS.discord }
       : null,

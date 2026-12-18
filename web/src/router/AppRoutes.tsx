@@ -218,12 +218,12 @@ function TradersRoute({
   )
 }
 
-/** /welcome shows the beginner deposit overlay only until completed, unless ?deposit=1. */
+/** /welcome shows the beginner BYOK guide only until completed, unless ?guide=1. */
 function WelcomeRoute() {
   const [searchParams] = useSearchParams()
-  const forceDeposit = searchParams.get('deposit') === '1'
+  const forceGuide = searchParams.get('guide') === '1'
   const showOverlay =
-    forceDeposit || !hasCompletedBeginnerOnboarding()
+    forceGuide || !hasCompletedBeginnerOnboarding()
   return <TradersRoute showBeginnerOnboarding={showOverlay} />
 }
 

@@ -21,14 +21,14 @@ type ChatSession struct {
 
 // ChatMessage is one turn inside a ChatSession.
 type ChatMessage struct {
-	ID        string    `gorm:"primaryKey;size:64" json:"id"`
-	SessionID string    `gorm:"index;size:64;not null" json:"session_id"`
-	UserID    string    `gorm:"index;size:64;not null" json:"user_id"`
-	Role      string    `gorm:"size:32;not null" json:"role"` // user | assistant | tool
-	Content   string    `gorm:"type:text" json:"content"`
-	ToolName  string    `gorm:"size:128;default:''" json:"tool_name,omitempty"`
-	ToolCallID string   `gorm:"size:128;default:''" json:"tool_call_id,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
+	ID         string    `gorm:"primaryKey;size:64" json:"id"`
+	SessionID  string    `gorm:"index;size:64;not null" json:"session_id"`
+	UserID     string    `gorm:"index;size:64;not null" json:"user_id"`
+	Role       string    `gorm:"size:32;not null" json:"role"` // user | assistant | tool
+	Content    string    `gorm:"type:text" json:"content"`
+	ToolName   string    `gorm:"size:128;default:''" json:"tool_name,omitempty"`
+	ToolCallID string    `gorm:"size:128;default:''" json:"tool_call_id,omitempty"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 type ChatSessionStore struct {

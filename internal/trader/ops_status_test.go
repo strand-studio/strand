@@ -34,9 +34,8 @@ func TestFormatOpsStatusLineAISafeMode(t *testing.T) {
 		"safe_mode":        true,
 		"safe_mode_reason": "AI failed 3 consecutive times",
 		"trading_blocked":  false,
-		"ai_wallet_status": "low",
 	}, 0, false)
-	for _, part := range []string{"🛡 Safe mode", "AI failed", "AI wallet low"} {
+	for _, part := range []string{"🛡 Safe mode", "AI failed"} {
 		if !strings.Contains(line, part) {
 			t.Fatalf("missing %q in %q", part, line)
 		}

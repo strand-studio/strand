@@ -44,14 +44,6 @@ func sanitizeModel(m *store.AIModel) gin.H {
 		"customApiUrl":    m.CustomAPIURL,
 		"customModelName": m.CustomModelName,
 	}
-	// Claw402 stores the EVM private key as api_key. Surface the derived
-	// address so the UI can reopen an existing wallet instead of forcing
-	// "create again" every time the modal opens.
-	if strings.EqualFold(m.Provider, "claw402") && hasKey {
-		if addr, err := addressFromPrivateKey(string(m.APIKey)); err == nil {
-			out["walletAddress"] = addr
-		}
-	}
 	return out
 }
 
@@ -106,7 +98,6 @@ func (s *Service) consoleSupportedModels(c *gin.Context) {
 	// matches configured rows by id/provider; empty ids made every open look
 	// like a brand-new account.
 	writeJSON(c, http.StatusOK, []gin.H{
-		{"id": "claw402", "name": "Claw402", "provider": "claw402", "enabled": false, "type": "ai"},
 		{"id": "deepseek", "name": "DeepSeek", "provider": "deepseek", "enabled": false, "type": "ai"},
 		{"id": "openai", "name": "OpenAI", "provider": "openai", "enabled": false, "type": "ai"},
 		{"id": "qwen", "name": "Qwen", "provider": "qwen", "enabled": false, "type": "ai"},
@@ -114,6 +105,7 @@ func (s *Service) consoleSupportedModels(c *gin.Context) {
 		{"id": "gemini", "name": "Gemini", "provider": "gemini", "enabled": false, "type": "ai"},
 		{"id": "grok", "name": "Grok", "provider": "grok", "enabled": false, "type": "ai"},
 		{"id": "kimi", "name": "Kimi", "provider": "kimi", "enabled": false, "type": "ai"},
+		{"id": "minimax", "name": "MiniMax", "provider": "minimax", "enabled": false, "type": "ai"},
 	})
 }
 
@@ -337,7 +329,7 @@ func (s *Service) consolePromptTemplates(c *gin.Context) {
 	writeJSON(c, http.StatusOK, gin.H{
 		"templates": []gin.H{
 			{"name": "default"},
-			{"name": "claw402_autopilot"},
+			{"name": "vergex_autopilot"},
 		},
 	})
 }
@@ -571,6 +563,44 @@ func (s *Service) consoleUpdateExchanges(c *gin.Context) {
 			_ = st.Exchange().UpdateAccountName(userID, id, name)
 		}
 		_ = st.Resources().RecordTest(userID, store.ResourceKindExchange, id, true, 0, "")
+	}
+	writeJSON(c, http.StatusOK, gin.H{"ok": true})
+}
+
+func (s *Service) consoleDeleteModel(c *gin.Context) {
+	st := s.eng.Store()
+	if st == nil {
+		writeErr(c, http.StatusServiceUnavailable, errStoreUnavailable)
+		return
+	}
+	userID := currentUserID(c)
+	id := strings.TrimSpace(c.Param("id"))
+	if id == "" {
+		writeJSON(c, http.StatusBadRequest, gin.H{"error": "model id required"})
+		return
+	}
+	// Accept either persisted id ("user_deepseek") or bare provider ("deepseek").
+	targetID := id
+	if m, err := st.AIModel().Get(userID, id); err == nil && m != nil {
+		targetID = m.ID
+	} else if list, err := st.AIModel().List(userID); err == nil {
+		for _, row := range list {
+			if row != nil && strings.EqualFold(row.Provider, id) {
+				targetID = row.ID
+				break
+			}
+		}
+	}
+	if err := st.AIModel().Delete(userID, targetID); err != nil {
+		writeErr(c, http.StatusBadRequest, err)
+		return
+	}
+	if defaults, err := st.Resources().GetDefaults(userID); err == nil && defaults != nil {
+		if strings.EqualFold(strings.TrimSpace(defaults.DefaultModelID), targetID) ||
+			strings.EqualFold(strings.TrimSpace(defaults.DefaultModelID), id) {
+			defaults.DefaultModelID = ""
+			_ = st.Resources().SaveDefaults(defaults)
+		}
 	}
 	writeJSON(c, http.StatusOK, gin.H{"ok": true})
 }

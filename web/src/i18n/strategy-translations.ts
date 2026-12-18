@@ -720,9 +720,9 @@ export const indicator = {
     es: 'Proveedor de señales cuant',
   },
   quantSignalDesc: {
-    zh: '可选的加密量化筛选数据（AI500 / OI 等；Autopilot 主路径用 Claw402）',
-    en: 'Optional crypto quant filters (AI500 / OI, etc.; Autopilot main path uses Claw402)',
-    es: 'Filtros cuant opcionales (AI500 / OI; Autopilot usa Claw402)',
+    zh: '可选的加密量化筛选数据（AI500 / OI 等；Autopilot 主路径用 Vergex 方向板）',
+    en: 'Optional crypto quant filters (AI500 / OI, etc.; Autopilot main path uses the Vergex board)',
+    es: 'Filtros cuant opcionales (AI500 / OI; Autopilot usa el tablero Vergex)',
   },
   quantSignalFeatures: {
     zh: 'AI500 · OI排行 · 资金流向 · 涨跌榜',

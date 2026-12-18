@@ -93,10 +93,10 @@ type Scope =
   | 'index'
   | 'forex'
   | 'pre_ipo'
-type ListMode = 'claw402' | 'pool'
+type ListMode = 'vergex' | 'pool'
 
 const scopeOptions: Array<{ value: Scope; zh: string; en: string }> = [
-  { value: 'all', zh: 'All Claw402', en: 'All Claw402' },
+  { value: 'all', zh: 'All Vergex', en: 'All Vergex' },
   { value: 'stock', zh: 'US Stocks', en: 'US Stocks' },
   { value: 'crypto', zh: 'Crypto', en: 'Crypto' },
   { value: 'commodity', zh: 'Commodities', en: 'Commodities' },
@@ -117,7 +117,7 @@ const categoryPriority: Record<string, number> = {
 const timeframeOptions = ['5m', '15m', '30m', '1h', '4h', '1d']
 const barCountOptions = [20, 30, 50]
 const topNOptions = [5, 6, 7, 8, 9, 10]
-const claw402BoardLimit = 30
+const vergexBoardLimit = 30
 const confidenceOptions = [65, 75, 82]
 
 const text = (language: string, zh: string, en: string) =>
@@ -155,9 +155,9 @@ const profileOptions: Array<{
     bars: 30,
     margin: 1.0,
     promptZh:
-      'Careful mode: follow the live Claw402 direction board; use direction history, the cost/liquidation heatmap, and raw candles as context only.',
+      'Careful mode: follow the live Vergex direction board; use direction history, the cost/liquidation heatmap, and raw candles as context only.',
     promptEn:
-      'Careful mode: follow the live Claw402 direction board; use direction history, the cost/liquidation heatmap, and raw candles as context only.',
+      'Careful mode: follow the live Vergex direction board; use direction history, the cost/liquidation heatmap, and raw candles as context only.',
   },
   {
     value: 'balanced',
@@ -191,9 +191,9 @@ const profileOptions: Array<{
     bars: 50,
     margin: 1.0,
     promptZh:
-      'Active mode: follow strong Claw402 direction changes quickly and keep positions until the board turns, becomes neutral, or drops the symbol.',
+      'Active mode: follow strong Vergex direction changes quickly and keep positions until the board turns, becomes neutral, or drops the symbol.',
     promptEn:
-      'Active mode: follow strong Claw402 direction changes quickly and keep positions until the board turns, becomes neutral, or drops the symbol.',
+      'Active mode: follow strong Vergex direction changes quickly and keep positions until the board turns, becomes neutral, or drops the symbol.',
   },
 ]
 
@@ -876,7 +876,7 @@ export function StrategyStudioPage() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
   const [detailLiqBand, setDetailLiqBand] = useState('15')
-  const [listMode, setListMode] = useState<ListMode>('claw402')
+  const [listMode, setListMode] = useState<ListMode>('vergex')
   const [hasChanges, setHasChanges] = useState(false)
 
   const aiConfig = editingConfig?.ai_config || null
@@ -973,12 +973,12 @@ export function StrategyStudioPage() {
     setSignalsError('')
     try {
       const result =
-        await api.getVergexDirectionChangeLeaderboard(claw402BoardLimit)
+        await api.getVergexDirectionChangeLeaderboard(vergexBoardLimit)
       setSignals(result.items || [])
-      setListMode('claw402')
+      setListMode('vergex')
     } catch (err) {
       setSignalsError(
-        err instanceof Error ? err.message : 'Claw402.ai board unavailable'
+        err instanceof Error ? err.message : 'Vergex board unavailable'
       )
     } finally {
       setSignalsLoading(false)
@@ -1007,7 +1007,7 @@ export function StrategyStudioPage() {
 
       window.requestAnimationFrame(() => {
         document
-          .getElementById('claw402-detail-panel')
+          .getElementById('vergex-detail-panel')
           ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       })
 
@@ -1157,19 +1157,19 @@ export function StrategyStudioPage() {
           min_risk_reward_ratio: 3,
         }),
         custom_prompt:
-          'Strand Autopilot reads the Claw402.ai direction board each cycle, loads direction history and cost/liquidation structure, and holds each position until its board direction changes.',
+          'Strand Autopilot reads the Vergex direction board each cycle, loads direction history and cost/liquidation structure, and holds each position until its board direction changes.',
         prompt_sections: undefined,
       }
       const created = await api.createStrategy({
         name: text(
           language,
-          'Strand Claw402 Auto Strategy',
-          'Strand Claw402 Auto Strategy'
+          'Strand Vergex Auto Strategy',
+          'Strand Vergex Auto Strategy'
         ),
         description: text(
           language,
-          'The single built-in strategy: read the Claw402.ai board, fetch per-symbol details, then trade with raw candles.',
-          'The single built-in strategy: read the Claw402.ai board, fetch per-symbol details, then trade with raw candles.'
+          'The single built-in strategy: read the Vergex board, fetch per-symbol details, then trade with raw candles.',
+          'The single built-in strategy: read the Vergex board, fetch per-symbol details, then trade with raw candles.'
         ),
         config: defaultConfig,
       })
@@ -1235,7 +1235,7 @@ export function StrategyStudioPage() {
     }
   }
 
-  const buildUnifiedClaw402Config = (): StrategyConfig => {
+  const buildUnifiedVergexConfig = (): StrategyConfig => {
     const base = simplifyConfig(editingConfig)
     base.language = language as 'zh' | 'en'
     base.ai_config = {
@@ -1270,13 +1270,13 @@ export function StrategyStudioPage() {
         min_risk_reward_ratio: 3,
       }),
       custom_prompt:
-        'Run Strand Autopilot: use the Claw402.ai direction board as the candidate universe, open in the board direction, and hold until that direction changes, becomes neutral, or disappears.',
+        'Run Strand Autopilot: use the Vergex direction board as the candidate universe, open in the board direction, and hold until that direction changes, becomes neutral, or disappears.',
       prompt_sections: undefined,
     }
     return base
   }
 
-  const startUnifiedClaw402Agent = async () => {
+  const startUnifiedVergexAgent = async () => {
     if (!selectedStrategy) return
 
     setSaving(true)
@@ -1287,13 +1287,13 @@ export function StrategyStudioPage() {
       const outcome = await launchAutopilot({
         scanIntervalMinutes: 15,
         ensureStrategy: async () => {
-          const config = buildUnifiedClaw402Config()
+          const config = buildUnifiedVergexConfig()
           setEditingConfig(config)
           await api.updateStrategy(selectedStrategy.id, {
             name: selectedStrategy.name,
             description:
               selectedStrategy.description ||
-              'Autonomous market selection powered by the live Claw402.ai direction board.',
+              'Autonomous market selection powered by the live Vergex direction board.',
             config,
           })
           await api.activateStrategy(selectedStrategy.id)
@@ -1509,7 +1509,7 @@ export function StrategyStudioPage() {
             ) : null}
             <button
               type="button"
-              onClick={startUnifiedClaw402Agent}
+              onClick={startUnifiedVergexAgent}
               disabled={saving || !selectedStrategy}
               className="inline-flex items-center gap-2 rounded-lg bg-strand-gold px-4 py-2 text-sm font-semibold text-strand-bg hover:bg-strand-gold-highlight"
             >
@@ -1951,20 +1951,20 @@ export function StrategyStudioPage() {
                         if (signals.length === 0) {
                           void loadSignals()
                         } else {
-                          setListMode('claw402')
+                          setListMode('vergex')
                         }
                       }}
                       disabled={signalsLoading}
                       className={`hidden items-center gap-2 rounded-lg border px-3 py-2 text-xs disabled:opacity-50 ${
-                        listMode === 'claw402'
+                        listMode === 'vergex'
                           ? 'border-strand-gold bg-strand-gold/10 text-strand-gold'
                           : 'border-strand-border text-strand-text-muted hover:text-strand-text'
                       }`}
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                       {signals.length === 0
-                        ? 'Load Claw402 board'
-                        : 'Claw402 board'}
+                        ? 'Load Vergex board'
+                        : 'Vergex board'}
                     </button>
                     <button
                       type="button"
@@ -2027,7 +2027,7 @@ export function StrategyStudioPage() {
                             (item) => item.category === option.value
                           ).length
                     const count =
-                      listMode === 'claw402' ? signalCount : poolCount
+                      listMode === 'vergex' ? signalCount : poolCount
                     return (
                       <button
                         key={option.value}
@@ -2056,7 +2056,7 @@ export function StrategyStudioPage() {
                         static_coins: [],
                         vergex_market_type: 'all',
                       })
-                      setListMode('claw402')
+                      setListMode('vergex')
                       if (signals.length === 0) {
                         void loadSignals()
                       }
@@ -2069,7 +2069,7 @@ export function StrategyStudioPage() {
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="text-sm font-semibold text-strand-text">
-                        Follow Claw402.ai board dynamically
+                        Follow Vergex board dynamically
                       </div>
                       {selectedSymbols.length === 0 ? (
                         <Check className="h-4 w-4 text-strand-success" />
@@ -2085,7 +2085,7 @@ export function StrategyStudioPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setListMode('claw402')
+                      setListMode('vergex')
                       if (signals.length === 0) {
                         void loadSignals()
                       }
@@ -2107,7 +2107,7 @@ export function StrategyStudioPage() {
                     <div className="mt-2 text-xs text-strand-text-muted">
                       {selectedSymbols.length > 0
                         ? `${selectedSymbols.length} symbols fixed; trade only these.`
-                        : 'Autopilot uses the live Claw402 board by default.'}
+                        : 'Autopilot uses the live Vergex board by default.'}
                     </div>
                   </button>
                 </div>
@@ -2116,7 +2116,7 @@ export function StrategyStudioPage() {
                   <span className="text-sm text-strand-text-muted">
                     {selectedSymbols.length > 0
                       ? `${selectedSymbols.length} selected`
-                      : `Without manual picks, runtime uses Claw402.ai Top ${coinSource.vergex_limit || 5} in this range`}
+                      : `Without manual picks, runtime uses Vergex Top ${coinSource.vergex_limit || 5} in this range`}
                   </span>
                   {selectedSymbols.length === 0 ? (
                     <select
@@ -2143,7 +2143,7 @@ export function StrategyStudioPage() {
                   </div>
                 ) : null}
 
-                {listMode === 'claw402' &&
+                {listMode === 'vergex' &&
                 signals.length === 0 &&
                 !signalsLoading ? (
                   <button
@@ -2159,7 +2159,7 @@ export function StrategyStudioPage() {
                 ) : null}
 
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {listMode === 'claw402' && signals.length > 0
+                  {listMode === 'vergex' && signals.length > 0
                     ? visibleSignalItems.map((item) => {
                         const symbol = normalizeSymbol(item.symbol)
                         const selected = selectedSet.has(symbol)
@@ -2171,7 +2171,7 @@ export function StrategyStudioPage() {
                         const BiasIcon = bias.icon
                         return (
                           <div
-                            key={`claw402-${item.rank || 0}-${symbol}`}
+                            key={`vergex-${item.rank || 0}-${symbol}`}
                             role="button"
                             tabIndex={0}
                             onClick={() => void loadSignalDetail(item)}
@@ -2252,9 +2252,9 @@ export function StrategyStudioPage() {
                       })}
                 </div>
 
-                {listMode === 'claw402' ? (
+                {listMode === 'vergex' ? (
                   <div
-                    id="claw402-detail-panel"
+                    id="vergex-detail-panel"
                     className="mt-4 scroll-mt-28 space-y-4"
                   >
                     {detailSignal ? (
@@ -2327,18 +2327,18 @@ export function StrategyStudioPage() {
                       </>
                     ) : (
                       <div className="rounded-lg border border-strand-border bg-strand-bg-deeper px-4 py-4 text-sm text-strand-text-muted">
-                        Strand Autopilot follows the Claw402 direction board and
+                        Strand Autopilot follows the Vergex direction board and
                         uses liquidation structure and raw candles as context.
                       </div>
                     )}
                   </div>
                 ) : null}
 
-                {listMode === 'claw402' &&
+                {listMode === 'vergex' &&
                 signals.length > 0 &&
                 visibleSignalItems.length === 0 ? (
                   <div className="rounded-lg border border-strand-border bg-strand-bg-deeper px-3 py-3 text-sm text-strand-text-muted">
-                    No Claw402 markets available.
+                    No Vergex markets available.
                   </div>
                 ) : null}
 

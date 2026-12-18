@@ -3,9 +3,8 @@ import { useNavigate } from 'react-router'
 import {
   AlertCircle,
   ArrowRight,
-  CircleDollarSign,
+  Brain,
   CheckCircle2,
-  Copy,
   ExternalLink,
   Loader2,
   RefreshCw,
@@ -15,9 +14,12 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../../lib/api'
-import { buildDashboardPath, ROUTES } from '../../router/paths'
 import {
-  ensureClaw402Strategy,
+  buildDashboardPath,
+  buildResourcesConfigurePath,
+} from '../../router/paths'
+import {
+  ensureVergexStrategy,
   launchAutopilot,
 } from '../../lib/launch/launchAutopilot'
 import {
@@ -31,10 +33,10 @@ import type { LaunchCheck, LaunchPreflightResult } from '../../lib/launch/types'
 import {
   isHyperliquidExchange,
   pickTradingExchange,
+  pickTradingModel,
 } from '../../lib/launch/resolve'
 import type {
   AIModel,
-  CurrentBeginnerWalletResponse,
   Exchange,
   ExchangeAccountState,
   TraderInfo,
@@ -51,12 +53,11 @@ interface AutopilotLaunchPanelProps {
   isLoggedIn: boolean
   language: string
   onRefresh: () => Promise<void>
-  onOpenClaw402Config?: () => void
+  onOpenModelConfig?: () => void
   onOpenHyperliquidConfig?: () => void
   onOpenExchangeConfig?: (exchangeId?: string | null) => void
 }
 
-const MIN_AI_FEE_USDC = 1
 const MIN_TRADING_USDC = 12
 
 function parseNumber(value?: string | number) {
@@ -78,19 +79,6 @@ function formatUSDC(value: number) {
   }).format(value)
 }
 
-async function copyText(
-  value: string,
-  okMessage: string,
-  failMessage: string
-) {
-  try {
-    await navigator.clipboard.writeText(value)
-    toast.success(okMessage)
-  } catch {
-    toast.error(failMessage)
-  }
-}
-
 export function AutopilotLaunchPanel({
   models,
   exchanges,
@@ -99,29 +87,16 @@ export function AutopilotLaunchPanel({
   isLoggedIn,
   language,
   onRefresh,
-  onOpenClaw402Config,
+  onOpenModelConfig,
   onOpenHyperliquidConfig,
   onOpenExchangeConfig,
 }: AutopilotLaunchPanelProps) {
   const navigate = useNavigate()
-  const [wallet, setWallet] = useState<CurrentBeginnerWalletResponse | null>(
-    null
-  )
-  const [walletLoading, setWalletLoading] = useState(false)
   const [launching, setLaunching] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const isZh = language === 'zh'
 
-  const claw402Model = useMemo(
-    () =>
-      models.find(
-        (model) =>
-          model.provider === 'claw402' &&
-          model.enabled &&
-          (model.has_api_key || model.apiKey || model.walletAddress)
-      ) || null,
-    [models]
-  )
+  const aiModel = useMemo(() => pickTradingModel(models), [models])
 
   const hyperliquidExchange = useMemo(
     () =>
@@ -161,10 +136,10 @@ export function AutopilotLaunchPanel({
   // snapshot cached in the model object. Poll while the panel is visible so
   // deposits show up without a manual refresh.
   const [preflight, setPreflight] = useState<LaunchPreflightResult | null>(null)
-  const claw402ModelId = claw402Model?.id
+  const aiModelId = aiModel?.id
   const preflightExchangeId = preflightExchange?.id
   useEffect(() => {
-    if (!isLoggedIn || !claw402ModelId || !preflightExchangeId) {
+    if (!isLoggedIn || !aiModelId || !preflightExchangeId) {
       setPreflight(null)
       return
     }
@@ -172,7 +147,7 @@ export function AutopilotLaunchPanel({
     const check = async () => {
       try {
         const result = await runLaunchPreflight({
-          ai_model_id: claw402ModelId,
+          ai_model_id: aiModelId,
           exchange_id: preflightExchangeId,
         })
         if (!cancelled) setPreflight(result)
@@ -186,25 +161,16 @@ export function AutopilotLaunchPanel({
       cancelled = true
       clearInterval(timer)
     }
-  }, [isLoggedIn, claw402ModelId, preflightExchangeId])
+  }, [isLoggedIn, aiModelId, preflightExchangeId])
 
   const preflightCheck = (id: string) =>
     preflight?.checks.find((check) => check.id === id)
 
-  const feeWalletAddress =
-    claw402Model?.walletAddress ||
-    wallet?.address ||
-    preflightCheck('ai_wallet')?.address ||
-    ''
-  const feeFundsCheck = preflightCheck('ai_wallet_funds')
-  const feeWalletBalance =
-    feeFundsCheck?.actual ??
-    parseNumber(claw402Model?.balanceUsdc || wallet?.balance_usdc)
-  const minAIFeeUSDC = preflight?.min_ai_fee_usdc ?? MIN_AI_FEE_USDC
-  // Only ok (or skipped for non-Claw402) counts as ready — never warning.
-  const feeReady = feeFundsCheck
-    ? checkIsPassing(feeFundsCheck) && Boolean(feeWalletAddress)
-    : Boolean(feeWalletAddress) && feeWalletBalance >= minAIFeeUSDC
+  const aiModelCheck = preflightCheck('ai_model')
+  // Only ok counts as ready — never warning.
+  const aiReady = aiModelCheck
+    ? checkIsPassing(aiModelCheck) && Boolean(aiModel)
+    : Boolean(aiModel)
 
   // A stored builder-approved flag is not proof that this saved signing agent
   // is still approved. A different Strand installation can replace the agent.
@@ -279,27 +245,34 @@ export function AutopilotLaunchPanel({
       traders.find((trader) => trader.trader_name === 'Strand Autopilot') ||
       traders.find((trader) => trader.trader_name === 'NOFX Autopilot') ||
       traders.find((trader) =>
-        (trader.strategy_name || '').toLowerCase().includes('claw402')
+        (trader.strategy_name || '').toLowerCase().includes('vergex')
       ) ||
       null,
     [traders]
   )
 
   const allReady =
-    feeReady &&
+    aiReady &&
     exchangeConnected &&
     tradingBalanceReady &&
     (preflight == null || preflight.ready)
 
   const failingChecks = preflight ? failedLaunchChecks(preflight) : []
 
+  const openModelSetup = () => {
+    if (onOpenModelConfig) {
+      onOpenModelConfig()
+      return
+    }
+    navigate(buildResourcesConfigurePath({ kind: 'model' }))
+  }
+
   const applySetupTarget = (
     target: ReturnType<typeof setupTargetForCheck>,
     exchangeId?: string | null
   ) => {
-    if (target === 'claw402') {
-      onOpenClaw402Config?.()
-      navigate(`${ROUTES.welcome}?deposit=1`)
+    if (target === 'ai-model') {
+      openModelSetup()
       return
     }
     if (target === 'hyperliquid') {
@@ -325,38 +298,23 @@ export function AutopilotLaunchPanel({
     applySetupTarget(setupTargetForCheck(check), check.exchange_id)
   }
 
-  const loadWallet = async () => {
-    setWalletLoading(true)
-    try {
-      setWallet(await api.getCurrentBeginnerWallet())
-    } catch {
-      setWallet(null)
-    } finally {
-      setWalletLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    void loadWallet()
-  }, [])
-
   const refreshEverything = async () => {
     setRefreshing(true)
     try {
-      await Promise.all([onRefresh(), loadWallet()])
+      await onRefresh()
     } finally {
       setRefreshing(false)
     }
   }
 
   const handleLaunch = async () => {
-    if (!claw402Model || !launchExchange) return
+    if (!aiModel || !launchExchange) return
     setLaunching(true)
     try {
       // Shared launch path (same as Strategy Studio): server preflight with
       // fresh balances first, then strategy provisioning, then create/start.
       const outcome = await launchAutopilot({
-        ensureStrategy: ensureClaw402Strategy,
+        ensureStrategy: ensureVergexStrategy,
         scanIntervalMinutes: 5,
       })
 
@@ -397,56 +355,29 @@ export function AutopilotLaunchPanel({
   }> = [
     {
       title: isZh
-        ? '步骤 1 · 给 AI 钱包充值（$1+）'
-        : 'Step 1 · Fund the AI wallet ($1+)',
+        ? '步骤 1 · 添加你自己的 AI API Key'
+        : 'Step 1 · Add your own AI API key',
       detail: isZh
-        ? 'AI 每次思考会支付极少费用。向该地址转入 Base 网络上 ≥$1 的 USDC——可从币安、OKX、Coinbase 或任意钱包。与交易资金分开。'
-        : 'The AI pays a tiny fee each time it thinks. Send $1 or more of USDC on the Base network to this address — from Binance, OKX, Coinbase or any wallet. Separate from your trading money.',
-      status: feeReady ? 'ready' : 'action',
-      meta: feeWalletAddress
-        ? `${shortAddress(feeWalletAddress)} · ${formatUSDC(feeWalletBalance)} USDC${
-            feeReady
+        ? 'Strand 使用你自己的 AI 服务商密钥（DeepSeek、OpenAI、Claude、Qwen、Gemini、Grok、Kimi、MiniMax）。费用由服务商直接向你计费。'
+        : 'Strand uses your own AI provider key (DeepSeek, OpenAI, Claude, Qwen, Gemini, Grok, Kimi, MiniMax). The provider bills you directly.',
+      status: aiReady ? 'ready' : 'action',
+      meta: aiModel
+        ? `${aiModel.name || aiModel.provider}${
+            aiReady
               ? ''
-              : isZh
-                ? ` · 需要 ≥ ${minAIFeeUSDC} USDC`
-                : ` · needs ≥ ${minAIFeeUSDC} USDC`
+              : ` · ${aiModelCheck?.message || (isZh ? '需要检查' : 'needs attention')}`
           }`
         : isZh
-          ? '约 1 分钟——我们会帮你创建钱包'
-          : 'Takes 1 minute — we create the wallet for you',
-      action: feeWalletAddress ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate(`${ROUTES.welcome}?deposit=1`)}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-strand-gold hover:text-strand-accent"
-          >
-            <CircleDollarSign className="h-3.5 w-3.5" />
-            {isZh ? '充值' : 'Deposit'}
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              void copyText(
-                feeWalletAddress,
-                isZh ? '已复制 AI 费用钱包地址' : 'AI fee wallet copied',
-                isZh ? '复制失败' : 'Copy failed'
-              )
-            }
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-strand-gold hover:text-strand-accent"
-          >
-            <Copy className="h-3.5 w-3.5" />
-            {isZh ? '复制' : 'Copy'}
-          </button>
-        </div>
-      ) : (
+          ? '尚未配置 AI 模型'
+          : 'No AI model configured yet',
+      action: (
         <button
           type="button"
-          onClick={() => navigate(`${ROUTES.welcome}?deposit=1`)}
+          onClick={openModelSetup}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-strand-gold hover:text-strand-accent"
         >
-          <ArrowRight className="h-3.5 w-3.5" />
-          {isZh ? '创建' : 'Create'}
+          <Brain className="h-3.5 w-3.5" />
+          {aiModel ? (isZh ? '管理' : 'Manage') : isZh ? '添加' : 'Add'}
         </button>
       ),
     },
@@ -576,14 +507,14 @@ export function AutopilotLaunchPanel({
   ]
 
   const renderPrimaryAction = () => {
-    if (!feeReady) {
+    if (!aiReady) {
       return (
         <button
           type="button"
-          onClick={() => navigate(`${ROUTES.welcome}?deposit=1`)}
+          onClick={openModelSetup}
           className="inline-flex items-center justify-center gap-2 rounded-lg bg-strand-gold px-4 py-3 text-sm font-bold text-white hover:bg-strand-accent"
         >
-          {isZh ? '设置 AI 钱包' : 'Set up the AI wallet'}
+          {isZh ? '添加 AI API Key' : 'Add an AI API key'}
           <ArrowRight className="h-4 w-4" />
         </button>
       )
@@ -699,8 +630,8 @@ export function AutopilotLaunchPanel({
               <p className="mt-2 max-w-2xl text-sm leading-6 text-strand-text-muted">
                 {launchIsHyperliquid || !launchExchange
                   ? isZh
-                    ? '四步启动：AI 费钱包 ≥ $1 Base USDC；交易保证金 ≥ $12；Hyperliquid 钱包授权 Agent（不可提现）。通过 Preflight 后启动，随时可在资产页暂停 / 停止。'
-                    : 'Four steps: AI fee wallet ≥ $1 Base USDC; trading margin ≥ $12; Hyperliquid wallet-authorize a trade-only Agent. Pass Preflight, then start — pause or stop anytime from Portfolio.'
+                    ? '四步启动：添加你自己的 AI API Key；交易保证金 ≥ $12；Hyperliquid 钱包授权 Agent（不可提现）。通过 Preflight 后启动，随时可在资产页暂停 / 停止。'
+                    : 'Four steps: add your own AI API key; trading margin ≥ $12; Hyperliquid wallet-authorize a trade-only Agent. Pass Preflight, then start — pause or stop anytime from Portfolio.'
                   : isZh
                     ? `使用 ${launchExchange.account_name || launchExchange.exchange_type}。确认 API 凭证、IP 白名单，以及可用 ≥$${minTradingUSDC}，再通过 Preflight 启动。`
                     : `Using ${launchExchange.account_name || launchExchange.exchange_type}. Confirm API credentials, IP whitelist, and ≥$${minTradingUSDC} available, then pass Preflight to start.`}
@@ -710,11 +641,11 @@ export function AutopilotLaunchPanel({
               <button
                 type="button"
                 onClick={() => void refreshEverything()}
-                disabled={refreshing || walletLoading}
+                disabled={refreshing}
                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-strand-gold/20 bg-strand-bg-deeper px-3 py-2 text-xs font-semibold text-strand-text-muted hover:text-strand-text disabled:opacity-60"
               >
                 <RefreshCw
-                  className={`h-3.5 w-3.5 ${refreshing || walletLoading ? 'animate-spin' : ''}`}
+                  className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
                 />
                 {isZh ? '刷新' : 'Refresh'}
               </button>

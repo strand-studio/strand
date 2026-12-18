@@ -280,14 +280,14 @@ export function TerminalDashboard({
     traderId ? ['flow-markets', traderId] : null,
     () =>
       api.getFlowMarkets(selectedTrader?.ai_model, 'mainnet', '1h', 50, true),
-    // paid x402 endpoint — poll slowly (5m) to conserve claw402 funds; the
-    // topology beam animation is client-side and stays fast regardless
+    // paid market-data endpoint — poll slowly (5m); the topology beam
+    // animation is client-side and stays fast regardless
     { refreshInterval: 300000, shouldRetryOnError: false }
   )
   const { data: realSignalRank } = useSWR(
     traderId ? ['signal-rank', traderId] : null,
     () => api.getDirectionChangeLeaderboard(30, true),
-    // paid x402 endpoint — poll slowly (5m) to conserve claw402 funds
+    // paid market-data endpoint — poll slowly (5m)
     { refreshInterval: 300000, shouldRetryOnError: false }
   )
 
@@ -757,14 +757,11 @@ export function TerminalDashboard({
             ) : null}
           </div>
         )}
-        {/* runtime health banner — AI fee wallet dry / safe mode would otherwise
-            only be visible in server logs while the bot silently idles */}
+        {/* runtime health banner — safe mode / pause would otherwise only be
+            visible in server logs while the bot silently idles */}
         {!on &&
           status &&
-          (status.safe_mode ||
-            status.paused ||
-            status.ai_wallet_status === 'empty' ||
-            status.ai_wallet_status === 'low') && (
+          (status.safe_mode || status.paused) && (
             <div
               className="tm-mono"
               style={{
@@ -781,29 +778,16 @@ export function TerminalDashboard({
               }}
             >
               <span style={{ fontWeight: 600 }}>
-                {status.ai_wallet_status === 'empty'
+                {status.paused
                   ? language === 'zh'
-                    ? 'AI 手续费钱包 USDC 不足 — 决策正在失败。'
-                    : 'AI fee wallet is out of USDC — decisions are failing.'
-                  : status.ai_wallet_status === 'low'
-                    ? language === 'zh'
-                      ? `AI 手续费钱包余额偏低（${(status.ai_wallet_balance_usdc ?? 0).toFixed(2)} USDC）— 请尽快充值。`
-                      : `AI fee wallet is low (${(status.ai_wallet_balance_usdc ?? 0).toFixed(2)} USDC) — top up soon.`
-                    : status.paused
-                      ? language === 'zh'
-                        ? '交易已暂停 — 恢复或到期前不开新仓。'
-                        : 'Trading paused — no new positions until resume or stop_until.'
-                      : language === 'zh'
-                        ? '安全模式：AI 连续失败，当前不开新仓。'
-                        : 'Safe mode: AI failed repeatedly, no new positions are being opened.'}
+                    ? '交易已暂停 — 恢复或到期前不开新仓。'
+                    : 'Trading paused — no new positions until resume or stop_until.'
+                  : language === 'zh'
+                    ? '安全模式：AI 连续失败，当前不开新仓。'
+                    : 'Safe mode: AI failed repeatedly, no new positions are being opened.'}
               </span>
               <span style={{ color: 'var(--tm-ink-2)' }}>
-                {status.ai_wallet_status === 'empty' ||
-                status.ai_wallet_status === 'low'
-                  ? language === 'zh'
-                    ? '向 Claw402 钱包充值 Base USDC 后，交易员会自动恢复。'
-                    : 'Deposit Base USDC to the Claw402 wallet, the trader recovers automatically.'
-                  : status.pause_reason || status.safe_mode_reason || ''}
+                {status.pause_reason || status.safe_mode_reason || ''}
               </span>
               {traderId && status.is_running && (
                 <span style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>
@@ -1002,7 +986,6 @@ export function TerminalDashboard({
             {(() => {
               const raw = config?.ai_model || status?.ai_model || ''
               if (!raw) return '—'
-              if (/claw402/i.test(raw)) return 'CLAW402'
               return raw.length > 16
                 ? raw.slice(0, 16).toUpperCase()
                 : raw.toUpperCase()
@@ -1365,7 +1348,7 @@ export function TerminalDashboard({
         </div>
         <div className="tm-rule" />
 
-        {/* ── win-rate matrix (holder cost × win-rate grid, claw402 paid data).
+        {/* ── win-rate matrix (holder cost × win-rate grid, Vergex paid data).
               Full-width panel under row 1; long/short grids side by side with
               click-to-drill address lists. ── */}
         <div style={sc}>

@@ -164,7 +164,7 @@ func (at *AutoTrader) executeOpenLongWithRecord(decision *kernel.Decision, actio
 	}
 	if at.usesSignalManagedExit() {
 		actionRecord.TakeProfit = 0
-		logger.Infof("  ✓ Fixed take profit skipped: Claw402 direction signal manages ordinary exits")
+		logger.Infof("  ✓ Fixed take profit skipped: Vergex direction signal manages ordinary exits")
 	} else if err := at.trader.SetTakeProfit(decision.Symbol, "LONG", quantity, decision.TakeProfit); err != nil {
 		return at.closeUnprotectedPosition(decision.Symbol, "long", quantity, fmt.Errorf("failed to set mandatory take profit: %w", err))
 	}
@@ -288,7 +288,7 @@ func (at *AutoTrader) executeOpenShortWithRecord(decision *kernel.Decision, acti
 	}
 	if at.usesSignalManagedExit() {
 		actionRecord.TakeProfit = 0
-		logger.Infof("  ✓ Fixed take profit skipped: Claw402 direction signal manages ordinary exits")
+		logger.Infof("  ✓ Fixed take profit skipped: Vergex direction signal manages ordinary exits")
 	} else if err := at.trader.SetTakeProfit(decision.Symbol, "SHORT", quantity, decision.TakeProfit); err != nil {
 		return at.closeUnprotectedPosition(decision.Symbol, "short", quantity, fmt.Errorf("failed to set mandatory take profit: %w", err))
 	}

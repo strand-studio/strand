@@ -2,25 +2,22 @@ package vergex
 
 import (
 	"context"
-	"crypto/ecdsa"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
-	"net/http"
 	"net/url"
-	"os"
 	"sort"
-	"strand/internal/mcp"
-	"strand/internal/mcp/payment"
 	"strand/internal/provider/hyperliquid"
 	"strings"
 	"time"
-
-	"github.com/ethereum/go-ethereum/crypto"
 )
 
+// ErrUnavailable is returned by every remote call: Vergex endpoints are only
+// reachable through a paid gateway, which Strand does not ship.
+var ErrUnavailable = errors.New("vergex market data is unavailable without a paid data gateway")
+
 const (
-	DefaultBaseURL             = "https://claw402.ai"
 	DefaultChain               = "mainnet"
 	DefaultMarketType          = "hip3_perp"
 	MaxDirectionChangeItems    = 30
@@ -33,12 +30,7 @@ const (
 	HolderWinrateHoldersPath   = "/api/v1/vergex/holder-winrate-map/holders"
 )
 
-type Client struct {
-	baseURL    string
-	privateKey *ecdsa.PrivateKey
-	httpClient *http.Client
-	logger     mcp.Logger
-}
+type Client struct{}
 
 type Query struct {
 	MarketType string
@@ -119,33 +111,9 @@ type MarketAnalysis struct {
 	WinrateError          string               `json:"winrate_error,omitempty"`
 }
 
-func NewClient(baseURL, privateKeyHex string, logger mcp.Logger) (*Client, error) {
-	if baseURL == "" {
-		baseURL = DefaultBaseURL
-	}
-	baseURL = strings.TrimRight(baseURL, "/")
-	if privateKeyHex == "" {
-		privateKeyHex = os.Getenv("CLAW402_WALLET_KEY")
-	}
-	if privateKeyHex == "" {
-		return nil, fmt.Errorf("claw402 wallet private key not set")
-	}
-	if logger == nil {
-		logger = mcp.NewNoopLogger()
-	}
-
-	hexKey := strings.TrimPrefix(strings.TrimSpace(privateKeyHex), "0x")
-	pk, err := crypto.HexToECDSA(hexKey)
-	if err != nil {
-		return nil, fmt.Errorf("invalid claw402 private key: %w", err)
-	}
-
-	return &Client{
-		baseURL:    baseURL,
-		privateKey: pk,
-		httpClient: &http.Client{Timeout: 30 * time.Second},
-		logger:     logger,
-	}, nil
+// NewClient always fails with ErrUnavailable; callers must degrade gracefully.
+func NewClient() (*Client, error) {
+	return nil, ErrUnavailable
 }
 
 func (c *Client) GetDirectionChangeLeaderboard(ctx context.Context) (*DirectionChangeLeaderboardData, error) {
@@ -206,8 +174,8 @@ func (c *Client) GetCostLiquidationHeatmap(ctx context.Context, q Query) (json.R
 	return c.doGET(ctx, CostLiquidationHeatmapPath, params)
 }
 
-// GetFlowMarkets fetches the Vergex net-flow market ranking via the paid
-// claw402 x402 endpoint. Params mirror the public API: chain (e.g. "mainnet"),
+// GetFlowMarkets fetches the Vergex net-flow market ranking via the Vergex
+// gateway. Params mirror the public API: chain (e.g. "mainnet"),
 // window (e.g. "1h"), and limit. The raw JSON is returned for the caller to
 // pass through — the response shape is owned by Vergex.
 func (c *Client) GetFlowMarkets(ctx context.Context, chain, window string, limit int) (json.RawMessage, error) {
@@ -224,8 +192,8 @@ func (c *Client) GetFlowMarkets(ctx context.Context, chain, window string, limit
 	return c.doGET(ctx, FlowMarketsPath, params)
 }
 
-// GetHolderWinrateMap fetches the holder win-rate matrix via the paid claw402
-// x402 endpoint: live positions bucketed by entry-cost slot × historical
+// GetHolderWinrateMap fetches the holder win-rate matrix via the Vergex
+// gateway: live positions bucketed by entry-cost slot × historical
 // win-rate bin (20 win rows × 18 cost slots, slots 0 and costBins+1 being
 // below/above-viewport catch-alls). The raw JSON is returned verbatim.
 func (c *Client) GetHolderWinrateMap(ctx context.Context, q WinrateQuery) (json.RawMessage, error) {
@@ -237,7 +205,7 @@ func (c *Client) GetHolderWinrateMap(ctx context.Context, q WinrateQuery) (json.
 }
 
 // GetHolderWinrateHolders paginates the addresses behind one rectangle of the
-// win-rate matrix (paid claw402 x402 endpoint). SnapshotID must come from a
+// win-rate matrix (Vergex gateway). SnapshotID must come from a
 // prior GetHolderWinrateMap response.
 func (c *Client) GetHolderWinrateHolders(ctx context.Context, q WinrateHoldersQuery) (json.RawMessage, error) {
 	params, err := winrateHoldersParams(q)
@@ -247,7 +215,7 @@ func (c *Client) GetHolderWinrateHolders(ctx context.Context, q WinrateHoldersQu
 	return c.doGET(ctx, HolderWinrateHoldersPath, params)
 }
 
-// WinrateValidationError identifies local errors that must not reach payment.
+// WinrateValidationError identifies local errors that must fail locally.
 type WinrateValidationError struct{ Message string }
 
 func (e *WinrateValidationError) Error() string { return e.Message }
@@ -307,8 +275,8 @@ func winrateHoldersParams(q WinrateHoldersQuery) (url.Values, error) {
 }
 
 // winrateMapParams validates the shared matrix viewport and builds the query
-// string. Every rule mirrors the claw402 gateway's pre-payment validation so
-// a typo fails locally instead of as a paid 400.
+// string. Every rule mirrors the upstream gateway validation so
+// a typo fails locally instead of as a remote 400.
 func winrateMapParams(q WinrateQuery) (url.Values, error) {
 	params := url.Values{}
 	marketType := canonicalMarketType(q.MarketType)
@@ -361,7 +329,7 @@ func winrateMapParams(q WinrateQuery) (url.Values, error) {
 	return params, nil
 }
 
-// canonicalMarketType maps user-friendly spellings onto the two claw402
+// canonicalMarketType maps user-friendly spellings onto the two Vergex
 // market types, defaulting like the rest of the client (hip3_perp).
 func canonicalMarketType(marketType string) string {
 	switch normalizeMarketType(marketType) {
@@ -416,35 +384,7 @@ func (c *Client) doGET(ctx context.Context, path string, params url.Values) ([]b
 	if c == nil {
 		return nil, fmt.Errorf("vergex client is nil")
 	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	fullURL := c.baseURL + path
-	if encoded := params.Encode(); encoded != "" {
-		fullURL += "?" + encoded
-	}
-
-	buildReq := func() (*http.Request, error) {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, fullURL, nil)
-		if err != nil {
-			return nil, err
-		}
-		req.Header.Set("X-Client-ID", "strand")
-		return req, nil
-	}
-
-	body, err := payment.DoX402Request(
-		ctx,
-		c.httpClient,
-		buildReq,
-		payment.MakeClaw402SignFunc(c.privateKey),
-		"claw402-vergex",
-		c.logger,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("vergex request failed (%s): %w", path, err)
-	}
-	return body, nil
+	return nil, fmt.Errorf("vergex request (%s): %w", path, ErrUnavailable)
 }
 
 func ParseDirectionChangeLeaderboard(body []byte) (*DirectionChangeLeaderboardData, error) {
@@ -1497,7 +1437,7 @@ func isTradeFiMarketType(marketType string) bool {
 
 func isAllMarketType(marketType string) bool {
 	switch normalizeMarketType(marketType) {
-	case "", "all", "any", "ranking", "signalranking", "claw402", "vergex":
+	case "", "all", "any", "ranking", "signalranking", "vergex":
 		return true
 	default:
 		return false

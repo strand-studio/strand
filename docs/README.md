@@ -16,4 +16,4 @@
 
 In-app Help: open the console at `/help` (also linked from **More → Help**).
 
-Community: [Discord](https://discord.gg/8BNrmryDQ3) · [Telegram](https://t.me/strand_dev_community)
+Community: [Discord](https://discord.gg/8BNrmryDQ3) · [Telegram](https://t.me/strand_official_support)

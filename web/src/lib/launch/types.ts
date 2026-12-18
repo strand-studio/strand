@@ -2,8 +2,6 @@ export type LaunchCheckStatus = 'ok' | 'failed' | 'warning' | 'skipped'
 
 export type LaunchCheckId =
   | 'ai_model'
-  | 'ai_wallet'
-  | 'ai_wallet_funds'
   | 'strategy'
   | 'exchange_config'
   | 'exchange_account'
@@ -27,19 +25,18 @@ export interface LaunchCheck {
 export interface LaunchPreflightResult {
   ready: boolean
   checks: LaunchCheck[]
-  min_ai_fee_usdc: number
   min_trading_usdc: number
   checked_at: string
 }
 
 /**
  * Guided-setup anchor consumed by the traders page (`?setup=`).
- * - claw402: AI fee wallet
+ * - ai-model: BYOK AI provider API key
  * - hyperliquid / hyperliquid-funds: HL agent / deposit
  * - exchange: CEX / non-HL venue credentials (optional `?exchange_id=`)
  */
 export type SetupTarget =
-  | 'claw402'
+  | 'ai-model'
   | 'hyperliquid'
   | 'hyperliquid-funds'
   | 'exchange'

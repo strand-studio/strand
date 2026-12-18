@@ -295,12 +295,14 @@ export default function HeaderBar({
             </button>
           </div>
 
-          <div className="strand-nav-wallet">
-            <HyperliquidWalletConnect
-              language={language}
-              isLoggedIn={isLoggedIn}
-            />
-          </div>
+          {isLoggedIn ? (
+            <div className="strand-nav-wallet">
+              <HyperliquidWalletConnect
+                language={language}
+                isLoggedIn={isLoggedIn}
+              />
+            </div>
+          ) : null}
 
           {isLoggedIn && user ? (
             <div className="strand-user" ref={userRef}>
@@ -333,9 +335,6 @@ export default function HeaderBar({
                   {[
                     OFFICIAL_LINKS.github
                       ? { name: 'GitHub', href: OFFICIAL_LINKS.github }
-                      : null,
-                    OFFICIAL_LINKS.twitter
-                      ? { name: 'X / Twitter', href: OFFICIAL_LINKS.twitter }
                       : null,
                     OFFICIAL_LINKS.discord
                       ? { name: 'Discord', href: OFFICIAL_LINKS.discord }

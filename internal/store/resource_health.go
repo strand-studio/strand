@@ -11,35 +11,35 @@ import (
 )
 
 const (
-	ResourceKindModel     = "model"
-	ResourceKindAgent     = "agent"
-	ResourceKindPlatform  = "platform"
-	ResourceKindExchange  = "exchange"
+	ResourceKindModel    = "model"
+	ResourceKindAgent    = "agent"
+	ResourceKindPlatform = "platform"
+	ResourceKindExchange = "exchange"
 )
 
 // ResourceHealth tracks the last probe result for a configured resource.
 type ResourceHealth struct {
-	ID           uint      `gorm:"primaryKey" json:"id"`
-	UserID       string    `gorm:"uniqueIndex:uid_kind_res;size:64;not null" json:"user_id"`
-	Kind         string    `gorm:"uniqueIndex:uid_kind_res;size:32;not null" json:"kind"`
-	ResourceID   string    `gorm:"uniqueIndex:uid_kind_res;size:128;not null" json:"resource_id"`
-	LastTestOK   bool      `gorm:"not null;default:false" json:"last_test_ok"`
-	LastTestAt   *time.Time `json:"last_test_at,omitempty"`
-	LastError    string    `gorm:"type:text" json:"last_error,omitempty"`
-	LatencyMS    int64     `gorm:"default:0" json:"latency_ms"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID         uint       `gorm:"primaryKey" json:"id"`
+	UserID     string     `gorm:"uniqueIndex:uid_kind_res;size:64;not null" json:"user_id"`
+	Kind       string     `gorm:"uniqueIndex:uid_kind_res;size:32;not null" json:"kind"`
+	ResourceID string     `gorm:"uniqueIndex:uid_kind_res;size:128;not null" json:"resource_id"`
+	LastTestOK bool       `gorm:"not null;default:false" json:"last_test_ok"`
+	LastTestAt *time.Time `json:"last_test_at,omitempty"`
+	LastError  string     `gorm:"type:text" json:"last_error,omitempty"`
+	LatencyMS  int64      `gorm:"default:0" json:"latency_ms"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
 func (ResourceHealth) TableName() string { return "resource_health" }
 
 // ResourceDefaults is per-user routing for which resources apps should use.
 type ResourceDefaults struct {
-	UserID             string    `gorm:"primaryKey;size:64" json:"user_id"`
-	DefaultModelID     string    `gorm:"size:128;default:''" json:"default_model_id"`
-	DefaultAgentID     string    `gorm:"size:128;default:''" json:"default_agent_id"`
-	DefaultExchangeID  string    `gorm:"size:128;default:''" json:"default_exchange_id"`
-	AlertPlatformIDs   string    `gorm:"type:text" json:"-"` // JSON string array
-	UpdatedAt          time.Time `json:"updated_at"`
+	UserID            string    `gorm:"primaryKey;size:64" json:"user_id"`
+	DefaultModelID    string    `gorm:"size:128;default:''" json:"default_model_id"`
+	DefaultAgentID    string    `gorm:"size:128;default:''" json:"default_agent_id"`
+	DefaultExchangeID string    `gorm:"size:128;default:''" json:"default_exchange_id"`
+	AlertPlatformIDs  string    `gorm:"type:text" json:"-"` // JSON string array
+	UpdatedAt         time.Time `json:"updated_at"`
 }
 
 func (ResourceDefaults) TableName() string { return "resource_defaults" }

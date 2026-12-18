@@ -3,7 +3,6 @@ package api
 import (
 	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -14,9 +13,8 @@ import (
 )
 
 const (
-	minAIFeeUSDC    = 1.0
-	minTradingUSDC  = 12.0
-	accountProbeTO  = 18 * time.Second
+	minTradingUSDC = 12.0
+	accountProbeTO = 18 * time.Second
 )
 
 type launchCheck struct {
@@ -41,11 +39,10 @@ func annotateExchange(check launchCheck, ex *store.Exchange) launchCheck {
 }
 
 type launchPreflightResult struct {
-	Ready         bool          `json:"ready"`
-	Checks        []launchCheck `json:"checks"`
-	MinAIFeeUSDC  float64       `json:"min_ai_fee_usdc"`
-	MinTradingUSDC float64      `json:"min_trading_usdc"`
-	CheckedAt     string        `json:"checked_at"`
+	Ready          bool          `json:"ready"`
+	Checks         []launchCheck `json:"checks"`
+	MinTradingUSDC float64       `json:"min_trading_usdc"`
+	CheckedAt      string        `json:"checked_at"`
 }
 
 type exchangeAccountProbe struct {
@@ -212,7 +209,6 @@ func (s *Service) consoleTraderPreflight(c *gin.Context) {
 func (s *Service) runLaunchPreflight(userID, aiModelID, exchangeID, strategyID string) launchPreflightResult {
 	result := launchPreflightResult{
 		Checks:         make([]launchCheck, 0, 7),
-		MinAIFeeUSDC:   minAIFeeUSDC,
 		MinTradingUSDC: minTradingUSDC,
 		CheckedAt:      time.Now().UTC().Format(time.RFC3339),
 	}
@@ -270,58 +266,13 @@ func (s *Service) runLaunchPreflight(userID, aiModelID, exchangeID, strategyID s
 		} else if strings.TrimSpace(string(model.APIKey)) == "" {
 			result.Checks = append(result.Checks, launchCheck{
 				ID: "ai_model", Status: "failed", Code: "ai_model_no_key",
-				Message: "AI model has no API key / wallet key configured",
+				Message: "AI model has no API key configured — add your own provider API key",
 			})
 		} else {
 			result.Checks = append(result.Checks, launchCheck{
 				ID: "ai_model", Status: "ok", Message: "AI model ready",
 			})
 		}
-	}
-
-	// --- AI wallet / funds (Claw402 only) ---
-	if model != nil && strings.EqualFold(model.Provider, "claw402") {
-		addr, err := addressFromPrivateKey(string(model.APIKey))
-		if err != nil {
-			result.Checks = append(result.Checks,
-				launchCheck{ID: "ai_wallet", Status: "failed", Code: "invalid_wallet_key", Message: "Claw402 wallet key is invalid"},
-				launchCheck{ID: "ai_wallet_funds", Status: "failed", Code: "invalid_wallet_key", Message: "Cannot check AI fee balance without a valid wallet"},
-			)
-		} else {
-			result.Checks = append(result.Checks, launchCheck{
-				ID: "ai_wallet", Status: "ok", Address: addr, Message: "Claw402 wallet derived",
-			})
-			balStr, balErr := fetchBaseUSDCBalance(addr)
-			actual := 0.0
-			if balErr == nil {
-				actual, _ = strconv.ParseFloat(strings.TrimSpace(balStr), 64)
-			}
-			if balErr != nil {
-				// Block launch: unverified fee balance is a common first-run failure.
-				result.Checks = append(result.Checks, launchCheck{
-					ID: "ai_wallet_funds", Status: "failed", Code: "balance_unavailable",
-					Message:  "Could not read Base USDC balance; confirm the AI fee wallet has ≥$1 USDC on Base, then refresh",
-					Required: minAIFeeUSDC, Actual: actual, Asset: "USDC", Address: addr,
-				})
-			} else if actual < minAIFeeUSDC {
-				result.Checks = append(result.Checks, launchCheck{
-					ID: "ai_wallet_funds", Status: "failed", Code: "insufficient_ai_fee",
-					Message:  fmt.Sprintf("AI fee wallet needs at least %.0f USDC on Base (have %.2f)", minAIFeeUSDC, actual),
-					Required: minAIFeeUSDC, Actual: actual, Asset: "USDC", Address: addr,
-				})
-			} else {
-				result.Checks = append(result.Checks, launchCheck{
-					ID: "ai_wallet_funds", Status: "ok",
-					Message:  "AI fee wallet funded",
-					Required: minAIFeeUSDC, Actual: actual, Asset: "USDC", Address: addr,
-				})
-			}
-		}
-	} else {
-		result.Checks = append(result.Checks,
-			launchCheck{ID: "ai_wallet", Status: "skipped", Message: "Not a Claw402 wallet model"},
-			launchCheck{ID: "ai_wallet_funds", Status: "skipped", Message: "AI fee wallet check skipped for API-key models"},
-		)
 	}
 
 	// --- Strategy (optional) ---

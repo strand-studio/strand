@@ -406,12 +406,11 @@ export function HyperliquidWalletConnect({
   }, [walletProviders])
 
   useEffect(() => {
-    if (open && state.mainWallet) {
-      void refreshBalance(state.mainWallet)
-      // Let saved-account reconciliation load its agent before a direct refresh.
-      if (state.agentAddress) void refreshAgentInfo(state.mainWallet)
-    }
-  }, [open, state.mainWallet])
+    if (!isLoggedIn || !open || !state.mainWallet) return
+    void refreshBalance(state.mainWallet)
+    // Let saved-account reconciliation load its agent before a direct refresh.
+    if (state.agentAddress) void refreshAgentInfo(state.mainWallet)
+  }, [isLoggedIn, open, state.mainWallet, state.agentAddress])
 
   async function refreshAgentInfo(
     address = state.mainWallet,
@@ -419,7 +418,7 @@ export function HyperliquidWalletConnect({
     expectedBuilderApproved = state.builderApproved,
     expectedExchangeId = state.savedExchangeId
   ): Promise<boolean> {
-    if (!address) return false
+    if (!address || !isLoggedIn) return false
     // A direct live refresh supersedes every older readiness lookup, not just
     // older calls to this function.
     reconciliationGenerationRef.current++
@@ -503,7 +502,7 @@ export function HyperliquidWalletConnect({
   }
 
   async function refreshBalance(address = state.mainWallet) {
-    if (!address) return
+    if (!address || !isLoggedIn) return
     setBalanceLoading(true)
     setBalanceError('')
     try {
@@ -622,6 +621,10 @@ export function HyperliquidWalletConnect({
 
   async function connectWallet() {
     setError('')
+    if (!isLoggedIn) {
+      setError('Please sign in before connecting a wallet.')
+      return
+    }
     const expectedWallet = serverReadyProof?.wallet || state.mainWallet
     if (walletProviders.length > 0 && !selectedWalletProvider) {
       setError('Choose the wallet extension you want to connect.')

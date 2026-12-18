@@ -9,12 +9,12 @@ import (
 
 // CompetitionSettings is a single-row fair-play config for the arena.
 type CompetitionSettings struct {
-	ID                 uint      `gorm:"primaryKey" json:"id"`
-	ReferenceInitialUSD float64  `gorm:"not null;default:1000" json:"reference_initial_usd"`
-	StartAt            *time.Time `json:"start_at"`
-	EndAt              *time.Time `json:"end_at"`
-	Scoring            string    `gorm:"size:64;default:pnl_pct" json:"scoring"` // pnl_pct | normalized_initial | window_equity
-	UpdatedAt          time.Time `json:"updated_at"`
+	ID                  uint       `gorm:"primaryKey" json:"id"`
+	ReferenceInitialUSD float64    `gorm:"not null;default:1000" json:"reference_initial_usd"`
+	StartAt             *time.Time `json:"start_at"`
+	EndAt               *time.Time `json:"end_at"`
+	Scoring             string     `gorm:"size:64;default:pnl_pct" json:"scoring"` // pnl_pct | normalized_initial | window_equity
+	UpdatedAt           time.Time  `json:"updated_at"`
 }
 
 type CompetitionSettingsStore struct {

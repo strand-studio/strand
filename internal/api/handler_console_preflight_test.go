@@ -8,8 +8,8 @@ import (
 
 func TestFloatFromBalanceMap(t *testing.T) {
 	bal := map[string]any{
-		"totalEquity":       100.5,
-		"availableBalance":  "42.25",
+		"totalEquity":        100.5,
+		"availableBalance":   "42.25",
 		"totalWalletBalance": 90,
 	}
 	total, ok := floatFromBalanceMap(bal, "totalEquity", "totalWalletBalance")
@@ -42,7 +42,7 @@ func TestDescribeLaunchPreflightFailures(t *testing.T) {
 		Checks: []launchCheck{
 			{ID: "ai_model", Status: "ok", Message: "ok"},
 			{ID: "exchange_funds", Status: "failed", Message: "need funds"},
-			{ID: "ai_wallet_funds", Status: "failed", Message: "fee empty"},
+			{ID: "strategy", Status: "failed", Message: "fee empty"},
 		},
 	})
 	if msg != "need funds fee empty" && msg != "fee empty need funds" {

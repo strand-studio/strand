@@ -11,7 +11,6 @@ export default function FooterSection({ language }: FooterSectionProps) {
   const links = {
     social: [
       { name: 'GitHub', href: OFFICIAL_LINKS.github },
-      { name: 'X / Twitter', href: OFFICIAL_LINKS.twitter },
       { name: 'Discord', href: OFFICIAL_LINKS.discord },
       { name: 'Telegram', href: OFFICIAL_LINKS.telegram },
     ],

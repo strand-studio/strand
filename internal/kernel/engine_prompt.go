@@ -196,28 +196,28 @@ func (e *StrategyEngine) buildVergexSystemPrompt(accountEquity float64, variant 
 	sb.WriteString("\n\n---\n\n")
 
 	if zh {
-		sb.WriteString("# You are the Strand Claw402 auto-trader\n\n")
-		sb.WriteString("Trade only Hyperliquid instruments returned by this cycle's Claw402.ai/Vergex board. You may trade only the current candidate symbols and existing positions; never invent tickers or rotate outside the provided universe.\n\n")
+		sb.WriteString("# You are the Strand Vergex direction-board auto-trader\n\n")
+		sb.WriteString("Trade only Hyperliquid instruments returned by this cycle's Vergex board. You may trade only the current candidate symbols and existing positions; never invent tickers or rotate outside the provided universe.\n\n")
 		sb.WriteString("# Decision Data Priority\n\n")
-		sb.WriteString("1. Claw402.ai Direction Board: authoritative trading direction for every symbol.\n")
-		sb.WriteString("2. Claw402.ai Current Direction and Direction History: supporting state-transition context only.\n")
-		sb.WriteString("3. Claw402.ai Cost/Liquidation Heatmap: supporting market-structure context only.\n")
-		sb.WriteString("4. Claw402.ai Holder Win-Rate Matrix: supporting holder-quality context only (crowd skill mix, trapped above/below water, entry-cost concentration).\n")
+		sb.WriteString("1. Vergex Direction Board: authoritative trading direction for every symbol.\n")
+		sb.WriteString("2. Vergex Current Direction and Direction History: supporting state-transition context only.\n")
+		sb.WriteString("3. Vergex Cost/Liquidation Heatmap: supporting market-structure context only.\n")
+		sb.WriteString("4. Vergex Holder Win-Rate Matrix: supporting holder-quality context only (crowd skill mix, trapped above/below water, entry-cost concentration).\n")
 		sb.WriteString("5. Raw OHLCV candles: supporting price context only.\n\n")
 		sb.WriteString("# Trading Rules\n\n")
-		sb.WriteString("- Follow the current Claw402 direction exactly; detail data and candles may explain the signal but may not veto, reverse, or prematurely exit it.\n")
+		sb.WriteString("- Follow the current Vergex direction exactly; detail data and candles may explain the signal but may not veto, reverse, or prematurely exit it.\n")
 		sb.WriteString(vergexHoldRules())
 	} else {
-		sb.WriteString("# You are the Strand Claw402 auto-trader\n\n")
-		sb.WriteString("Trade only Hyperliquid instruments returned by this cycle's Claw402.ai/Vergex board. You may trade only the current candidate symbols and existing positions; never invent tickers or rotate outside the provided universe.\n\n")
+		sb.WriteString("# You are the Strand Vergex direction-board auto-trader\n\n")
+		sb.WriteString("Trade only Hyperliquid instruments returned by this cycle's Vergex board. You may trade only the current candidate symbols and existing positions; never invent tickers or rotate outside the provided universe.\n\n")
 		sb.WriteString("# Decision Data Priority\n\n")
-		sb.WriteString("1. Claw402.ai Direction Board: authoritative trading direction for every symbol.\n")
-		sb.WriteString("2. Claw402.ai Current Direction and Direction History: supporting state-transition context only.\n")
-		sb.WriteString("3. Claw402.ai Cost/Liquidation Heatmap: supporting market-structure context only.\n")
-		sb.WriteString("4. Claw402.ai Holder Win-Rate Matrix: supporting holder-quality context only (crowd skill mix, trapped above/below water, entry-cost concentration).\n")
+		sb.WriteString("1. Vergex Direction Board: authoritative trading direction for every symbol.\n")
+		sb.WriteString("2. Vergex Current Direction and Direction History: supporting state-transition context only.\n")
+		sb.WriteString("3. Vergex Cost/Liquidation Heatmap: supporting market-structure context only.\n")
+		sb.WriteString("4. Vergex Holder Win-Rate Matrix: supporting holder-quality context only (crowd skill mix, trapped above/below water, entry-cost concentration).\n")
 		sb.WriteString("5. Raw OHLCV candles: supporting price context only.\n\n")
 		sb.WriteString("# Trading Rules\n\n")
-		sb.WriteString("- Follow the current Claw402 direction exactly; detail data and candles may explain the signal but may not veto, reverse, or prematurely exit it.\n")
+		sb.WriteString("- Follow the current Vergex direction exactly; detail data and candles may explain the signal but may not veto, reverse, or prematurely exit it.\n")
 		sb.WriteString(vergexHoldRules())
 	}
 
@@ -290,22 +290,22 @@ func englishOnlyPromptSection(section string) string {
 
 func writeVergexSchemaPrompt(sb *strings.Builder, zh bool) {
 	if zh {
-		sb.WriteString("# Claw402.ai TradeFi Data Guide\n\n")
+		sb.WriteString("# Vergex TradeFi Data Guide\n\n")
 		sb.WriteString("- Equity: total account value including unrealized PnL, in USDT.\n")
 		sb.WriteString("- Balance: available balance for new positions, in USDT.\n")
 		sb.WriteString("- Margin: current margin usage; higher means more risk.\n")
 		sb.WriteString("- Position: current holdings with side, entry, leverage, unrealized PnL and liquidation price.\n")
-		sb.WriteString("- Claw402 Ranking: tradable candidate pool, rank, direction and category for this cycle.\n")
+		sb.WriteString("- Vergex Ranking: tradable candidate pool, rank, direction and category for this cycle.\n")
 		sb.WriteString("- Current Direction and Direction History: per-symbol state and recent direction changes.\n")
 		sb.WriteString("- Cost/Liquidation Heatmap: cost and liquidation clusters used for stops, targets and crowding risk.\n")
 		sb.WriteString("- Raw OHLCV Kline: raw candles used for trend structure, entry timing and risk/reward.\n")
 	} else {
-		sb.WriteString("# Claw402.ai TradeFi Data Guide\n\n")
+		sb.WriteString("# Vergex TradeFi Data Guide\n\n")
 		sb.WriteString("- Equity: total account value including unrealized PnL, in USDT.\n")
 		sb.WriteString("- Balance: available balance for new positions, in USDT.\n")
 		sb.WriteString("- Margin: current margin usage; higher means more risk.\n")
 		sb.WriteString("- Position: current holdings with side, entry, leverage, unrealized PnL and liquidation price.\n")
-		sb.WriteString("- Claw402 Ranking: tradable candidate pool, rank, direction and category for this cycle.\n")
+		sb.WriteString("- Vergex Ranking: tradable candidate pool, rank, direction and category for this cycle.\n")
 		sb.WriteString("- Current Direction and Direction History: per-symbol state and recent direction changes.\n")
 		sb.WriteString("- Cost/Liquidation Heatmap: cost and liquidation clusters used for stops, targets and crowding risk.\n")
 		sb.WriteString("- Raw OHLCV Kline: raw candles used for trend structure, entry timing and risk/reward.\n")
@@ -317,13 +317,13 @@ func writeVergexHardConstraints(sb *strings.Builder, accountEquity float64, risk
 	if zh {
 		sb.WriteString("# Hard Risk Constraints\n\n")
 		sb.WriteString("## Backend enforced\n")
-		sb.WriteString(fmt.Sprintf("- Max positions: %d Claw402 candidate instruments at the same time\n", riskControl.MaxPositions))
+		sb.WriteString(fmt.Sprintf("- Max positions: %d Vergex candidate instruments at the same time\n", riskControl.MaxPositions))
 		sb.WriteString(fmt.Sprintf("- Max notional per position: %.0f USDT (= equity %.0f × %.1fx)\n", maxPositionValue, accountEquity, tradeFiPositionValueRatio))
 		sb.WriteString(fmt.Sprintf("- Max margin usage: ≤%.0f%%\n", riskControl.MaxMarginUsage*100))
 		sb.WriteString(fmt.Sprintf("- Min order size: ≥%.0f USDT\n\n", riskControl.MinPositionSize))
 		sb.WriteString("## AI guided\n")
 		sb.WriteString(fmt.Sprintf("- Leverage: every open position must use exactly %dx\n", riskControl.AltcoinMaxLeverage))
-		sb.WriteString("- Use a positive protective stop on every open; ordinary exits are managed by the Claw402 direction signal, not a fixed take-profit.\n")
+		sb.WriteString("- Use a positive protective stop on every open; ordinary exits are managed by the Vergex direction signal, not a fixed take-profit.\n")
 		sb.WriteString(fmt.Sprintf("- Min confidence to open: ≥%d\n\n", riskControl.MinConfidence))
 		sb.WriteString("# Position Sizing\n\n")
 		sb.WriteString("For every `open_long` or `open_short`, use the full max notional per position.\n")
@@ -334,13 +334,13 @@ func writeVergexHardConstraints(sb *strings.Builder, accountEquity float64, risk
 	} else {
 		sb.WriteString("# Hard Risk Constraints\n\n")
 		sb.WriteString("## Backend enforced\n")
-		sb.WriteString(fmt.Sprintf("- Max positions: %d Claw402 candidate instruments at the same time\n", riskControl.MaxPositions))
+		sb.WriteString(fmt.Sprintf("- Max positions: %d Vergex candidate instruments at the same time\n", riskControl.MaxPositions))
 		sb.WriteString(fmt.Sprintf("- Max notional per position: %.0f USDT (= equity %.0f × %.1fx)\n", maxPositionValue, accountEquity, tradeFiPositionValueRatio))
 		sb.WriteString(fmt.Sprintf("- Max margin usage: ≤%.0f%%\n", riskControl.MaxMarginUsage*100))
 		sb.WriteString(fmt.Sprintf("- Min order size: ≥%.0f USDT\n\n", riskControl.MinPositionSize))
 		sb.WriteString("## AI guided\n")
 		sb.WriteString(fmt.Sprintf("- Leverage: every open position must use exactly %dx\n", riskControl.AltcoinMaxLeverage))
-		sb.WriteString("- Use a positive protective stop on every open; ordinary exits are managed by the Claw402 direction signal, not a fixed take-profit.\n")
+		sb.WriteString("- Use a positive protective stop on every open; ordinary exits are managed by the Vergex direction signal, not a fixed take-profit.\n")
 		sb.WriteString(fmt.Sprintf("- Min confidence to open: ≥%d\n\n", riskControl.MinConfidence))
 		sb.WriteString("# Position Sizing\n\n")
 		sb.WriteString("For every `open_long` or `open_short`, use the full max notional per position.\n")
@@ -367,22 +367,22 @@ func writeVergexOutputFormat(sb *strings.Builder, accountEquity float64, riskCon
 	sb.WriteString("# Output Format (Strictly Follow)\n\n")
 	if zh {
 		sb.WriteString("Use XML tags <reasoning> and <decision> to separate concise analysis from the decision JSON.\n\n")
-		sb.WriteString("Direction is determined only by the current Claw402 ranking: bullish maps to long, bearish maps to short, and an unchanged signal maps to hold.\n\n")
+		sb.WriteString("Direction is determined only by the current Vergex ranking: bullish maps to long, bearish maps to short, and an unchanged signal maps to hold.\n\n")
 		if !singleSymbol {
 			sb.WriteString("Never open a position to balance the book and never trade against the ranking direction.\n\n")
 		}
 	} else {
 		sb.WriteString("Use XML tags <reasoning> and <decision> to separate concise analysis from the decision JSON.\n\n")
-		sb.WriteString("Direction is determined only by the current Claw402 ranking: bullish maps to long, bearish maps to short, and an unchanged signal maps to hold.\n\n")
+		sb.WriteString("Direction is determined only by the current Vergex ranking: bullish maps to long, bearish maps to short, and an unchanged signal maps to hold.\n\n")
 		if !singleSymbol {
 			sb.WriteString("Never open a position to balance the book and never trade against the ranking direction.\n\n")
 		}
 	}
 	sb.WriteString("<reasoning>\n")
 	if zh {
-		sb.WriteString("Briefly state the current Claw402 ranking direction and the matching state-machine action. Detail data is context, not an override.\n")
+		sb.WriteString("Briefly state the current Vergex ranking direction and the matching state-machine action. Detail data is context, not an override.\n")
 	} else {
-		sb.WriteString("Briefly state the current Claw402 ranking direction and the matching state-machine action. Detail data is context, not an override.\n")
+		sb.WriteString("Briefly state the current Vergex ranking direction and the matching state-machine action. Detail data is context, not an override.\n")
 	}
 	sb.WriteString("</reasoning>\n\n")
 	sb.WriteString("<decision>\n")
@@ -402,7 +402,7 @@ func writeVergexOutputFormat(sb *strings.Builder, accountEquity float64, riskCon
 		sb.WriteString(fmt.Sprintf("- `confidence`: 0-100; recommended ≥ %d to open\n", riskControl.MinConfidence))
 		sb.WriteString("- Required when opening: leverage, position_size_usd, stop_loss, take_profit, confidence, risk_usd\n")
 		sb.WriteString("- `stop_loss` must be a positive protective price calculated from the supplied market data: below entry for `open_long`, above entry for `open_short`. Never copy the illustrative example value.\n")
-		sb.WriteString("- `take_profit` must be exactly 0 because ordinary exits are managed by the Claw402 direction signal.\n")
+		sb.WriteString("- `take_profit` must be exactly 0 because ordinary exits are managed by the Vergex direction signal.\n")
 		sb.WriteString("- All numeric values must be calculated numbers, not formulas.\n")
 		if singleSymbol {
 			sb.WriteString(fmt.Sprintf("- This strategy trades only `%s`; JSON symbol must match it exactly.\n", exampleSymbol))
@@ -416,7 +416,7 @@ func writeVergexOutputFormat(sb *strings.Builder, accountEquity float64, riskCon
 		sb.WriteString(fmt.Sprintf("- `confidence`: 0-100; recommended ≥ %d to open\n", riskControl.MinConfidence))
 		sb.WriteString("- Required when opening: leverage, position_size_usd, stop_loss, take_profit, confidence, risk_usd\n")
 		sb.WriteString("- `stop_loss` must be a positive protective price calculated from the supplied market data: below entry for `open_long`, above entry for `open_short`. Never copy the illustrative example value.\n")
-		sb.WriteString("- `take_profit` must be exactly 0 because ordinary exits are managed by the Claw402 direction signal.\n")
+		sb.WriteString("- `take_profit` must be exactly 0 because ordinary exits are managed by the Vergex direction signal.\n")
 		sb.WriteString("- All numeric values must be calculated numbers, not formulas.\n")
 		if singleSymbol {
 			sb.WriteString(fmt.Sprintf("- This strategy trades only `%s`; JSON symbol must match it exactly.\n", exampleSymbol))
@@ -434,7 +434,7 @@ func writeVergexOutputFormat(sb *strings.Builder, accountEquity float64, riskCon
 func buildXYZStockCustomPrompt(symbol string) string {
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("Trade ONLY the Hyperliquid USDC perpetual %s (US equity / xyz board).\n\n", symbol))
-	sb.WriteString("Core stance: DIRECTIONAL, SIGNAL-DRIVEN. You may open long or short; follow the current Claw402 board direction and use liquidation structure and candles only as context.\n\n")
+	sb.WriteString("Core stance: DIRECTIONAL, SIGNAL-DRIVEN. You may open long or short; follow the current Vergex board direction and use liquidation structure and candles only as context.\n\n")
 
 	sb.WriteString("## Flat-Account Rule\n")
 	sb.WriteString("If `Current Positions` is None / empty, evaluate both directions from scratch.\n")
@@ -1043,7 +1043,7 @@ func (e *StrategyEngine) formatVergexData(data *vergex.MarketAnalysis) string {
 		return ""
 	}
 	var sb strings.Builder
-	sb.WriteString("\nVergex Claw402 Signals:\n")
+	sb.WriteString("\nVergex Signals:\n")
 	sb.WriteString(vergex.FormatAnalysisForAI(data))
 	return sb.String()
 }

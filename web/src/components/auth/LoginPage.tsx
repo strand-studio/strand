@@ -108,10 +108,10 @@ export function LoginPage() {
             </h2>
             <p className="mt-5 text-strand-text-muted text-base leading-relaxed max-w-md">
               {language === 'zh'
-                ? '自动驾驶跟随 Claw402 方向板；交易页对比计划后再确认。支持 Hyperliquid 与主流 CEX——密钥留在你自己的机器上。'
+                ? '自动驾驶跟随 Vergex 方向板；交易页对比计划后再确认。支持 Hyperliquid 与主流 CEX——密钥留在你自己的机器上。'
                 : language === 'id'
-                  ? 'Autopilot mengikuti papan Claw402; Trade membandingkan rencana sebelum Anda konfirmasi. Hyperliquid dan CEX utama — kunci tetap di mesin Anda.'
-                  : 'Autopilot follows the Claw402 board; Trade compares plans before you confirm. Hyperliquid and major CEXs — keys stay on your machine.'}
+                  ? 'Autopilot mengikuti papan arah Vergex; Trade membandingkan rencana sebelum Anda konfirmasi. Hyperliquid dan CEX utama — kunci tetap di mesin Anda.'
+                  : 'Autopilot follows the Vergex direction board; Trade compares plans before you confirm. Hyperliquid and major CEXs — keys stay on your machine.'}
             </p>
           </div>
 

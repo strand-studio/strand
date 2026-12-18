@@ -6,18 +6,18 @@
 
 **会交易的智能，但控制权在你手里。**
 
-[Discord](https://discord.gg/8BNrmryDQ3) · [Telegram](https://t.me/strand_dev_community) · [GitHub](https://github.com/Strand/strand)
+[Discord](https://discord.gg/8BNrmryDQ3) · [Telegram](https://t.me/strand_official_support) · [GitHub](https://github.com/strand-studio/strand)
 
 | 你想… | 去哪 |
 |------|------|
 | 看多所永续行情 / 标的详情 | **Markets**（无需登录） |
 | 对比市价 / 限价 / Ladder / TWAP 再确认 | **Trade** |
-| 跟随 Claw402 方向板自动交易 | **Autopilot** |
+| 跟随 Vergex 方向板自动交易 | **Autopilot** |
 | 盯权益、持仓、硬闸与决策 | **Portfolio** |
 | 调杠杆 / 日亏等硬风控 | **Strategy** |
 | 公开对比 opt-in 实例 | **Leaderboard**（可匿名浏览） |
 
-支持 **Hyperliquid**、**Binance**、**Bybit**、**OKX**、**Gate**、**Bitget** 等；AI 手续费钱包（Base USDC / Claw402）与交易保证金分离。
+支持 **Hyperliquid**、**Binance**、**Bybit**、**OKX**、**Gate**、**Bitget** 等；AI 模型使用你自己的 API Key（DeepSeek、OpenAI、Claude、Qwen、Gemini、Grok、Kimi、MiniMax），费用由服务商直接结算，与交易保证金分离。
 
 > **风险提示：** 加密与杠杆交易有本金损失风险。Strand 是软件工具，不是投资建议，不保证收益。详见 [DISCLAIMER.md](./DISCLAIMER.md)。
 
@@ -33,7 +33,7 @@
 └─────────────────┘                 └──────────┬───────────┘
                                                │
                     Markets public tickers / klines
-                    Hyperliquid · CEX · Claw402 / Vergex
+                    Hyperliquid · CEX · Vergex
                     SQLite (default) or Postgres
 ```
 
@@ -127,7 +127,7 @@ docker compose up --build
 
 - **Markets**：多所 USDT 永续实时板；点击进入 `/markets/:exchange/:symbol` 详情（K 线、换算、表现、同所热门）
 - **Trade**：人机共策下单规划
-- **Autopilot**：Claw402 方向板 + Preflight + 硬风控闸门
+- **Autopilot**：Vergex 方向板 + Preflight + 硬风控闸门
 - **Portfolio / Strategy / Leaderboard / Chat / Help / Settings**
 - 公开接口示例：`GET /api/symbols`、`GET /api/klines`、`GET /api/competition`（无需登录）
 

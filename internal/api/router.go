@@ -93,6 +93,7 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 		authed.GET("/models", concrete.consoleModels)
 		authed.PUT("/models", concrete.consoleUpdateModels)
 		authed.POST("/models/test", concrete.consoleTestModel)
+		authed.DELETE("/models/:id", concrete.consoleDeleteModel)
 		authed.GET("/supported-models", concrete.consoleSupportedModels)
 		authed.GET("/exchanges", concrete.consoleExchanges)
 		authed.POST("/exchanges", concrete.consoleCreateExchange)
@@ -143,8 +144,6 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 
 		authed.POST("/launch/preflight", concrete.consoleLaunchPreflight)
 		authed.GET("/traders/:id/preflight", concrete.consoleTraderPreflight)
-		authed.POST("/onboarding/beginner", concrete.consoleBeginnerOnboarding)
-		authed.GET("/onboarding/beginner/current", concrete.consoleBeginnerCurrent)
 		authed.GET("/telegram", concrete.consoleTelegramGet)
 		authed.POST("/telegram", concrete.consoleTelegramSave)
 		authed.DELETE("/telegram/binding", concrete.consoleTelegramUnbind)
@@ -177,8 +176,6 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 		authed.GET("/planning/conversations", concrete.consolePlanningConversations)
 		authed.GET("/planning/preferences", concrete.consolePlanningPreferencesGet)
 		authed.PUT("/planning/preferences", concrete.consolePlanningPreferencesPut)
-		authed.GET("/planning/setup-wallet", concrete.consolePlanningSetupWallet)
-		authed.POST("/planning/setup-wallet", concrete.consolePlanningSetupWallet)
 		authed.GET("/planning/markets", concrete.consolePlanningMarkets)
 		authed.GET("/planning/ai500", concrete.consolePlanningAI500)
 		authed.GET("/planning/account", concrete.consolePlanningAccount)
@@ -200,11 +197,8 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 		authed.GET("/planning/feed", concrete.consolePlanningFeed)
 		authed.GET("/open-orders", concrete.consoleOpenOrders)
 
-		// wallet / Hyperliquid connect
+		// Hyperliquid agent wallet / connect
 		authed.POST("/wallet/generate", concrete.consoleWalletGenerate)
-		authed.POST("/wallet/validate", concrete.consoleWalletValidate)
-		authed.GET("/wallet/balance", concrete.consoleWalletBalance)
-		authed.POST("/wallet/export", concrete.consoleWalletExport)
 		authed.GET("/hyperliquid/connect-config", concrete.consoleHyperliquidConnectConfig)
 		authed.GET("/hyperliquid/account", concrete.consoleHyperliquidAccount)
 		authed.GET("/hyperliquid/agent", concrete.consoleHyperliquidAgent)

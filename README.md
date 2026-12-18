@@ -6,18 +6,18 @@ Open-source, **self-hosted AI trading terminal**. Run the console and API on you
 
 **Intelligence that can trade. Control that stays yours.**
 
-[Discord](https://discord.gg/8BNrmryDQ3) · [Telegram](https://t.me/strand_dev_community) · [GitHub](https://github.com/Strand/strand)
+[Discord](https://discord.gg/8BNrmryDQ3) · [Telegram](https://t.me/strand_official_support) · [GitHub](https://github.com/strand-studio/strand)
 
 | You want to… | Go to |
 |--------------|--------|
 | Browse multi-exchange perps / symbol detail | **Markets** (no login) |
 | Compare market / limit / Ladder / TWAP, then confirm | **Trade** |
-| Follow the Claw402 direction board automatically | **Autopilot** |
+| Follow the Vergex direction board automatically | **Autopilot** |
 | Watch equity, positions, hard gates, decisions | **Portfolio** |
 | Tune leverage / daily-loss hard risk | **Strategy** |
 | Compare opt-in instances publicly | **Leaderboard** (browse anonymously) |
 
-Exchanges: **Hyperliquid**, **Binance**, **Bybit**, **OKX**, **Gate**, **Bitget**, and more. AI fee wallet (Base USDC / Claw402) is separate from trading margin.
+Exchanges: **Hyperliquid**, **Binance**, **Bybit**, **OKX**, **Gate**, **Bitget**, and more. AI models are bring-your-own-key (DeepSeek, OpenAI, Claude, Qwen, Gemini, Grok, Kimi, MiniMax) and billed by your provider, separate from trading margin.
 
 > **Risk:** Crypto and leveraged trading can lose principal. Strand is software, not investment advice, and does not guarantee returns. See [DISCLAIMER.md](./DISCLAIMER.md).
 
@@ -33,7 +33,7 @@ Exchanges: **Hyperliquid**, **Binance**, **Bybit**, **OKX**, **Gate**, **Bitget*
 └─────────────────┘                 └──────────┬───────────┘
                                                │
                     Public tickers / klines
-                    Hyperliquid · CEX · Claw402 / Vergex
+                    Hyperliquid · CEX · Vergex
                     SQLite (default) or Postgres
 ```
 
@@ -127,7 +127,7 @@ For outbound proxy, set `HTTPS_PROXY` / `HTTP_PROXY` in compose or the environme
 
 - **Markets** — multi-venue USDT-perp board; `/markets/:exchange/:symbol` detail (candles, convert, peers)
 - **Trade** — human-in-the-loop execution planning
-- **Autopilot** — Claw402 board + Preflight + hard risk gates
+- **Autopilot** — Vergex direction board + Preflight + hard risk gates
 - **Portfolio / Strategy / Leaderboard / Chat / Help / Settings**
 - Public examples: `GET /api/symbols`, `GET /api/klines`, `GET /api/competition` (no login)
 

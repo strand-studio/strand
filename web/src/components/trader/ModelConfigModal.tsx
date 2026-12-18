@@ -8,7 +8,6 @@ import { api } from '../../lib/api'
 import { getModelIcon } from '../common/ModelIcons'
 import { ModelStepIndicator } from './ModelStepIndicator'
 import { ModelCard } from './ModelCard'
-import { Claw402ConfigForm } from './Claw402ConfigForm'
 import {
   AI_PROVIDER_CONFIG,
   getProviderDefaults,
@@ -46,8 +45,7 @@ export function ModelConfigModal({
 }: ModelConfigModalProps) {
   // When editing a configured row (id may be "<user>_openai"), prefer its
   // provider so the form shows the matching template type.
-  // Add flow (no edit id / deep-link type) must start at the provider picker —
-  // do not auto-jump into Claw402 config.
+  // Add flow (no edit id / deep-link type) must start at the provider picker.
   const editingConfigured = editingModelId
     ? configuredModels?.find(
         (m) => m.id === editingModelId || m.provider === editingModelId
@@ -69,10 +67,10 @@ export function ModelConfigModal({
   const [baseUrl, setBaseUrl] = useState('')
   const [modelName, setModelName] = useState('')
 
-  // The configured entry carries the saved details (wallet address, custom
-  // model name, has_api_key); the template from supportedModels only describes
-  // the provider. Match by exact id OR by provider — configured rows often use
-  // ids like "<user>_claw402" while the picker still selects "claw402".
+  // The configured entry carries the saved details (custom model name,
+  // has_api_key); the template from supportedModels only describes the
+  // provider. Match by exact id OR by provider — configured rows often use
+  // ids like "<user>_openai" while the picker still selects "openai".
   const templateModel =
     allModels?.find((m) => m.id === selectedModelId) ||
     allModels?.find((m) => m.provider === selectedModelId)
@@ -84,9 +82,7 @@ export function ModelConfigModal({
   )
   const selectedModel = configuredModel || templateModel
   const hasExistingKey = Boolean(
-    configuredModel?.has_api_key ||
-      configuredModel?.apiKey ||
-      configuredModel?.walletAddress
+    configuredModel?.has_api_key || configuredModel?.apiKey
   )
 
   useEffect(() => {
@@ -248,7 +244,7 @@ export function ModelConfigModal({
           </div>
 
           {/* Step Indicator */}
-          {!editingModelId && selectedModel?.provider !== 'claw402' && (
+          {!editingModelId && (
             <div className="px-6">
               <ModelStepIndicator
                 currentStep={currentStep}
@@ -270,32 +266,9 @@ export function ModelConfigModal({
               />
             )}
 
-            {/* Step 1: Configure — Claw402 Dedicated UI */}
+            {/* Step 1: Configure provider API key */}
             {(currentStep === 1 || editingModelId) &&
-              selectedModel &&
-              (selectedModel.provider === 'claw402' ||
-                selectedModel.id === 'claw402') && (
-                <Claw402ConfigForm
-                  apiKey={apiKey}
-                  modelName={modelName}
-                  editingModelId={editingModelId}
-                  hasExistingKey={hasExistingKey}
-                  walletModelID={configuredModel?.id}
-                  initialWalletAddress={
-                    configuredModel?.walletAddress || selectedModel.walletAddress
-                  }
-                  onApiKeyChange={setApiKey}
-                  onModelNameChange={setModelName}
-                  onBack={handleBack}
-                  onSubmit={handleSubmit}
-                />
-              )}
-
-            {/* Step 1: Configure — Standard Providers (non-claw402) */}
-            {(currentStep === 1 || editingModelId) &&
-              selectedModel &&
-              selectedModel.provider !== 'claw402' &&
-              selectedModel.id !== 'claw402' && (
+              selectedModel && (
                 <StandardProviderConfigForm
                   selectedModel={selectedModel}
                   apiKey={apiKey}
@@ -370,89 +343,9 @@ function ModelSelectionStep({
         {t('modelConfig.chooseProvider', language)}
       </div>
 
-      {/* Claw402 Featured Card */}
-      {availableModels.some((m) => m.provider === 'claw402') && (
-        <button
-          type="button"
-          onClick={() => {
-            const claw = availableModels.find((m) => m.provider === 'claw402')
-            if (claw) onSelectModel(claw.id || claw.provider || 'claw402')
-          }}
-          className="w-full p-5 rounded-xl text-left transition-all hover:scale-[1.01]"
-          style={{
-            background: 'color-mix(in srgb, var(--strand-accent) 12%, transparent)',
-            border: '1.5px solid rgba(41,91,232, 0.4)',
-          }}
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center overflow-hidden">
-                {getModelIcon('claw402', { width: 40, height: 40 })}
-              </div>
-              <div>
-                <div
-                  className="font-bold text-base"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  Claw402
-                  <a
-                    href="https://claw402.ai"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="ml-1.5 text-[10px] font-normal px-1.5 py-0.5 rounded-sm"
-                    style={{
-                      color: 'var(--strand-accent)',
-                      background: 'color-mix(in srgb, var(--strand-accent) 12%, transparent)',
-                    }}
-                  >
-                    ↗ claw402.ai
-                  </a>
-                </div>
-                <div className="text-xs mt-0.5" style={{ color: 'var(--text-tertiary)' }}>
-                  {t('modelConfig.payPerCall', language)}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              {configuredIds.has('claw402') && (
-                <div
-                  className="w-2 h-2 rounded-full"
-                  style={{ background: 'var(--binance-green, #2E8B57)' }}
-                />
-              )}
-              <div
-                className="px-3 py-1.5 rounded-full text-xs font-bold"
-                style={{
-                  background: 'var(--strand-accent)',
-                  color: 'var(--panel-bg)',
-                }}
-              >
-                {'🔥 ' + t('modelConfig.recommended', language)}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 mt-3 ml-[52px]">
-            <span
-              className="text-[11px] px-2 py-0.5 rounded-full"
-              style={{
-                background: 'rgba(46, 139, 87, 0.1)',
-                color: 'var(--binance-green, #2E8B57)',
-                border: '1px solid rgba(46, 139, 87, 0.2)',
-              }}
-            >
-              GPT · Claude · DeepSeek · GLM
-            </span>
-          </div>
-        </button>
-      )}
-
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
         {availableModels
-          .filter(
-            (m) =>
-              !m.provider?.startsWith('blockrun') && m.provider !== 'claw402'
-          )
+          .filter((m) => !m.provider?.startsWith('blockrun'))
           .map((model) => (
             <ModelCard
               key={model.id}
@@ -582,7 +475,7 @@ function StandardProviderConfigForm({
         </div>
       )}
 
-      {/* API Key / Wallet Private Key */}
+      {/* API Key */}
       {editingModelId && selectedModel && 'has_api_key' in selectedModel && (
         <div
           className="p-3 rounded-xl text-xs"

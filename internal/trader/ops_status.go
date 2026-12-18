@@ -74,12 +74,6 @@ func FormatOpsStatusLine(status map[string]interface{}, equity float64, equityOK
 		}
 	}
 
-	wallet := strings.ToLower(strings.TrimSpace(asString(status["ai_wallet_status"])))
-	switch wallet {
-	case "low", "empty", "error", "unavailable":
-		parts = append(parts, "AI wallet "+wallet)
-	}
-
 	return strings.Join(parts, " · ")
 }
 

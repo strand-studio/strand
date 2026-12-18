@@ -19,8 +19,14 @@
   --chat-chip-bg: color-mix(in srgb, var(--chat-accent) 8%, var(--chat-surface));
   --chat-chip-border: color-mix(in srgb, var(--chat-line) 75%, var(--chat-accent) 25%);
   --chat-header-offset: 72px;
-  --chat-page-pad: 32px;
+  --chat-page-pad-y: 28px;
+  --chat-page-pad-x: 24px;
+  --chat-shell-height: calc(
+    100vh - var(--chat-header-offset) - (2 * var(--chat-page-pad-y))
+  );
+  box-sizing: border-box;
   min-height: calc(100vh - var(--chat-header-offset));
+  padding: var(--chat-page-pad-y) var(--chat-page-pad-x);
   background: var(--chat-canvas);
   color: var(--chat-ink);
 }
@@ -36,11 +42,11 @@
 .ai-chat-shell {
   max-width: 1280px;
   margin: 0 auto;
-  padding: var(--chat-page-pad) 20px 28px;
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
   gap: 0;
-  min-height: calc(100vh - var(--chat-header-offset) - var(--chat-page-pad));
+  height: var(--chat-shell-height);
+  min-height: 520px;
   background: var(--chat-surface);
   border: 1px solid var(--chat-line);
   border-radius: 18px;
@@ -53,7 +59,8 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
-  max-height: calc(100vh - var(--chat-header-offset) - var(--chat-page-pad));
+  min-height: 0;
+  height: 100%;
   overflow: auto;
   border-right: 1px solid var(--chat-line);
   background: linear-gradient(180deg, var(--chat-surface), var(--chat-canvas));
@@ -332,7 +339,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  height: calc(100vh - var(--chat-header-offset) - var(--chat-page-pad));
+  height: 100%;
   overflow: hidden;
   background:
     radial-gradient(700px 240px at 80% -20%, var(--chat-main-glow) 0%, transparent 60%),
@@ -804,19 +811,26 @@
 }
 
 @media (max-width: 960px) {
+  .ai-chat-page {
+    --chat-page-pad-y: 16px;
+    --chat-page-pad-x: 14px;
+  }
+
   .ai-chat-shell {
     grid-template-columns: 1fr;
-    padding: 0;
+    height: auto;
+    min-height: 0;
     border: none;
     border-radius: 0;
     box-shadow: none;
     background: transparent;
     gap: 12px;
+    overflow: visible;
   }
 
   .ai-chat-side {
     order: 2;
-    max-height: none;
+    height: auto;
     border: 1px solid var(--chat-line);
     border-radius: 16px;
     background: var(--chat-surface);
@@ -825,7 +839,7 @@
   .ai-chat-main {
     order: 1;
     height: auto;
-    min-height: 68vh;
+    min-height: min(68vh, calc(100vh - var(--chat-header-offset) - 120px));
     border: 1px solid var(--chat-line);
     border-radius: 16px;
     overflow: hidden;

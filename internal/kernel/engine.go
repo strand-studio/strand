@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"sort"
 	"strand/internal/logger"
 	"strand/internal/market"
@@ -192,40 +191,12 @@ type StrategyEngine struct {
 	vergexRankingCache map[string]*vergex.DirectionChangeItem
 }
 
-// NewStrategyEngine creates strategy execution engine.
-// Paid market data always goes through Claw402. If no key is passed, resolve
-// CLAW402_WALLET_KEY; missing/invalid wallets disable paid data, not payment.
-func NewStrategyEngine(config *store.StrategyConfig, claw402WalletKey ...string) *StrategyEngine {
-	walletKey := ""
-	if len(claw402WalletKey) > 0 {
-		walletKey = strings.TrimSpace(claw402WalletKey[0])
-	}
-	if walletKey == "" {
-		walletKey = strings.TrimSpace(os.Getenv("CLAW402_WALLET_KEY"))
-	}
-	client := nofxos.ResolveClient(walletKey)
-	if walletKey != "" {
-		claw402URL := strings.TrimSpace(os.Getenv("CLAW402_URL"))
-		if claw402URL == "" {
-			claw402URL = "https://claw402.ai"
-		}
-		vergexClient, err := vergex.NewClient(claw402URL, walletKey, &logger.MCPLogger{})
-		if err == nil {
-			logger.Infof("🔗 Vergex signals routed through claw402 (%s)", claw402URL)
-		} else {
-			logger.Warnf("⚠️ Failed to init Vergex claw402 client: %v", err)
-		}
-		return &StrategyEngine{
-			config:             config,
-			nofxosClient:       client,
-			vergexClient:       vergexClient,
-			vergexRankingCache: make(map[string]*vergex.DirectionChangeItem),
-		}
-	}
-
+// NewStrategyEngine creates strategy execution engine. Paid market-data
+// sources (nofxos, Vergex) are unavailable and degrade to empty results.
+func NewStrategyEngine(config *store.StrategyConfig) *StrategyEngine {
 	return &StrategyEngine{
 		config:             config,
-		nofxosClient:       client,
+		nofxosClient:       nofxos.ResolveClient(),
 		vergexRankingCache: make(map[string]*vergex.DirectionChangeItem),
 	}
 }
@@ -715,7 +686,7 @@ func (e *StrategyEngine) getHyperRankCoins(category, direction string, limit int
 
 func (e *StrategyEngine) getVergexSignalCoins(limit int, marketType, chain, liqBand, category string, selectedSymbols []string) ([]CandidateCoin, error) {
 	if e.vergexClient == nil {
-		return nil, fmt.Errorf("vergex signal source requires a configured claw402 wallet")
+		return nil, fmt.Errorf("vergex signal source is unavailable without a paid data gateway")
 	}
 	if marketType == "" {
 		marketType = vergex.DefaultMarketType
@@ -765,7 +736,7 @@ func (e *StrategyEngine) getVergexSignalCoins(limit int, marketType, chain, liqB
 			}
 		}
 		if len(candidates) == 0 {
-			return nil, fmt.Errorf("selected Claw402 symbols are not tradable %s items", marketType)
+			return nil, fmt.Errorf("selected Vergex symbols are not tradable %s items", marketType)
 		}
 		logger.Infof("✅ Loaded %d selected Vergex candidates (%s)", len(candidates), marketType)
 		return candidates, nil
@@ -1129,7 +1100,7 @@ func (e *StrategyEngine) FetchVergexDataBatch(ctx context.Context, symbols []str
 		return result
 	}
 	if e.vergexClient == nil {
-		logger.Warnf("⚠️ Vergex signal data skipped: claw402 wallet is not configured")
+		logger.Warnf("⚠️ Vergex signal data skipped: unavailable without a paid data gateway")
 		return result
 	}
 	if ctx == nil {
@@ -1406,7 +1377,7 @@ func vergexDetailMarketTypeCandidates(query vergex.Query) []string {
 
 func isVergexAllMarketType(marketType string) bool {
 	switch strings.ToLower(strings.TrimSpace(marketType)) {
-	case "", "all", "any", "ranking", "claw402", "vergex":
+	case "", "all", "any", "ranking", "vergex":
 		return true
 	default:
 		return false

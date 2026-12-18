@@ -79,14 +79,12 @@ function isHyperliquidVenue(check: LaunchCheck): boolean {
 
 /**
  * Maps a failing check to the guided-setup anchor that fixes it.
- * Autopilot / Trade deep-links send users to Resources (or Welcome for Claw402).
+ * Autopilot / Trade deep-links send users to Resources (AI model / exchange setup).
  */
 export function setupTargetForCheck(check: LaunchCheck): SetupTarget | null {
   switch (check.id) {
     case 'ai_model':
-    case 'ai_wallet':
-    case 'ai_wallet_funds':
-      return 'claw402'
+      return 'ai-model'
     case 'exchange_config':
     case 'exchange_account':
     case 'exchange_trade_auth':

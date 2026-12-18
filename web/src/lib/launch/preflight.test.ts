@@ -14,7 +14,6 @@ function result(
   return {
     ready: false,
     checks,
-    min_ai_fee_usdc: 1,
     min_trading_usdc: 12,
     checked_at: new Date().toISOString(),
   }
@@ -98,11 +97,11 @@ describe('setupQueryForPreflight', () => {
     }]))).toBe('ex-okx-9')
   })
 
-  it('prefers claw402 when AI wallet fails first', () => {
+  it('prefers ai-model when the AI model check fails first', () => {
     expect(
       primarySetupTarget(
         result([
-          { id: 'ai_wallet_funds', status: 'failed', message: 'empty' },
+          { id: 'ai_model', status: 'failed', message: 'no API key' },
           {
             id: 'exchange_account',
             status: 'failed',
@@ -111,6 +110,6 @@ describe('setupQueryForPreflight', () => {
           },
         ])
       )
-    ).toBe('claw402')
+    ).toBe('ai-model')
   })
 })

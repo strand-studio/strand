@@ -42,7 +42,7 @@ func (s *Service) consoleResourcesOverview(c *gin.Context) {
 			modelsOut = append(modelsOut, row)
 		}
 	}
-	usage := buildResourcesUsage(st, modelRows)
+	usage := buildResourcesUsage(st)
 	attachModelUsage(modelsOut, modelRows, usage)
 
 	exchangesOut := []gin.H{}
@@ -111,56 +111,14 @@ func (s *Service) consoleResourcesOverview(c *gin.Context) {
 	})
 }
 
-// buildResourcesUsage summarizes AI fee wallet remaining (Claw402) and
-// recorded spend (ai_charges). BYOK providers do not expose account quotas
-// through Strand, so remaining tokens are not inventable there.
-func buildResourcesUsage(st *store.Store, models []*store.AIModel) gin.H {
+// buildResourcesUsage summarizes recorded spend (ai_charges). BYOK providers
+// do not expose account quotas through Strand, so remaining tokens are not inventable there.
+func buildResourcesUsage(st *store.Store) gin.H {
 	out := gin.H{}
 	if st == nil {
 		return out
 	}
 
-	var walletAddr, modelHint string
-	for _, m := range models {
-		if m == nil || !strings.EqualFold(m.Provider, "claw402") {
-			continue
-		}
-		if strings.TrimSpace(string(m.APIKey)) == "" {
-			continue
-		}
-		addr, err := addressFromPrivateKey(string(m.APIKey))
-		if err != nil || addr == "" {
-			continue
-		}
-		walletAddr = addr
-		modelHint = strings.TrimSpace(m.CustomModelName)
-		if modelHint == "" {
-			modelHint = "gpt-6-luna"
-		}
-		break
-	}
-	if walletAddr != "" {
-		bal, status := cachedBaseUSDCBalance(walletAddr)
-		balF, _ := strconv.ParseFloat(bal, 64)
-		balanceStatus := status
-		if status == "ok" {
-			if balF > 0 {
-				balanceStatus = "ready"
-			} else {
-				balanceStatus = "empty"
-			}
-		}
-		daily, runway := store.EstimateRunway(balF, modelHint, 15)
-		claw := gin.H{
-			"wallet_address":  walletAddr,
-			"balance_usdc":    bal,
-			"balance_status":  balanceStatus,
-			"est_daily_usd":   daily,
-			"est_runway_days": runway,
-			"model_hint":      modelHint,
-		}
-		out["claw402"] = claw
-	}
 
 	if charge := st.AICharge(); charge != nil {
 		todayUSD, todayCalls, todayByModel, todayByProvider := charge.GetSummaryDetailed("today")
@@ -244,28 +202,11 @@ func toInt64(v any) (int64, bool) {
 	}
 }
 
-// attachModelUsage writes remaining balance + per-model spend onto model rows.
+// attachModelUsage writes per-model spend onto model rows.
 func attachModelUsage(modelsOut []gin.H, modelRows []*store.AIModel, usage gin.H) {
 	if len(modelsOut) == 0 {
 		return
 	}
-	if claw, ok := usage["claw402"].(gin.H); ok {
-		bal, _ := claw["balance_usdc"].(string)
-		status, _ := claw["balance_status"].(string)
-		addr, _ := claw["wallet_address"].(string)
-		for _, row := range modelsOut {
-			provider, _ := row["provider"].(string)
-			if !strings.EqualFold(provider, "claw402") {
-				continue
-			}
-			row["balance_usdc"] = bal
-			row["balance_status"] = status
-			if addr != "" {
-				row["walletAddress"] = addr
-			}
-		}
-	}
-
 	spend, _ := usage["spend"].(gin.H)
 	if spend == nil {
 		return

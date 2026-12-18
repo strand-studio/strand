@@ -46,9 +46,9 @@ func GetModelPrice(model string) float64 {
 	return 0.01 // default fallback
 }
 
-// modelTokenPrices is an indicative gateway cost basis, not a receipt or invoice.
+// modelTokenPrices is an indicative retail cost basis, not a receipt or invoice.
 // DeepSeek uses peak rates because this estimator has no request timestamps.
-// Actual Claw402 charges must come from verified settlement, never this table.
+// Actual charges are billed by the provider of the user's own API key.
 type modelTokenPrice struct {
 	In, Out        float64
 	LongContextAt  int
@@ -71,16 +71,14 @@ var modelTokenPrices = map[string]modelTokenPrice{
 	"glm-5":             {In: 1, Out: 3.2},
 }
 
-// Gateway upto settlement formula constants (see claw402 token_estimate
-// pricing: token_safety_margin 0.15, token_min_price 0.0001).
+// Estimation constants: a safety margin over list prices plus a minimum charge.
 const (
-	uptoSafetyMargin  = 1.15
-	uptoMinPriceUSD   = 0.0001
-	uptoServiceFeeUSD = 0.0012
+	estimateSafetyMargin = 1.15
+	estimateMinPriceUSD  = 0.0001
 )
 
 // ComputeUsageCost estimates retail cost. It cannot prove payment, resolve
-// time-based DeepSeek rates or replace the gateway's verified settlement amount.
+// time-based DeepSeek rates or replace the provider's invoice.
 func ComputeUsageCost(model string, promptTokens, completionTokens int) (float64, bool) {
 	if promptTokens < 0 || completionTokens < 0 {
 		return 0, false
@@ -111,11 +109,11 @@ func ComputeUsageCost(model string, promptTokens, completionTokens int) (float64
 	if p.LongContextAt > 0 && promptTokens > p.LongContextAt {
 		inputPrice, outputPrice = p.LongContextIn, p.LongContextOut
 	}
-	cost := (float64(promptTokens)*inputPrice + float64(completionTokens)*outputPrice) / 1e6 * uptoSafetyMargin
-	if cost < uptoMinPriceUSD {
-		cost = uptoMinPriceUSD
+	cost := (float64(promptTokens)*inputPrice + float64(completionTokens)*outputPrice) / 1e6 * estimateSafetyMargin
+	if cost < estimateMinPriceUSD {
+		cost = estimateMinPriceUSD
 	}
-	return math.Ceil((cost+uptoServiceFeeUSD)*1e6) / 1e6, true
+	return math.Ceil(cost*1e6) / 1e6, true
 }
 
 // AIChargeStore handles AI charge records
@@ -137,9 +135,9 @@ func (s *AIChargeStore) Record(traderID, model, provider string) error {
 	return s.RecordWithCost(traderID, model, provider, GetModelPrice(model))
 }
 
-// RecordWithCost records a charge with an explicit cost — e.g. the actual
-// settled amount reported by the payment gateway (upto scheme) — instead of
-// the flat per-call estimate from modelPrices.
+// RecordWithCost records a charge with an explicit cost — e.g. a token-based
+// estimate from ComputeUsageCost — instead of the flat per-call estimate from
+// modelPrices.
 func (s *AIChargeStore) RecordWithCost(traderID, model, provider string, costUSD float64) error {
 	charge := &AICharge{
 		TraderID: traderID,
@@ -267,23 +265,4 @@ func applyPeriodFilter(query *gorm.DB, period string) *gorm.DB {
 		start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 		return query.Where("created_at >= ?", start)
 	}
-}
-
-// IsClaw402Config checks if a trader config uses claw402 payment provider
-func IsClaw402Config(aiModel string) bool {
-	return aiModel == "claw402"
-}
-
-// EstimateRunway estimates how many days the given USDC balance will last
-func EstimateRunway(usdcBalance float64, modelName string, scanIntervalMinutes int) (dailyCost float64, runwayDays float64) {
-	if scanIntervalMinutes <= 0 {
-		scanIntervalMinutes = 15
-	}
-	callsPerDay := float64(24*60) / float64(scanIntervalMinutes)
-	pricePerCall := GetModelPrice(modelName)
-	dailyCost = callsPerDay * pricePerCall
-	if dailyCost > 0 && usdcBalance > 0 {
-		runwayDays = usdcBalance / dailyCost
-	}
-	return dailyCost, runwayDays
 }

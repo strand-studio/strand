@@ -46,11 +46,11 @@
 
 | # | 功能点 | 证据要点 |
 |---|--------|----------|
-| 2.1 | 模型目录（Claw402 + 主流） | `/api/supported-models` + Resources |
+| 2.1 | 模型目录（BYOK 主流服务商） | `/api/supported-models` + Resources |
 | 2.2 | 添加/编辑/删除 AI 模型 | `/api/models` CRUD |
-| 2.3 | Claw402：生成/导入钱包、备份、充值检测 | wallet + balance APIs |
+| 2.3 | BYOK：自带 API Key（DeepSeek / OpenAI / Claude / Qwen / Gemini / Grok / Kimi / MiniMax） | `/api/models` + Resources |
 | 2.4 | 确认前连通性测试，失败不落库 | `POST /api/models/test` |
-| 2.5 | `has_api_key` / 地址回显 | 列表脱敏字段 |
+| 2.5 | `has_api_key` 回显 | 列表脱敏字段 |
 
 ## A3. 交易所连接
 
@@ -98,12 +98,12 @@
 | 3.7 | 服务器 IP 白名单引导 | `GET /api/server-ip` 有 | 文案/引导散落，未做成固定 checklist UI |
 | 3.8 | Testnet / Mainnet | UI 与 store 有 `testnet` | CEX 侧是否全链路生效需逐所验；HL/Lighter 部分接了 |
 | 4.6 | Telegram Token 保存与引导 | `/api/telegram` + Messaging 通道 | 与「控制台 Bot `/start` 真绑定」未打通 |
-| 5.4 | Vergex 方向/热力等 | API + Markets/Trade 有消费 | 强依赖 Claw402/出网，失败降级体验一般 |
+| 5.4 | Vergex 方向/热力等 | API + Markets/Trade 有消费 | 付费数据网关已移除，当前降级为空/不可用 |
 | 6.8 | 运行中参数热更新 | `PUT /traders/:id/runtime` | 暴露字段与 UI 覆盖不全 |
 | 6.9 | 风控硬闸 | 内核日亏/回撤/Safe Mode 有 | Web 暴露与可读性不足 |
 | 6.10 | 启停失败可读错误 | preflight 失败文案已改善 | 密钥失效/保证金等归因仍不齐 |
 | 7.6 | 决策详情可读 | 列表 + 部分详情 | 工具调用/下单结果展示不完整；`DecisionCard` 未充分接入 |
-| 8.2 | Autopilot ↔ Claw402 direction board | 策略规则 + 引擎联动 | 「板状态→出场」可解释性不足 |
+| 8.2 | Autopilot ↔ Vergex direction board | 策略规则 + 引擎联动 | 「板状态→出场」可解释性不足 |
 | 8.3 | 策略回测 | UI + `POST /strategies/:id/backtest` | **轻量 SMA/RSI smoke**，非完整 Autopilot 回放；文案写 EMA 易误导 |
 | 8.4 | Strategy Market | `/strategy-market` iframe → vergex.trade/explore | 非自有模板市场；沙箱嵌入 |
 | 9.2 | 公开只读展示 | 可匿名浏览 | **暴露 equity / prompt 模板，无匿名化**（见风险） |
@@ -137,7 +137,7 @@
 
 | # | 功能点 | 状态 | 说明 |
 |---|--------|------|------|
-| 2.8 | 非 Claw402 AI 用量/余额展示 | ❌ | 未做 |
+| 2.8 | BYOK 服务商配额/余额展示 | ❌ | 未做 |
 | 3.9 | 交易所权限探测（只读/交易/提现风险） | ❌ | account-state 有错误码推断，无正式权限矩阵 |
 | 4.7 | Telegram `/start` 真绑定 + 双向消息（控制台 Bot） | ❌ | Messaging 另线；控制台 Bot 双向未闭环 |
 | 4.9 | Chat 工具写下单 | ❌ | **刻意只读**；下单走 Trade |
@@ -211,7 +211,7 @@
 |---|--------|------|
 | E6.1 | Pricing 分档页 | ✅ 营销面 |
 | E6.2 | Grid 网格交易（store + 文案） | 🔶 存储/文案有，产品化不明 |
-| E6.3 | Claw402 / x402 支付链路 | ✅/🔶 |
+| E6.3 | 按次付费链路 | 已移除（BYOK only） |
 | E6.4 | Vergex 系列公开数据 API | ✅ |
 | E6.5 | 备份导入导出 | 🔶 |
 | E6.6 | Hyperliquid 顶栏钱包连接 | ✅ |
@@ -243,14 +243,14 @@ E 遗漏大块   → 先补进本表，再标 A/B/C/D
 1. Preflight / Onboarding 与 Settings Resources 深链统一  
 2. 风控硬闸与 Safe Mode 在 Portfolio/Strategy 完整暴露  
 3. Chat 多会话打磨；Markets→Chat/Trade 深链  
-4. 关键路径 e2e + 按 `LAUNCH_CHECKLIST` 做一次 HL/Binance/Claw402 实盘签收  
+4. 关键路径 e2e + 按 `LAUNCH_CHECKLIST` 做一次 HL/Binance + BYOK 模型实盘签收  
 
 ### 建议 P2（差异化）
 
 1. Trade 执行类型与 Chart-to-order  
 2. Messaging 告警一致性 + 控制台 TG 真绑定（若仍要）  
 3. 真·策略回放 / 竞赛公平性  
-4. 非 Claw402 用量展示、权限探测矩阵  
+4. BYOK 服务商配额展示、权限探测矩阵  
 
 ---
 

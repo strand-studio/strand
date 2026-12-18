@@ -43,7 +43,7 @@ func (s *Service) resolveChatModel(userID, modelID string) (*store.AIModel, erro
 		if m, err := st.AIModel().Get(userID, want); err == nil && m != nil {
 			return m, nil
 		}
-		// FE often passes provider ("claw402") while the row id is "<user>_claw402".
+		// FE often passes provider ("deepseek") while the row id is "<user>_deepseek".
 		list, err := st.AIModel().List(userID)
 		if err == nil {
 			for _, item := range list {
@@ -59,7 +59,7 @@ func (s *Service) resolveChatModel(userID, modelID string) (*store.AIModel, erro
 	}
 	m, err := st.AIModel().GetDefault(userID)
 	if err != nil || m == nil {
-		return nil, fmt.Errorf("no enabled AI model — open Config → AI connections to bind Claw402 or another provider")
+		return nil, fmt.Errorf("no enabled AI model — open Config → AI connections and add your own provider API key")
 	}
 	return m, nil
 }
@@ -80,18 +80,13 @@ func (s *Service) buildChatClient(model *store.AIModel) (mcp.AIClient, error) {
 	}
 	apiKey := string(model.APIKey)
 	if strings.TrimSpace(apiKey) == "" {
-		return nil, fmt.Errorf("selected model has no API key / wallet key configured")
+		return nil, fmt.Errorf("selected model has no API key configured")
 	}
-	switch provider {
-	case "claw402":
-		client.SetAPIKey(apiKey, "", model.CustomModelName)
-	default:
-		// Blank custom URL/model must fall back to provider defaults — otherwise
-		// SetAPIKey("", "") yields BaseURL="" and requests become "/chat/completions"
-		// which SSRF validation rejects (no scheme).
-		baseURL, modelName := resolveAIEndpoint(provider, model.CustomAPIURL, model.CustomModelName)
-		client.SetAPIKey(apiKey, baseURL, modelName)
-	}
+	// Blank custom URL/model must fall back to provider defaults — otherwise
+	// SetAPIKey("", "") yields BaseURL="" and requests become "/chat/completions"
+	// which SSRF validation rejects (no scheme).
+	baseURL, modelName := resolveAIEndpoint(provider, model.CustomAPIURL, model.CustomModelName)
+	client.SetAPIKey(apiKey, baseURL, modelName)
 	return client, nil
 }
 

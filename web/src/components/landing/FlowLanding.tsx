@@ -85,9 +85,9 @@ export default function FlowLanding() {
       ),
       body: copy(
         language,
-        '绑定 Claw402 / BYOK 与交易所，Preflight 绿灯后再启动。方向板驱动，日亏 / 回撤硬闸在模型之外。',
-        'Bind Claw402 / BYOK and your venue, pass Preflight, then launch. The board drives; daily-loss and drawdown gates sit outside the model.',
-        'Hubungkan Claw402 / BYOK dan bursa, lulus Preflight, lalu jalankan. Papan mengarahkan; hard gate di luar model.'
+        '添加自有 AI API Key 与交易所，Preflight 绿灯后再启动。方向板驱动，日亏 / 回撤硬闸在模型之外。',
+        'Add your own AI API key and your venue, pass Preflight, then launch. The board drives; daily-loss and drawdown gates sit outside the model.',
+        'Tambahkan API key AI sendiri dan bursa, lulus Preflight, lalu jalankan. Papan mengarahkan; hard gate di luar model.'
       ),
       label: t('autopilotNav', language),
       to: ROUTES.autopilot,
@@ -119,9 +119,9 @@ export default function FlowLanding() {
       ),
       body: copy(
         language,
-        'Portfolio 看权益与决策；Strategy 管杠杆与日亏硬闸；AI 手续费钱包（Base USDC）与交易保证金分开。',
-        'Portfolio tracks equity and decisions; Strategy owns leverage and daily-loss gates. AI fee wallet (Base USDC) stays apart from trading margin.',
-        'Portfolio melacak ekuitas dan keputusan; Strategy mengatur leverage dan batas rugi. Dompet biaya AI terpisah dari margin.'
+        'Portfolio 看权益与决策；Strategy 管杠杆与日亏硬闸；AI 费用由你自己的服务商结算，与交易保证金分开。',
+        'Portfolio tracks equity and decisions; Strategy owns leverage and daily-loss gates. AI is billed by your own provider, apart from trading margin.',
+        'Portfolio melacak ekuitas dan keputusan; Strategy mengatur leverage dan batas rugi. Biaya AI ditagih provider Anda, terpisah dari margin.'
       ),
       label: t('portfolioNav', language),
       to: ROUTES.portfolio,
@@ -136,9 +136,9 @@ export default function FlowLanding() {
       ),
       body: copy(
         language,
-        'AI 费钱包、交易所余额、交易授权未就绪则拒绝启动；Safe Mode 可只平仓不开新仓。',
-        'Start is refused until the AI fee wallet, exchange balance, and trade auth are ready. Safe Mode can close-only when gates trip.',
-        'Start ditolak sampai dompet biaya AI, saldo, dan otorisasi siap. Safe Mode bisa close-only saat hard gate aktif.'
+        'AI 模型 Key、交易所余额、交易授权未就绪则拒绝启动；Safe Mode 可只平仓不开新仓。',
+        'Start is refused until the AI model key, exchange balance, and trade auth are ready. Safe Mode can close-only when gates trip.',
+        'Start ditolak sampai kunci model AI, saldo, dan otorisasi siap. Safe Mode bisa close-only saat hard gate aktif.'
       ),
       label: t('helpNav', language),
       to: ROUTES.help,
@@ -214,9 +214,9 @@ export default function FlowLanding() {
           <p>
             {copy(
               language,
-              'Strand 是跑在你机器上的 AI 交易终端：Autopilot 跟随 Claw402 方向板，Trade 让你先规划再下单；硬风控在模型之外，告警可跟到 Telegram / 飞书 / 钉钉等——密钥与资金不离开本机。',
-              'Strand is the AI trading terminal on your machine: Autopilot follows the Claw402 board, Trade lets you plan before you send. Hard gates sit outside the model; alerts can meet you in Telegram, Feishu, DingTalk and more — keys and funds never leave your server.',
-              'Strand adalah terminal trading AI di mesin Anda: Autopilot mengikuti papan Claw402, Trade meninjau rencana sebelum kirim. Hard gate di luar model; peringatan bisa ke Telegram/Feishu — kunci tidak meninggalkan server Anda.'
+              'Strand 是跑在你机器上的 AI 交易终端：Autopilot 跟随 Vergex 方向板，Trade 让你先规划再下单；硬风控在模型之外，告警可跟到 Telegram / 飞书 / 钉钉等——密钥与资金不离开本机。',
+              'Strand is the AI trading terminal on your machine: Autopilot follows the Vergex direction board, Trade lets you plan before you send. Hard gates sit outside the model; alerts can meet you in Telegram, Feishu, DingTalk and more — keys and funds never leave your server.',
+              'Strand adalah terminal trading AI di mesin Anda: Autopilot mengikuti papan arah Vergex, Trade meninjau rencana sebelum kirim. Hard gate di luar model; peringatan bisa ke Telegram/Feishu — kunci tidak meninggalkan server Anda.'
             )}
           </p>
           <div className="flow-hero-actions">

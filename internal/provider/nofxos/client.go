@@ -1,5 +1,6 @@
 // Package nofxos provides quant market-data access (AI500, OI rankings,
-// fund flow, price rankings, coin details), typically routed through Claw402.
+// fund flow, price rankings, coin details). Without a paid data gateway every
+// request returns ErrUnavailable.
 package nofxos
 
 import (
@@ -13,18 +14,19 @@ import (
 const (
 	DefaultBaseURL = "https://nofxos.ai"
 	DefaultTimeout = 30 * time.Second
-	// Deprecated: data access requires an explicitly configured Claw402 wallet.
+	// Deprecated: direct origin access is disabled.
 	DefaultAuthKey = ""
 )
 
+// ErrUnavailable is returned by every data request.
+var ErrUnavailable = errors.New("market data is unavailable without a paid data gateway")
+
 // Client is the quant market-data API client
 type Client struct {
-	BaseURL    string
-	AuthKey    string
-	Timeout    time.Duration
-	mu         sync.RWMutex
-	claw402    *Claw402DataClient // If set, routes requests through claw402
-	gatewayErr error              // fail closed when automatic paid-client setup fails
+	BaseURL string
+	AuthKey string
+	Timeout time.Duration
+	mu      sync.RWMutex
 }
 
 var (
@@ -35,7 +37,7 @@ var (
 // DefaultClient returns the singleton default client
 func DefaultClient() *Client {
 	clientOnce.Do(func() {
-		defaultClient = ResolveClient("")
+		defaultClient = ResolveClient()
 	})
 	return defaultClient
 }
@@ -53,14 +55,6 @@ func NewClient(baseURL, authKey string) *Client {
 		AuthKey: authKey,
 		Timeout: DefaultTimeout,
 	}
-}
-
-// SetClaw402 enables routing requests through claw402 payment gateway.
-func (c *Client) SetClaw402(claw402Client *Claw402DataClient) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.claw402 = claw402Client
-	c.gatewayErr = nil
 }
 
 // SetConfig updates client configuration
@@ -89,19 +83,10 @@ func (c *Client) GetAuthKey() string {
 	return c.AuthKey
 }
 
-// doRequest requires the paid gateway, including for legacy constructor callers.
-// A supplied origin URL/auth key must never enable a payment bypass.
+// doRequest fails soft: the origin requires a paid gateway that is not shipped,
+// and a supplied origin URL/auth key must never enable direct access.
 func (c *Client) doRequest(endpoint string) ([]byte, error) {
-	c.mu.RLock()
-	paid, gatewayErr := c.claw402, c.gatewayErr
-	c.mu.RUnlock()
-	if gatewayErr != nil {
-		return nil, gatewayErr
-	}
-	if paid == nil {
-		return nil, errors.New("Claw402 paid data routing is required; direct origin access is disabled")
-	}
-	return paid.DoRequest(endpoint)
+	return nil, ErrUnavailable
 }
 
 // APIError represents an API error response

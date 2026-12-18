@@ -3,12 +3,11 @@
 Use this before giving Strand to someone else (or before your own first live run).
 Each item maps to console APIs / UI already in the main path.
 
-## 1. Claw402 (AI fee wallet)
+## 1. AI model (your own API key)
 
-- [ ] Open **Autopilot → Connections** (or **Settings → Models**) and enable a Claw402 model
-- [ ] Create or import a Base USDC fee wallet; back up the private key
-- [ ] Confirm balance ≥ **$1 USDC** on Base (`GET /api/onboarding/beginner/current` or Autopilot step 1)
-- [ ] Optional smoke: `POST /api/models/test` for the claw402 row
+- [ ] Open **Autopilot → Connections** (or **Settings → Models**) and add a provider (DeepSeek, OpenAI, Claude, Qwen, Gemini, Grok, Kimi or MiniMax) with your own API key
+- [ ] Enable the model; `POST /api/launch/preflight` shows `ai_model` green
+- [ ] Optional smoke: `POST /api/models/test` for that model row
 
 ## 2. Hyperliquid (wallet authorize)
 

@@ -13,7 +13,7 @@ The CLI/operator surface remains at **`/api/v1/*`**.
 | Portfolio (console APIs) | `GET /status` (incl. `peak_equity` / `day_start_equity` / gate limits / `last_ai_error` / `last_order_error`), `/account`, `/positions`, `/decisions`, `/statistics`, `/competition`, `/equity-history`, `POST /equity-history-batch`, `/positions/history` |
 | Models / Exchanges | `GET/PUT /models`, `POST /models/test`, `GET/POST/PUT/DELETE /exchanges`, `POST /exchanges/test`, `GET /exchanges/account-state`, supported lists |
 | Backup | `GET /backup/export` (`?include_secrets=1`), `POST /backup/import` — see [OPS_RUNBOOK.md](./OPS_RUNBOOK.md) |
-| Launch readiness | `POST /launch/preflight`, `GET /traders/:id/preflight` — AI wallet + exchange balance + trade-auth (HL agent) checks; start rejects with `error_key=trader.start.preflight_failed` |
+| Launch readiness | `POST /launch/preflight`, `GET /traders/:id/preflight` — AI API key + exchange balance + trade-auth (HL agent) checks; start rejects with `error_key=trader.start.preflight_failed` |
 | Risk hard gates | Strategy `risk_control.daily_loss_limit_pct` / `max_drawdown_pct` pause Autopilot (keep positions); Portfolio `POST /traders/:id/pause|resume`; Telegram alerts on pause / safe mode / trading blocked / crash |
 | Strategies | full CRUD + `active` / `activate` / `duplicate` / `default-config` |
 | Markets (public) | `GET /chains`, `/symbols`, `/klines` — no JWT; powers `/markets` page |
@@ -38,10 +38,7 @@ Supported exchange catalog includes Hyperliquid, Binance, Bybit, OKX, Gate, Bitg
 
 | Endpoint | Behavior |
 |----------|----------|
-| `POST /wallet/generate` | Create EVM keypair |
-| `POST /wallet/validate` | Derive address from private key |
-| `GET /wallet/balance?address=` | Base USDC balance (string) |
-| `POST /wallet/export` | Export claw402 model private key |
+| `POST /wallet/generate` | Create EVM keypair (Hyperliquid agent wallet) |
 | `GET /hyperliquid/connect-config` | Strand builder fee config |
 | `GET /hyperliquid/account` | Live clearinghouse + spot USDC |
 | `GET /hyperliquid/agent` | Agent list + builder fee approval |
@@ -61,14 +58,9 @@ Preflight exchange checks include `exchange_id` / `exchange_type`. UI maps HL fa
 
 After saving a token, open the bot in Telegram and send `/start` to bind. Bound chats receive Autopilot start/stop alerts. Commands: `/status`, `/help`, `/unbind`.
 
-## Beginner onboarding
+## AI models (BYOK)
 
-| Endpoint | Behavior |
-|----------|----------|
-| `POST /onboarding/beginner` | Find or create an enabled Claw402 model (Base USDC fee wallet); returns address + balance |
-| `GET /onboarding/beginner/current` | Lightweight balance poll for the current claw402 wallet (30s cache) |
-
-Creates `{userID}_claw402` with model `deepseek` when none exists. Reuses an existing claw402 key when present.
+AI models are bring-your-own-key only: DeepSeek, OpenAI, Claude, Qwen, Gemini, Grok, Kimi, MiniMax. Configure them via `PUT /api/models`; provider billing is direct. Beginner onboarding links to **Settings → Models** to add an API key. Launch preflight `ai_model` fails until an enabled model has an API key.
 
 ## M5 extras (shipped)
 
@@ -83,7 +75,7 @@ Creates `{userID}_claw402` with model `deepseek` when none exists. Reuses an exi
 | Console routes | `/markets` · `/trade` · `/portfolio` · `/autopilot` · `/strategy` · `/leaderboard` · `/chat` · `/help` · `/settings` (legacy `/frontier` `/dashboard` `/traders` `/competition` `/faq` redirect) |
 | Chat sessions | rename / search (`?q=`), tool turns persisted (`role=tool`) |
 | Chat inline chart | `get_klines` tool_result renders `ChatKlineSpark` |
-| BYOK usage | Config grid shows “BYOK · usage not tracked” for non-Claw402 models |
+| BYOK usage | Resources shows recorded AI spend (`usage.spend`); provider quotas live in each provider console |
 | Live checklist | [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) |
 
 ## Local verify

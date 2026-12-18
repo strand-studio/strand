@@ -127,7 +127,7 @@ func (at *AutoTrader) enforceVergexSignalPolicy(decisions []kernel.Decision, ctx
 		at.strategyEngine.VergexSignalBias,
 	)
 	for _, decision := range blocked {
-		at.logWarnf("🧭 Blocked %s %s: action conflicts with the current Claw402 direction signal", decision.Symbol, decision.Action)
+		at.logWarnf("🧭 Blocked %s %s: action conflicts with the current Vergex direction signal", decision.Symbol, decision.Action)
 	}
 	return filtered
 }
@@ -150,7 +150,7 @@ func applyVergexSignalPolicy(
 			(side == "short" && present && bias == "bearish")
 
 		action := "hold"
-		reasoning := fmt.Sprintf("Claw402 direction remains %s; hold the existing %s position", bias, side)
+		reasoning := fmt.Sprintf("Vergex direction remains %s; hold the existing %s position", bias, side)
 		if !matches {
 			switch side {
 			case "long":
@@ -159,9 +159,9 @@ func applyVergexSignalPolicy(
 				action = "close_short"
 			}
 			if !present {
-				reasoning = "Symbol is no longer present on the current Claw402 direction board"
+				reasoning = "Symbol is no longer present on the current Vergex direction board"
 			} else {
-				reasoning = fmt.Sprintf("Claw402 direction changed to %s", bias)
+				reasoning = fmt.Sprintf("Vergex direction changed to %s", bias)
 			}
 		}
 		if base != "" {
