@@ -95,18 +95,6 @@ export function MarketsPage() {
     { refreshInterval: 30_000, revalidateOnFocus: true }
   )
 
-  const { data: direction } = useSWR(
-    isLoggedIn ? ['markets-direction', 12] : null,
-    () => api.getDirectionChangeLeaderboard(12, true),
-    { refreshInterval: 60_000 }
-  )
-
-  const { data: flow } = useSWR(
-    isLoggedIn ? ['markets-flow', '1h'] : null,
-    () => api.getFlowMarkets(undefined, 'mainnet', '1h', 8, true),
-    { refreshInterval: 60_000 }
-  )
-
   const rows = useMemo(() => {
     const list = [...(data?.symbols || [])]
     const q = search.trim().toLowerCase()
@@ -144,12 +132,22 @@ export function MarketsPage() {
     const topVol = [...list].sort(
       (a, b) => (b.volume_24h || 0) - (a.volume_24h || 0)
     )[0]
+    const byChange = list
+      .filter((r) => Number.isFinite(r.change_24h_pct))
+      .sort((a, b) => (b.change_24h_pct || 0) - (a.change_24h_pct || 0))
     return {
       count: list.length,
       priced: withPrice.length,
       gainers,
       losers,
       topVol,
+      topGainers: byChange
+        .filter((r) => (r.change_24h_pct || 0) > 0)
+        .slice(0, 8),
+      topLosers: byChange
+        .filter((r) => (r.change_24h_pct || 0) < 0)
+        .slice(-8)
+        .reverse(),
     }
   }, [data?.symbols])
 
@@ -188,12 +186,7 @@ export function MarketsPage() {
                 className="markets-refresh"
                 style={{ textDecoration: 'none' }}
               >
-                {text(
-                  language,
-                  '策略工作室 · 方向板',
-                  'Strategy · direction board',
-                  'Strategi · papan arah'
-                )}
+                {text(language, '策略工作室', 'Strategy', 'Strategi')}
               </Link>
             ) : null}
             <button
@@ -459,99 +452,51 @@ export function MarketsPage() {
             )}
           </section>
 
-          <aside className="markets-side" aria-label="Market signals">
-            <section className="markets-side-card">
-              <h2>{text(language, '方向板', 'Direction board', 'Papan arah')}</h2>
-              {!isLoggedIn ? (
-                <p className="markets-side-empty">
-                  {text(
-                    language,
-                    '登录后可查看 Vergex 方向排行。',
-                    'Sign in to load Vergex direction ranks.',
-                    'Masuk untuk melihat peringkat arah Vergex.'
-                  )}
-                </p>
-              ) : (direction?.items || []).length === 0 ? (
-                <p className="markets-side-empty">
-                  {text(
-                    language,
-                    '暂无方向数据（Vergex 数据源暂不可用）。',
-                    'No direction data yet (Vergex feed unavailable).',
-                    'Belum ada data arah (feed Vergex tidak tersedia).'
-                  )}
-                </p>
-              ) : (
-                <ul className="markets-signal-list">
-                  {(direction?.items || []).map((item) => (
-                    <li key={`${item.rank}-${item.symbol}`}>
-                      <span className="markets-rank">#{item.rank}</span>
-                      <strong>{item.symbol}</strong>
-                      <span
-                        className={
-                          item.bias === 'bullish'
-                            ? 'up'
-                            : item.bias === 'bearish'
-                              ? 'down'
-                              : ''
-                        }
-                      >
-                        {item.bias}
-                      </span>
-                      <em>{Number(item.score || 0).toFixed(2)}</em>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section className="markets-side-card">
-              <h2>{text(language, '资金流 (1h)', 'Net flow (1h)', 'Arus bersih (1j)')}</h2>
-              {!isLoggedIn ? (
-                <p className="markets-side-empty">
-                  {text(
-                    language,
-                    '登录后显示净流入 / 流出榜。',
-                    'Sign in to see inflow / outflow leaders.',
-                    'Masuk untuk melihat inflow / outflow.'
-                  )}
-                </p>
-              ) : (
-                <div className="markets-flow-grid">
-                  <div>
-                    <h3 className="up">
-                      {text(language, '流入', 'Inflow', 'Masuk')}
-                    </h3>
-                    <ul className="markets-signal-list">
-                      {(flow?.data?.inflow || []).slice(0, 5).map((item) => (
-                        <li key={`in-${item.key || item.symbol}`}>
-                          <strong>{item.symbol}</strong>
-                          <em>{item.latestPrice || '—'}</em>
-                        </li>
-                      ))}
-                      {(flow?.data?.inflow || []).length === 0 && (
-                        <li className="markets-side-empty">—</li>
-                      )}
-                    </ul>
-                  </div>
-                  <div>
-                    <h3 className="down">
-                      {text(language, '流出', 'Outflow', 'Keluar')}
-                    </h3>
-                    <ul className="markets-signal-list">
-                      {(flow?.data?.outflow || []).slice(0, 5).map((item) => (
-                        <li key={`out-${item.key || item.symbol}`}>
-                          <strong>{item.symbol}</strong>
-                          <em>{item.latestPrice || '—'}</em>
-                        </li>
-                      ))}
-                      {(flow?.data?.outflow || []).length === 0 && (
-                        <li className="markets-side-empty">—</li>
-                      )}
-                    </ul>
-                  </div>
-                </div>
-              )}
-            </section>
+          <aside className="markets-side" aria-label="Market movers">
+            {(
+              [
+                {
+                  key: 'gainers',
+                  title: text(language, '24h 涨幅榜', '24h gainers', 'Naik 24j'),
+                  rows: stats.topGainers,
+                },
+                {
+                  key: 'losers',
+                  title: text(language, '24h 跌幅榜', '24h losers', 'Turun 24j'),
+                  rows: stats.topLosers,
+                },
+              ] as const
+            ).map((card) => (
+              <section key={card.key} className="markets-side-card">
+                <h2>{card.title}</h2>
+                {card.rows.length === 0 ? (
+                  <p className="markets-side-empty">—</p>
+                ) : (
+                  <ul className="markets-signal-list">
+                    {card.rows.map((row) => (
+                      <li key={`${card.key}-${row.symbol}`}>
+                        <Link
+                          to={buildMarketSymbolPath(
+                            row.exchange || exchange,
+                            row.symbol
+                          )}
+                        >
+                          <strong>{displaySymbol(row)}</strong>
+                        </Link>
+                        <span
+                          className={
+                            (row.change_24h_pct || 0) >= 0 ? 'up' : 'down'
+                          }
+                        >
+                          {formatChange(row.change_24h_pct)}
+                        </span>
+                        <em>{formatPrice(row.mark_price)}</em>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
           </aside>
         </div>
       </div>

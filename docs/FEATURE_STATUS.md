@@ -98,14 +98,12 @@
 | 3.7 | 服务器 IP 白名单引导 | `GET /api/server-ip` 有 | 文案/引导散落，未做成固定 checklist UI |
 | 3.8 | Testnet / Mainnet | UI 与 store 有 `testnet` | CEX 侧是否全链路生效需逐所验；HL/Lighter 部分接了 |
 | 4.6 | Telegram Token 保存与引导 | `/api/telegram` + Messaging 通道 | 与「控制台 Bot `/start` 真绑定」未打通 |
-| 5.4 | Vergex 方向/热力等 | API + Markets/Trade 有消费 | 付费数据网关已移除，当前降级为空/不可用 |
 | 6.8 | 运行中参数热更新 | `PUT /traders/:id/runtime` | 暴露字段与 UI 覆盖不全 |
 | 6.9 | 风控硬闸 | 内核日亏/回撤/Safe Mode 有 | Web 暴露与可读性不足 |
 | 6.10 | 启停失败可读错误 | preflight 失败文案已改善 | 密钥失效/保证金等归因仍不齐 |
 | 7.6 | 决策详情可读 | 列表 + 部分详情 | 工具调用/下单结果展示不完整；`DecisionCard` 未充分接入 |
-| 8.2 | Autopilot ↔ Vergex direction board | 策略规则 + 引擎联动 | 「板状态→出场」可解释性不足 |
+| 8.2 | Autopilot ↔ 策略候选标的 | 市场排行 / 固定标的 + 引擎联动 | 选币与出场理由的可解释性不足 |
 | 8.3 | 策略回测 | UI + `POST /strategies/:id/backtest` | **轻量 SMA/RSI smoke**，非完整 Autopilot 回放；文案写 EMA 易误导 |
-| 8.4 | Strategy Market | `/strategy-market` iframe → vergex.trade/explore | 非自有模板市场；沙箱嵌入 |
 | 9.2 | 公开只读展示 | 可匿名浏览 | **暴露 equity / prompt 模板，无匿名化**（见风险） |
 | 10.1–10.2 | Data / 安全提示 | `/data`→Markets；server-ip 有 | Data 独立页已废弃，文档需统一 |
 | 11.1 | WEB_API 与路由一致 | 有文档 | 易落后于 `router.go` |
@@ -212,7 +210,6 @@
 | E6.1 | Pricing 分档页 | ✅ 营销面 |
 | E6.2 | Grid 网格交易（store + 文案） | 🔶 存储/文案有，产品化不明 |
 | E6.3 | 按次付费链路 | 已移除（BYOK only） |
-| E6.4 | Vergex 系列公开数据 API | ✅ |
 | E6.5 | 备份导入导出 | 🔶 |
 | E6.6 | Hyperliquid 顶栏钱包连接 | ✅ |
 | E6.7 | 主题（浅/深/跟随系统） | ✅ |

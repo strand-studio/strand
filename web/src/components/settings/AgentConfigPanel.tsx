@@ -4,6 +4,10 @@ import { useLanguage } from '../../contexts/LanguageContext'
 import { t } from '../../i18n/translations'
 import { messagingApi, type MessagingWorkspace } from '../../lib/api/messaging'
 import { resourcesApi } from '../../lib/api/resources'
+import { ResourceFlowShell, type FlowStep } from './ResourceFlow'
+
+const inputClass =
+  'mt-1 w-full rounded-lg border border-strand-border/50 bg-strand-bg-lighter px-3 py-2 text-sm text-strand-text placeholder:text-strand-text-muted'
 
 /**
  * Agents are local CLI binaries (codex / claudecode / …) on PATH.
@@ -16,15 +20,24 @@ export function AgentConfigPanel({
   onSaved,
   onBack,
 }: {
-  agents: Array<{ id: string; name: string; configured?: boolean }>
+  agents: Array<{
+    id: string
+    name: string
+    configured?: boolean
+    tested?: boolean
+    last_test_ok?: boolean
+  }>
   initialAgentId?: string | null
   onSaved: () => void | Promise<void>
   onBack: () => void
 }) {
   const { language } = useLanguage()
+  const editing = Boolean(
+    initialAgentId && agents.find((a) => a.id === initialAgentId)?.configured
+  )
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [testing, setTesting] = useState(false)
+  const [step, setStep] = useState<FlowStep>(initialAgentId ? 1 : 0)
   const [workspace, setWorkspace] = useState<MessagingWorkspace | null>(null)
 
   useEffect(() => {
@@ -53,7 +66,9 @@ export function AgentConfigPanel({
     }
   }, [initialAgentId, language])
 
-  const save = async () => {
+  const selected = agents.find((a) => a.id === workspace?.agent_type)
+
+  const confirm = async () => {
     if (!workspace?.agent_type?.trim()) {
       toast.error(t('messagingSelectAgent', language))
       return
@@ -65,9 +80,7 @@ export function AgentConfigPanel({
       // with Not logged in / Please run /login.
       const probe = await resourcesApi.test('agent', workspace.agent_type)
       if (!probe.ok) {
-        toast.error(
-          probe.error || t('resourcesAgentNotReady', language)
-        )
+        toast.error(probe.error || t('resourcesAgentNotReady', language))
         return
       }
 
@@ -91,125 +104,170 @@ export function AgentConfigPanel({
     }
   }
 
-  const test = async () => {
-    const id = workspace?.agent_type?.trim()
-    if (!id) {
-      toast.error(t('messagingSelectAgent', language))
-      return
+  const body = () => {
+    if (loading || !workspace) {
+      return <p className="text-sm text-strand-text-muted">{t('loading', language)}</p>
     }
-    setTesting(true)
-    try {
-      const result = await resourcesApi.test('agent', id)
-      if (result.ok) {
-        toast.success(
-          t('resourcesTestOk', language, { ms: String(result.latency_ms ?? 0) })
-        )
-      } else {
-        toast.error(result.error || t('resourcesTestFailed', language))
-      }
-    } catch (e) {
-      toast.error(
-        e instanceof Error ? e.message : t('resourcesTestFailed', language)
-      )
-    } finally {
-      setTesting(false)
-    }
-  }
 
-  if (loading || !workspace) {
+    if (step === 0) {
+      if (agents.length === 0) {
+        return (
+          <p className="text-xs text-strand-text-muted">
+            {t('resourcesNoAgents', language)}
+          </p>
+        )
+      }
+      return (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {agents.map((a) => {
+            const isSelected = a.id === workspace.agent_type
+            return (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => {
+                  setWorkspace((w) => (w ? { ...w, agent_type: a.id } : w))
+                  setStep(1)
+                }}
+                className={`text-left rounded-xl border px-3.5 py-3 transition-colors ${
+                  isSelected
+                    ? 'border-strand-gold bg-strand-gold/5'
+                    : 'border-strand-border/40 hover:border-strand-gold/60'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium text-strand-text">{a.name}</span>
+                  {a.configured && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-strand-gold/10 text-strand-gold">
+                      {t('resourceFlow.inUse', language)}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-[11px] text-strand-text-muted">
+                  {!a.tested
+                    ? t('resourceFlow.agentNotDetected', language)
+                    : a.last_test_ok
+                      ? 'OK'
+                      : 'FAIL'}
+                </p>
+              </button>
+            )
+          })}
+        </div>
+      )
+    }
+
+    if (step === 1) {
+      return (
+        <div className="space-y-3">
+          <p className="text-[11px] text-strand-text-muted">
+            {t('messagingAgentType', language)}:{' '}
+            <span className="font-medium text-strand-text">
+              {selected?.name || workspace.agent_type}
+            </span>
+          </p>
+          <label className="block text-xs text-strand-text-muted">
+            {t('messagingAgentModel', language)}
+            <input
+              className={inputClass}
+              value={workspace.agent_model || ''}
+              onChange={(e) =>
+                setWorkspace((w) => (w ? { ...w, agent_model: e.target.value } : w))
+              }
+              placeholder="optional"
+            />
+          </label>
+          <label className="block text-xs text-strand-text-muted">
+            {t('messagingWorkDir', language)}
+            <input
+              className={inputClass}
+              value={workspace.work_dir || ''}
+              onChange={(e) =>
+                setWorkspace((w) => (w ? { ...w, work_dir: e.target.value } : w))
+              }
+            />
+          </label>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => (editing ? onBack() : setStep(0))}
+              className="text-xs px-3 py-2 rounded-lg border border-strand-border/50 text-strand-text"
+            >
+              {editing ? t('cancel', language) : t('resourceFlow.back', language)}
+            </button>
+            <button
+              type="button"
+              disabled={!workspace.agent_type}
+              onClick={() => setStep(2)}
+              className="text-xs px-3 py-2 rounded-lg bg-strand-gold text-strand-bg font-medium disabled:opacity-50"
+            >
+              {t('resourceFlow.next', language)}
+            </button>
+          </div>
+        </div>
+      )
+    }
+
+    const rows: Array<[string, string]> = [
+      [t('messagingAgentType', language), selected?.name || workspace.agent_type],
+      [
+        t('messagingAgentModel', language),
+        workspace.agent_model?.trim() || t('resourceFlow.notSet', language),
+      ],
+      [
+        t('messagingWorkDir', language),
+        workspace.work_dir?.trim() || t('resourceFlow.notSet', language),
+      ],
+    ]
+
     return (
-      <p className="text-sm text-strand-text-muted">{t('loading', language)}</p>
+      <div className="space-y-3">
+        <p className="text-xs font-medium text-strand-text">
+          {t('resourceFlow.confirmTitle', language)}
+        </p>
+        <dl className="divide-y divide-strand-border/30 rounded-lg border border-strand-border/40">
+          {rows.map(([label, value]) => (
+            <div key={label} className="grid grid-cols-[minmax(0,10rem)_1fr] gap-3 px-3 py-2">
+              <dt className="text-[11px] text-strand-text-muted">{label}</dt>
+              <dd className="text-xs text-strand-text break-all">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-[11px] text-strand-text-muted">
+          {t('resourcesAgentConfigDesc', language)}
+        </p>
+        <div className="flex justify-end gap-2 pt-1">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => setStep(1)}
+            className="text-xs px-3 py-2 rounded-lg border border-strand-border/50 text-strand-text disabled:opacity-50"
+          >
+            {t('resourceFlow.back', language)}
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void confirm()}
+            className="text-xs px-3 py-2 rounded-lg bg-strand-gold text-strand-bg font-medium disabled:opacity-50"
+          >
+            {saving
+              ? t('resourcesTesting', language)
+              : t('resourceFlow.confirmEnable', language)}
+          </button>
+        </div>
+      </div>
     )
   }
 
   return (
-    <div className="space-y-5">
-      <div>
-        <button
-          type="button"
-          onClick={onBack}
-          className="text-xs text-strand-text-muted hover:text-strand-text mb-3"
-        >
-          ← {t('resourcesTab', language)}
-        </button>
-        <h3 className="text-base font-semibold text-strand-text">
-          {t('resourcesAgentConfigTitle', language)}
-        </h3>
-        <p className="text-xs text-strand-text-muted mt-1 leading-relaxed">
-          {t('resourcesAgentConfigDesc', language)}
-        </p>
-      </div>
-
-      <label className="block text-xs text-strand-text-muted">
-        {t('messagingAgentType', language)}
-        <select
-          className="mt-1 w-full rounded-lg border border-strand-border/50 bg-strand-bg-lighter px-3 py-2 text-sm text-strand-text"
-          value={workspace.agent_type || ''}
-          onChange={(e) =>
-            setWorkspace((w) =>
-              w ? { ...w, agent_type: e.target.value } : w
-            )
-          }
-        >
-          <option value="">{t('messagingSelectAgent', language)}</option>
-          {agents.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label className="block text-xs text-strand-text-muted">
-        {t('messagingAgentModel', language)}
-        <input
-          className="mt-1 w-full rounded-lg border border-strand-border/50 bg-strand-bg-lighter px-3 py-2 text-sm text-strand-text"
-          value={workspace.agent_model || ''}
-          onChange={(e) =>
-            setWorkspace((w) =>
-              w ? { ...w, agent_model: e.target.value } : w
-            )
-          }
-          placeholder="optional"
-        />
-      </label>
-
-      <label className="block text-xs text-strand-text-muted">
-        {t('messagingWorkDir', language)}
-        <input
-          className="mt-1 w-full rounded-lg border border-strand-border/50 bg-strand-bg-lighter px-3 py-2 text-sm text-strand-text"
-          value={workspace.work_dir || ''}
-          onChange={(e) =>
-            setWorkspace((w) => (w ? { ...w, work_dir: e.target.value } : w))
-          }
-        />
-      </label>
-
-      <div className="flex flex-wrap gap-2 pt-2">
-        <button
-          type="button"
-          onClick={onBack}
-          className="text-xs px-3 py-2 rounded-lg border border-strand-border/50 text-strand-text"
-        >
-          {t('cancel', language)}
-        </button>
-        <button
-          type="button"
-          disabled={testing || !workspace.agent_type}
-          onClick={() => void test()}
-          className="text-xs px-3 py-2 rounded-lg border border-strand-border/50 text-strand-text disabled:opacity-50"
-        >
-          {testing ? t('resourcesTesting', language) : t('resourcesTest', language)}
-        </button>
-        <button
-          type="button"
-          disabled={saving}
-          onClick={() => void save()}
-          className="text-xs px-3 py-2 rounded-lg bg-strand-gold text-strand-bg font-medium disabled:opacity-50"
-        >
-          {t('save', language)}
-        </button>
-      </div>
-    </div>
+    <ResourceFlowShell
+      kind="agent"
+      mode={editing ? 'edit' : 'add'}
+      step={step}
+      onBack={onBack}
+    >
+      <div className="p-4 sm:p-5">{body()}</div>
+    </ResourceFlowShell>
   )
 }

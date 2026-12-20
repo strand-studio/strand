@@ -331,31 +331,16 @@
 
 .markets-signal-list li {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: 1fr auto auto;
   gap: 8px;
   align-items: center;
   font-size: 0.84rem;
-}
-
-.markets-flow-grid .markets-signal-list li {
-  grid-template-columns: 1fr auto;
-}
-
-.markets-rank {
-  color: var(--mk-muted);
-  font-size: 0.75rem;
 }
 
 .markets-signal-list em {
   font-style: normal;
   color: var(--mk-muted);
   font-variant-numeric: tabular-nums;
-}
-
-.markets-flow-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
 }
 
 .markets-status,

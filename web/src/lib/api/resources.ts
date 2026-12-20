@@ -21,6 +21,8 @@ export type ResourceAgent = ResourceHealthFields & {
   name: string
   kind: string
   configured?: boolean
+  installed?: boolean
+  enabled?: boolean
   agent_type?: string
 }
 
@@ -84,6 +86,24 @@ export type ResourcesOverview = {
   usage?: ResourcesUsage
 }
 
+export type ResourceKind = 'model' | 'agent' | 'platform' | 'exchange'
+
+export type ResourceDetailField = {
+  key: string
+  label: string
+  value: string
+  secret: boolean
+  has_value: boolean
+}
+
+export type ResourceDetail = {
+  kind: ResourceKind
+  id: string
+  title: string
+  type: string
+  fields: ResourceDetailField[]
+}
+
 export type ResourceTestResult = {
   ok: boolean
   error?: string
@@ -133,12 +153,47 @@ export const resourcesApi = {
       `${API_BASE}/resources/defaults`,
       { method: 'PUT', data: body }
     )
-    if (!result.success) throw new Error(result.error || 'Failed to save defaults')
+    if (!result.success) throw new Error(result.message || 'Failed to save defaults')
     return result.data!
   },
 
+  async detail(kind: ResourceKind, id: string): Promise<ResourceDetail> {
+    const result = await httpClient.get<ResourceDetail>(
+      `${API_BASE}/resources/${encodeURIComponent(kind)}/${encodeURIComponent(id)}/detail`
+    )
+    if (!result.success || !result.data) {
+      throw new Error(result.message || 'Failed to load resource detail')
+    }
+    return result.data
+  },
+
+  async reveal(kind: ResourceKind, id: string, field: string): Promise<string> {
+    const result = await httpClient.request<{ field: string; value: string }>(
+      `${API_BASE}/resources/${encodeURIComponent(kind)}/${encodeURIComponent(id)}/reveal`,
+      { method: 'POST', data: { field }, silent: true }
+    )
+    if (!result.success || !result.data) {
+      throw new Error(result.message || 'Failed to reveal value')
+    }
+    return result.data.value
+  },
+
+  async setAgentEnabled(
+    id: string,
+    enabled: boolean
+  ): Promise<{ id: string; enabled: boolean }> {
+    const result = await httpClient.request<{ id: string; enabled: boolean }>(
+      `${API_BASE}/resources/agent/${encodeURIComponent(id)}/enabled`,
+      { method: 'PUT', data: { enabled } }
+    )
+    if (!result.success || !result.data) {
+      throw new Error(result.message || 'Failed to update agent status')
+    }
+    return result.data
+  },
+
   async test(
-    kind: 'model' | 'agent' | 'platform' | 'exchange',
+    kind: ResourceKind,
     id: string
   ): Promise<ResourceTestResult> {
     const result = await httpClient.request<ResourceTestResult>(

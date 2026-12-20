@@ -72,6 +72,8 @@ interface ExchangeConfigModalProps {
   language: Language
   /** Page-style embed (no overlay). Used by Resources hub. */
   embedded?: boolean
+  /** When set, the parent renders the step bar (0 choose, 1 configure, 2 test & save). */
+  onStepChange?: (step: 0 | 1 | 2) => void
 }
 
 // Step indicator component
@@ -128,11 +130,13 @@ function ExchangeCard({
   selected,
   onClick,
   disabled,
+  configured,
 }: {
   template: (typeof SUPPORTED_EXCHANGE_TEMPLATES)[0]
   selected: boolean
   onClick: () => void
   disabled?: boolean
+  configured?: boolean
 }) {
   return (
     <button
@@ -141,20 +145,20 @@ function ExchangeCard({
       disabled={disabled}
       className="flex flex-col items-center gap-2 p-4 rounded-xl transition-all hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
       style={{
-        background: selected ? 'color-mix(in srgb, var(--strand-accent) 15%, transparent)' : 'var(--panel-bg)',
+        background: selected ? 'var(--brand-soft)' : 'var(--panel-bg)',
         border: selected
-          ? '2px solid var(--strand-accent)'
+          ? '2px solid var(--strand-gold)'
           : '2px solid var(--panel-border)',
       }}
     >
       <div className="relative">
         {getExchangeIcon(template.exchange_type, { width: 48, height: 48 })}
-        {selected && (
+        {configured && (
           <div
-            className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center"
-            style={{ background: 'var(--binance-green)' }}
+            className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center"
+            style={{ background: 'var(--strand-gold)' }}
           >
-            <Check className="w-3 h-3 text-white" />
+            <Check className="w-2.5 h-2.5 text-white" />
           </div>
         )}
       </div>
@@ -187,6 +191,7 @@ export function ExchangeConfigModal({
   onClose,
   language,
   embedded = false,
+  onStepChange,
 }: ExchangeConfigModalProps) {
   const { user } = useAuth()
   // Step: 0 = select exchange, 1 = configure
@@ -375,6 +380,12 @@ export function ExchangeConfigModal({
     setCurrentStep(1)
   }
 
+  useEffect(() => {
+    if (!onStepChange) return
+    if (isSaving) onStepChange(2)
+    else onStepChange(editingExchangeId || currentStep > 0 ? 1 : 0)
+  }, [onStepChange, isSaving, editingExchangeId, currentStep])
+
   const handleBack = () => {
     if (editingExchangeId) {
       onClose()
@@ -553,6 +564,20 @@ export function ExchangeConfigModal({
       t.type === 'dex' &&
       (!allowedExchangeTypes || allowedExchangeTypes.includes(t.exchange_type))
   )
+  // Gold check only for accounts that actually hold credentials and did not fail the last test.
+  const configuredTypes = new Set<string>()
+  for (const ex of allExchanges || []) {
+    if (!ex.id) continue
+    const hasCredentials = Boolean(
+      ex.has_api_key ||
+        ex.has_hyperliquid_secret ||
+        ex.has_aster_private_key ||
+        ex.has_lighter_api_key_private_key
+    )
+    if (!hasCredentials) continue
+    if (ex.tested && ex.last_test_ok === false) continue
+    configuredTypes.add(ex.exchange_type)
+  }
 
   const panel = (
       <>
@@ -611,7 +636,7 @@ export function ExchangeConfigModal({
         </div>
 
         {/* Step Indicator */}
-        {!editingExchangeId && (
+        {!editingExchangeId && !onStepChange && (
           <div className="px-6">
             <StepIndicator currentStep={currentStep} labels={stepLabels} />
           </div>
@@ -660,6 +685,7 @@ export function ExchangeConfigModal({
                       <ExchangeCard
                         key={template.exchange_type}
                         template={template}
+                        configured={configuredTypes.has(template.exchange_type)}
                         selected={
                           selectedExchangeType === template.exchange_type
                         }
@@ -688,6 +714,7 @@ export function ExchangeConfigModal({
                       <ExchangeCard
                         key={template.exchange_type}
                         template={template}
+                        configured={configuredTypes.has(template.exchange_type)}
                         selected={
                           selectedExchangeType === template.exchange_type
                         }
@@ -701,6 +728,12 @@ export function ExchangeConfigModal({
                       />
                     ))}
                   </div>
+                </div>
+                <div
+                  className="text-xs text-center pt-2"
+                  style={{ color: 'var(--text-tertiary)' }}
+                >
+                  {t('exchangeConfig.exchangesConfigured', language)}
                 </div>
               </div>
             </div>

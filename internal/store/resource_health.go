@@ -39,6 +39,7 @@ type ResourceDefaults struct {
 	DefaultAgentID    string    `gorm:"size:128;default:''" json:"default_agent_id"`
 	DefaultExchangeID string    `gorm:"size:128;default:''" json:"default_exchange_id"`
 	AlertPlatformIDs  string    `gorm:"type:text" json:"-"` // JSON string array
+	DisabledAgents    string    `gorm:"type:text" json:"-"` // JSON string array
 	UpdatedAt         time.Time `json:"updated_at"`
 }
 
@@ -64,6 +65,28 @@ func (d *ResourceDefaults) SetAlertIDs(ids []string) {
 	}
 	b, _ := json.Marshal(ids)
 	d.AlertPlatformIDs = string(b)
+}
+
+func (d *ResourceDefaults) DisabledAgentIDs() []string {
+	if d == nil || strings.TrimSpace(d.DisabledAgents) == "" {
+		return []string{}
+	}
+	var out []string
+	if err := json.Unmarshal([]byte(d.DisabledAgents), &out); err != nil || out == nil {
+		return []string{}
+	}
+	return out
+}
+
+func (d *ResourceDefaults) SetDisabledAgentIDs(ids []string) {
+	if d == nil {
+		return
+	}
+	if ids == nil {
+		ids = []string{}
+	}
+	b, _ := json.Marshal(ids)
+	d.DisabledAgents = string(b)
 }
 
 type ResourceStore struct {

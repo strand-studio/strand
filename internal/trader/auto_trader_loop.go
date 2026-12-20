@@ -236,8 +236,6 @@ func (at *AutoTrader) runCycle() error {
 	// 8. Sort decisions: ensure close positions first, then open positions (prevent position stacking overflow)
 	sortedDecisions := sortDecisionsByPriority(aiDecision.Decisions)
 	sortedDecisions = at.filterDecisionsToStrategyUniverse(sortedDecisions, ctx)
-	sortedDecisions = at.enforceVergexSignalPolicy(sortedDecisions, ctx)
-	sortedDecisions = sortDecisionsByPriority(sortedDecisions)
 
 	logger.Info("🔄 Execution order (optimized): Close positions first → Open positions later")
 	for i, d := range sortedDecisions {
@@ -568,12 +566,6 @@ func (at *AutoTrader) buildTradingContext() (*kernel.Context, error) {
 	} else {
 		coins, err := at.strategyEngine.GetCandidateCoins()
 		if err != nil {
-			// The direction board is the sole ordinary exit authority in Vergex
-			// signal mode. With open exposure, stale/missing board data must abort
-			// the cycle rather than allowing raw AI closes through.
-			if at.usesVergexSignalPolicy() && len(positionInfos) > 0 {
-				return nil, fmt.Errorf("failed to refresh Vergex direction board with open positions: %w", err)
-			}
 			at.logWarnf("⚠️ Failed to get candidate coins: %v (will use empty list)", err)
 		} else {
 			candidateCoins = coins

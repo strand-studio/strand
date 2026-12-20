@@ -33,45 +33,16 @@ const (
 )
 
 const (
-	AutopilotDefaultMaxPositions          = 8
-	AutopilotMaxPositionValueRatio        = 5.0
-	legacyAutopilotAllocatedPositionRatio = 2.4
+	AutopilotDefaultMaxPositions   = 8
+	AutopilotMaxPositionValueRatio = 5.0
 )
 
-// MigrateLegacyAutopilotRiskDefaults upgrades Strand Autopilot books saved by
-// older releases. Trader deletion intentionally keeps strategies, so without
-// this migration a newly created trader would bind to the same stale strategy
-// and continue using the old limit.
-func MigrateLegacyAutopilotRiskDefaults(config *StrategyConfig) bool {
-	if config == nil {
-		return false
-	}
-
-	config.NormalizeProductSchema()
-	if config.CoinSource.SourceType != "vergex_signal" {
-		return false
-	}
-
-	risk := &config.RiskControl
-	legacyTwoPositionBook := risk.MaxPositions == 2 &&
-		isLegacyAutopilotPositionRatio(risk.BTCETHMaxPositionValueRatio) &&
-		isLegacyAutopilotPositionRatio(risk.AltcoinMaxPositionValueRatio)
-	legacyFourPositionBook := risk.MaxPositions == 4 &&
-		risk.BTCETHMaxPositionValueRatio == legacyAutopilotAllocatedPositionRatio &&
-		risk.AltcoinMaxPositionValueRatio == legacyAutopilotAllocatedPositionRatio
-	if !legacyTwoPositionBook && !legacyFourPositionBook {
-		return false
-	}
-
-	risk.MaxPositions = AutopilotDefaultMaxPositions
-	risk.BTCETHMaxPositionValueRatio = AutopilotMaxPositionValueRatio
-	risk.AltcoinMaxPositionValueRatio = AutopilotMaxPositionValueRatio
-	return true
-}
-
-func isLegacyAutopilotPositionRatio(value float64) bool {
-	return value == 5.0 || value == 10.0
-}
+// Default Autopilot universe: the most liquid Hyperliquid markets across
+// crypto and XYZ, served by the public Hyperliquid API.
+const (
+	DefaultHyperRankCategory  = "all"
+	DefaultHyperRankDirection = "volume"
+)
 
 // ClampLimits enforces product-level limits on strategy config to prevent token overflow.
 func (c *StrategyConfig) ClampLimits() {
@@ -87,8 +58,8 @@ func (c *StrategyConfig) ClampLimits() {
 	if c.CoinSource.OILowLimit > MaxCandidateCoins {
 		c.CoinSource.OILowLimit = MaxCandidateCoins
 	}
-	if c.CoinSource.VergexLimit > MaxCandidateCoins {
-		c.CoinSource.VergexLimit = MaxCandidateCoins
+	if c.CoinSource.HyperRankLimit > MaxCandidateCoins {
+		c.CoinSource.HyperRankLimit = MaxCandidateCoins
 	}
 
 	// Clamp static coins
@@ -147,15 +118,6 @@ func (c *StrategyConfig) ClampLimits() {
 	if c.RiskControl.AltcoinMaxPositionValueRatio > MaxPositionRatio {
 		c.RiskControl.AltcoinMaxPositionValueRatio = MaxPositionRatio
 	}
-	if c.CoinSource.SourceType == "vergex_signal" {
-		if c.RiskControl.BTCETHMaxPositionValueRatio > AutopilotMaxPositionValueRatio {
-			c.RiskControl.BTCETHMaxPositionValueRatio = AutopilotMaxPositionValueRatio
-		}
-		if c.RiskControl.AltcoinMaxPositionValueRatio > AutopilotMaxPositionValueRatio {
-			c.RiskControl.AltcoinMaxPositionValueRatio = AutopilotMaxPositionValueRatio
-		}
-	}
-
 	// Clamp risk parameters and entry requirements.
 	if c.RiskControl.MinRiskRewardRatio < MinRiskReward {
 		c.RiskControl.MinRiskRewardRatio = MinRiskReward
@@ -259,50 +221,27 @@ func (c *StrategyConfig) NormalizeProductSchema() {
 		if c.CoinSource.HyperRankLimit <= 0 {
 			c.CoinSource.HyperRankLimit = 5
 		}
-	case "vergex_signal":
-		c.CoinSource.UseAI500 = false
-		c.CoinSource.UseOITop = false
-		c.CoinSource.UseOILow = false
-		c.CoinSource.UseHyperAll = false
-		c.CoinSource.UseHyperMain = false
-		minLimit := 10
-		if len(c.CoinSource.StaticCoins) > 0 {
-			minLimit = len(c.CoinSource.StaticCoins)
-			if minLimit > MaxCandidateCoins {
-				minLimit = MaxCandidateCoins
-			}
-		}
-		if c.CoinSource.VergexLimit < minLimit {
-			c.CoinSource.VergexLimit = minLimit
-		}
-		if c.CoinSource.VergexMarketType == "" {
-			c.CoinSource.VergexMarketType = "all"
-		}
-		if c.CoinSource.VergexChain == "" {
-			c.CoinSource.VergexChain = "hyperliquid"
-		}
 	default:
-		c.CoinSource.SourceType = "vergex_signal"
+		// Unknown or retired source types fall back to a fixed list when the
+		// user picked symbols, otherwise to the native Hyperliquid ranking.
 		c.CoinSource.UseAI500 = false
 		c.CoinSource.UseOITop = false
 		c.CoinSource.UseOILow = false
 		c.CoinSource.UseHyperAll = false
 		c.CoinSource.UseHyperMain = false
-		minLimit := 10
 		if len(c.CoinSource.StaticCoins) > 0 {
-			minLimit = len(c.CoinSource.StaticCoins)
-			if minLimit > MaxCandidateCoins {
-				minLimit = MaxCandidateCoins
-			}
+			c.CoinSource.SourceType = "static"
+			break
 		}
-		if c.CoinSource.VergexLimit < minLimit {
-			c.CoinSource.VergexLimit = minLimit
+		c.CoinSource.SourceType = "hyper_rank"
+		if c.CoinSource.HyperRankCategory == "" {
+			c.CoinSource.HyperRankCategory = DefaultHyperRankCategory
 		}
-		if c.CoinSource.VergexMarketType == "" {
-			c.CoinSource.VergexMarketType = "all"
+		if c.CoinSource.HyperRankDirection == "" {
+			c.CoinSource.HyperRankDirection = DefaultHyperRankDirection
 		}
-		if c.CoinSource.VergexChain == "" {
-			c.CoinSource.VergexChain = "hyperliquid"
+		if c.CoinSource.HyperRankLimit <= 0 {
+			c.CoinSource.HyperRankLimit = MaxCandidateCoins
 		}
 	}
 
@@ -338,10 +277,8 @@ func normalizeCoinSourceType(value string) string {
 		return "oi_top"
 	case strings.Contains(compact, "oilow") || strings.Contains(value, "oi low") || strings.Contains(value, "lowest open interest") || strings.Contains(value, "low open interest"):
 		return "oi_low"
-	case strings.Contains(compact, "hyperrank"):
+	case strings.Contains(compact, "hyperrank") || strings.Contains(compact, "dynamicranking") || strings.Contains(value, "dynamic board") || strings.Contains(value, "gainers board"):
 		return "hyper_rank"
-	case strings.Contains(compact, "vergex") || strings.Contains(compact, "dynamicranking") || strings.Contains(value, "dynamic board") || strings.Contains(value, "gainers board") || strings.Contains(value, "signal board"):
-		return "vergex_signal"
 	case strings.Contains(compact, "hyperall"):
 		return "hyper_all"
 	case strings.Contains(compact, "hypermain"):
@@ -367,12 +304,8 @@ func inferCoinSourceType(source CoinSourceConfig) string {
 		return "hyper_all"
 	case source.UseHyperMain:
 		return "hyper_main"
-	case source.VergexLimit > 0 || source.VergexMarketType != "" || source.VergexChain != "" || source.VergexLiqBand != "":
-		return "vergex_signal"
-	case source.HyperRankCategory != "" || source.HyperRankDirection != "" || source.HyperRankLimit > 0:
-		return "hyper_rank"
 	default:
-		return "vergex_signal"
+		return "hyper_rank"
 	}
 }
 
@@ -868,14 +801,6 @@ type CoinSourceConfig struct {
 	HyperRankDirection string `json:"hyper_rank_direction,omitempty"`
 	// Hyperliquid dynamic ranking maximum count. Defaults to 5 and is hard capped at 10 for AI context safety.
 	HyperRankLimit int `json:"hyper_rank_limit,omitempty"`
-	// Vergex direction-board maximum count. Defaults to 5 and is hard capped at 10.
-	VergexLimit int `json:"vergex_limit,omitempty"`
-	// Vergex market type for detail endpoints, e.g. hip3_perp for Hyperliquid TradeFi perps.
-	VergexMarketType string `json:"vergex_market_type,omitempty"`
-	// Vergex chain query parameter. Defaults to hyperliquid.
-	VergexChain string `json:"vergex_chain,omitempty"`
-	// Vergex liquidation band query parameter.
-	VergexLiqBand string `json:"vergex_liq_band,omitempty"`
 	// Note: API URLs are now built automatically using the market-data API key from IndicatorConfig
 }
 
@@ -1014,20 +939,19 @@ func GetDefaultStrategyConfig(lang string) StrategyConfig {
 	config := StrategyConfig{
 		Language: normalizedLang,
 		CoinSource: CoinSourceConfig{
-			SourceType:        "vergex_signal",
-			UseAI500:          false,
-			AI500Limit:        3,
-			UseOITop:          false,
-			OITopLimit:        3,
-			UseOILow:          false,
-			OILowLimit:        3,
-			UseHyperAll:       false,
-			UseHyperMain:      false,
-			HyperMainLimit:    30,
-			HyperRankCategory: "all",
-			VergexLimit:       10,
-			VergexMarketType:  "all",
-			VergexChain:       "hyperliquid",
+			SourceType:         "hyper_rank",
+			UseAI500:           false,
+			AI500Limit:         3,
+			UseOITop:           false,
+			OITopLimit:         3,
+			UseOILow:           false,
+			OILowLimit:         3,
+			UseHyperAll:        false,
+			UseHyperMain:       false,
+			HyperMainLimit:     30,
+			HyperRankCategory:  DefaultHyperRankCategory,
+			HyperRankDirection: DefaultHyperRankDirection,
+			HyperRankLimit:     MaxCandidateCoins,
 		},
 		Indicators: IndicatorConfig{
 			Klines: KlineConfig{
@@ -1073,7 +997,7 @@ func GetDefaultStrategyConfig(lang string) StrategyConfig {
 			AltcoinMaxLeverage:           10,                             // Moderate leverage: a wide (-5%) stop is ~-50% margin, survivable, not an instant liquidation
 			BTCETHMaxPositionValueRatio:  AutopilotMaxPositionValueRatio, // Per-position hard cap = equity × 5
 			AltcoinMaxPositionValueRatio: AutopilotMaxPositionValueRatio, // Per-position hard cap = equity × 5
-			MaxMarginUsage:               1.0,                            // Autopilot intentionally uses full margin when opening
+			MaxMarginUsage:               1.0,                            // Max margin utilization (CODE ENFORCED)
 			MinPositionSize:              12,                             // Min 12 USDT per position (CODE ENFORCED)
 			MinRiskRewardRatio:           3.0,                            // Min 3:1 profit/loss ratio (AI guided)
 			MinConfidence:                78,                             // Min 78% confidence (AI guided)
@@ -1082,46 +1006,10 @@ func GetDefaultStrategyConfig(lang string) StrategyConfig {
 		},
 	}
 
-	if lang == "zh" {
-		config.PromptSections = PromptSectionsConfig{
-			RoleDefinition: `# You are the Strand Vergex direction-board auto-trader
+	config.PromptSections = PromptSectionsConfig{
+		RoleDefinition: `# You are the Strand Hyperliquid auto-trader
 
-	Trade only the Hyperliquid instruments returned by the current Vergex direction board. The board direction is authoritative; direction history, cost/liquidation heatmap and raw candles are supporting context only.`,
-			TradingFrequency: `# Trading Frequency
-
-	- A bullish symbol may open long; a bearish symbol may open short.
-	- Hold while the signal direction remains unchanged.
-	- Close only after the direction changes, becomes neutral, or leaves the valid board.`,
-			EntryStandards: `# Entry Standards
-
-	Follow the board direction exactly. Supporting detail and candles may explain a signal but cannot veto, reverse, or prematurely exit it.`,
-			DecisionProcess: `# Decision Process
-
-	1. Read the current Vergex direction board.
-	2. Hold positions whose direction is unchanged; close changed, neutral or absent signals.
-	3. For flat symbols, map bullish to long and bearish to short.
-	4. Use detail data and candles as context, then output strict JSON.`,
-		}
-	} else {
-		config.PromptSections = PromptSectionsConfig{
-			RoleDefinition: `# You are the Strand Vergex direction-board auto-trader
-
-	Trade Hyperliquid instruments from the current Vergex direction board only. The board direction is authoritative; direction history, cost/liquidation heatmap and raw candles are supporting context only.`,
-			TradingFrequency: `# Trading Frequency
-
-	- A bullish symbol may open long; a bearish symbol may open short.
-	- Hold while the signal direction remains unchanged.
-	- Close only after the direction changes, becomes neutral, or leaves the valid board.`,
-			EntryStandards: `# Entry Standards
-
-	Follow the board direction exactly. Supporting detail and candles may explain a signal but cannot veto, reverse, or prematurely exit it.`,
-			DecisionProcess: `# Decision Process
-
-	1. Read the current Vergex direction board.
-	2. Hold positions whose direction is unchanged; close changed, neutral or absent signals.
-	3. For flat symbols, map bullish to long and bearish to short.
-	4. Use detail data and candles as context, then output strict JSON.`,
-		}
+	Trade only the Hyperliquid instruments in this cycle's candidate list (the most liquid crypto and XYZ markets) and your existing positions. Never invent tickers or rotate outside the provided universe.`,
 	}
 
 	return config
@@ -1539,8 +1427,6 @@ func (c *StrategyConfig) getEffectiveCoinCount() int {
 		count = c.CoinSource.OILowLimit
 	case "hyper_rank":
 		count = c.CoinSource.HyperRankLimit
-	case "vergex_signal":
-		count = c.CoinSource.VergexLimit
 	case "hyper_main":
 		count = c.CoinSource.HyperMainLimit
 	case "hyper_all":

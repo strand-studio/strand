@@ -12,7 +12,7 @@
 |------|------|
 | 看多所永续行情 / 标的详情 | **Markets**（无需登录） |
 | 对比市价 / 限价 / Ladder / TWAP 再确认 | **Trade** |
-| 跟随 Vergex 方向板自动交易 | **Autopilot** |
+| 按策略规则由 AI 自动交易 | **Autopilot** |
 | 盯权益、持仓、硬闸与决策 | **Portfolio** |
 | 调杠杆 / 日亏等硬风控 | **Strategy** |
 | 公开对比 opt-in 实例 | **Leaderboard**（可匿名浏览） |
@@ -33,7 +33,7 @@
 └─────────────────┘                 └──────────┬───────────┘
                                                │
                     Markets public tickers / klines
-                    Hyperliquid · CEX · Vergex
+                    Hyperliquid · CEX
                     SQLite (default) or Postgres
 ```
 
@@ -127,7 +127,7 @@ docker compose up --build
 
 - **Markets**：多所 USDT 永续实时板；点击进入 `/markets/:exchange/:symbol` 详情（K 线、换算、表现、同所热门）
 - **Trade**：人机共策下单规划
-- **Autopilot**：Vergex 方向板 + Preflight + 硬风控闸门
+- **Autopilot**：策略规则（市场排行或固定标的）+ AI 决策 + Preflight + 硬风控闸门
 - **Portfolio / Strategy / Leaderboard / Chat / Help / Settings**
 - 公开接口示例：`GET /api/symbols`、`GET /api/klines`、`GET /api/competition`（无需登录）
 

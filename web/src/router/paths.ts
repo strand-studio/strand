@@ -4,7 +4,6 @@ export type Page =
   | 'traders'
   | 'trader'
   | 'strategy'
-  | 'strategy-market'
   | 'markets'
   | 'chat'
   | 'faq'
@@ -34,7 +33,6 @@ export const ROUTES = {
   setup: '/setup',
   welcome: '/welcome',
   resetPassword: '/reset-password',
-  strategyMarket: '/strategy-market',
 
   /** Settings → Resources hub (configure / test / scene defaults). */
   resources: '/settings?tab=resources',
@@ -63,7 +61,6 @@ export const PAGE_PATHS: Record<Page, string> = {
   traders: ROUTES.autopilot,
   trader: ROUTES.portfolio,
   strategy: ROUTES.strategy,
-  'strategy-market': ROUTES.strategyMarket,
   markets: ROUTES.markets,
   chat: ROUTES.chat,
   faq: ROUTES.help,
@@ -78,7 +75,6 @@ export const LEGACY_HASH_ROUTES: Record<string, string> = {
   trader: ROUTES.portfolio,
   details: ROUTES.portfolio,
   strategy: ROUTES.strategy,
-  'strategy-market': ROUTES.strategyMarket,
   data: ROUTES.markets,
   markets: ROUTES.markets,
   frontier: ROUTES.planning,
@@ -139,8 +135,6 @@ function getCurrentPageForPathExact(pathname: string): Page | undefined {
       return 'trader'
     case ROUTES.strategy:
       return 'strategy'
-    case ROUTES.strategyMarket:
-      return 'strategy-market'
     case ROUTES.chat:
       return 'chat'
     case ROUTES.pricing:

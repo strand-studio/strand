@@ -546,16 +546,6 @@ export function AppRoutes() {
           }
         />
         <Route
-          path={ROUTES.strategyMarket}
-          element={
-            isAuthenticated ? (
-              <Navigate to={ROUTES.strategy} replace />
-            ) : (
-              <LoginRedirect returnTo={ROUTES.strategy} />
-            )
-          }
-        />
-        <Route
           path={ROUTES.autopilot}
           element={
             isAuthenticated ? (

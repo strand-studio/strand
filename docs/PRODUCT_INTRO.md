@@ -5,7 +5,7 @@
 
 ## 一句话
 
-**Strand 是开源、自托管的 AI 交易终端：Autopilot 跟随 Vergex 方向板自动交易，Trade 让你先规划再下单；状态可跟进你日常用的社交工具——密钥与资金始终在你自己的机器上。**
+**Strand 是开源、自托管的 AI 交易终端：Autopilot 按你的策略规则由 AI 自动交易，Trade 让你先规划再下单；状态可跟进你日常用的社交工具——密钥与资金始终在你自己的机器上。**
 
 品牌主张：**会交易的智能，但控制权在你手里。**
 
@@ -32,7 +32,7 @@ Strand 把「看市场 → 做决策 → 下单执行 → 风控复盘 → 社�
 
 | 痛点 | Strand 怎么解 |
 |------|----------------|
-| 人工盯盘累、错过时机 | Autopilot 按周期读方向板 → Signal Lab / 清算结构校验 → K 线确认 → 自动执行 |
+| 人工盯盘累、错过时机 | Autopilot 按周期从候选标的（市场排行或固定标的）读取 K 线 → AI 决策 → 硬风控校验 → 自动执行 |
 | SaaS 机器人要托管、不透明 | 开源自托管，账户与密钥在自己服务器 |
 | 多模型 API Key 难管 | 统一在「设置 → 模型」管理 BYOK（自带 Key），支持 DeepSeek / OpenAI / Claude / Qwen / Gemini / Grok / Kimi / MiniMax |
 | AI「自信过头」乱开仓 | 置信度阈值、仓位/杠杆上限、日亏/回撤硬闸、Safe Mode |
@@ -55,7 +55,7 @@ Strand 把「看市场 → 做决策 → 下单执行 → 风控复盘 → 社�
 
 ### 具体收益
 
-1. **省盯盘时间**：候选标的与方向由方向板驱动，出场也跟板状态走（转向 / 中性 / 掉板则平）
+1. **省盯盘时间**：候选标的由策略规则选出，AI 按 K 线与持仓决定开平，硬闸兜底
 2. **上手路径短**：在设置里绑定自有 AI API Key → 连接 Hyperliquid 或 CEX → 交易保证金就绪 → 一键启动
 3. **多交易所**：Hyperliquid、Binance、Bybit、OKX、Gate、Bitget、KuCoin 等；另有 Lighter / Aster；HL 还可覆盖部分 HIP-3（`xyz:`）合成市场
 4. **看得见的过程**：Portfolio（资产）看权益、持仓、硬闸与 AI 决策；Web Chat 用只读工具问行情与账户快照
@@ -70,7 +70,7 @@ Strand 把「看市场 → 做决策 → 下单执行 → 风控复盘 → 社�
 
 | 通道 | 能做什么 | 不做 / 需限定 |
 |------|----------|----------------|
-| **Web Chat**（More → Chat） | 只读：行情、Vergex / 方向信号、账户快照、多场所覆盖 | **不下单**；下单请走 Trade |
+| **Web Chat**（More → Chat） | 只读：行情、K 线、账户快照、多场所覆盖 | **不下单**；下单请走 Trade |
 | **控制台 Telegram Bot** | 交易运维告警；`/status` 查看运行中 Autopilot | 非命令闲聊不回复；不是行情 Copilot |
 | **Notify（Discord / Slack）** | 硬闸暂停、Safe Mode、交易阻断、崩溃等告警推送 | 不是对话 Bot |
 | **Messaging（多 IM）** | 绑 Telegram / 微信 / 企微 / 飞书 / Lark / 钉钉 / QQ / Discord / Slack / Matrix 等；可选对话 Agent（Claude Code、Codex、Copilot、Gemini、Kimi、OpenCode、Cursor）；可选告警 peer | **不是**产品级「一句话直接成交」；行情工具默认在 Web Chat，IM 侧靠 Agent 工作区扩展 |
@@ -122,21 +122,21 @@ Strand 把「看市场 → 做决策 → 下单执行 → 风控复盘 → 社�
 
 ### 30 字版
 
-Strand：自托管 AI 交易终端。方向板自动交易，也能先规划再下单；告警跟到你的 IM，钱和钥匙都在你这边。
+Strand：自托管 AI 交易终端。按策略规则自动交易，也能先规划再下单；告警跟到你的 IM，钱和钥匙都在你这边。
 
 ### 60 秒口播版
 
-很多人想用 AI 交易，但怕两件事：钱被托管、机器人是黑盒。Strand（牵发）是你自己跑的开源终端：Autopilot 读 Vergex 方向板，校验后自动开平仓；想自己拍板就用 Trade 对比计划再下单。AI 分析费和交易保证金分开，日亏回撤有硬闸。Telegram、飞书、钉钉等可收告警，Web Chat 只读问行情——交易仍在你的机器上执行。适合愿意自托管、要可控自动交易的人——不是承诺暴利，是把决策、执行和风控放回你手里。
+很多人想用 AI 交易，但怕两件事：钱被托管、机器人是黑盒。Strand（牵发）是你自己跑的开源终端：Autopilot 按策略规则选标的、由 AI 读 K 线决策，校验后自动开平仓；想自己拍板就用 Trade 对比计划再下单。AI 分析费和交易保证金分开，日亏回撤有硬闸。Telegram、飞书、钉钉等可收告警，Web Chat 只读问行情——交易仍在你的机器上执行。适合愿意自托管、要可控自动交易的人——不是承诺暴利，是把决策、执行和风控放回你手里。
 
 ### 差异化三句
 
 1. 不是托管跟单，是自托管执行；状态可跟进社交工具。
-2. 不是纯 Prompt 瞎下单，是方向板 + 校验 + 硬风控。
+2. 不是纯 Prompt 瞎下单，是策略规则 + 校验 + 硬风控。
 3. 不是只能全自动：Autopilot 与 Trade 同一套账户体系；Chat 只读，下单走 Trade。
 
 ### 英文一句话（可选）
 
-Open-source AI trading terminal you host yourself—Autopilot follows the Vergex direction board; Trade lets you plan before you trade; alerts meet you in the apps you already use.
+Open-source AI trading terminal you host yourself—Autopilot lets AI trade within your strategy rules; Trade lets you plan before you trade; alerts meet you in the apps you already use.
 
 ---
 

@@ -73,6 +73,16 @@ func (s *Service) consoleResourcesOverview(c *gin.Context) {
 		}
 	}
 
+	defaults, err := rs.GetDefaults(userID)
+	if err != nil {
+		writeErr(c, http.StatusInternalServerError, err)
+		return
+	}
+	disabledAgents := make(map[string]bool)
+	for _, id := range defaults.DisabledAgentIDs() {
+		disabledAgents[strings.ToLower(strings.TrimSpace(id))] = true
+	}
+
 	agentsOut := []gin.H{}
 	ws, _ := st.Messaging().GetWorkspace(userID)
 	configuredAgent := ""
@@ -80,24 +90,26 @@ func (s *Service) consoleResourcesOverview(c *gin.Context) {
 		configuredAgent = strings.TrimSpace(ws.AgentType)
 	}
 	for _, name := range messaging.Agents() {
+		installed := agentInstalled(name)
+		configured := configuredAgent != "" && strings.EqualFold(configuredAgent, name)
+		if !installed && !configured {
+			continue
+		}
+		disabled := disabledAgents[strings.ToLower(name)]
 		h := agentHealth[name]
 		row := gin.H{
-			"id":          name,
-			"name":        name,
-			"kind":        store.ResourceKindAgent,
-			"configured":  configuredAgent != "" && strings.EqualFold(configuredAgent, name),
-			"agent_type":  name,
+			"id":         name,
+			"name":       name,
+			"kind":       store.ResourceKindAgent,
+			"configured": configured && !disabled,
+			"installed":  installed,
+			"enabled":    !disabled,
+			"agent_type": name,
 		}
 		for k, v := range store.AttachHealth(h) {
 			row[k] = v
 		}
 		agentsOut = append(agentsOut, row)
-	}
-
-	defaults, err := rs.GetDefaults(userID)
-	if err != nil {
-		writeErr(c, http.StatusInternalServerError, err)
-		return
 	}
 
 	writeJSON(c, http.StatusOK, gin.H{
@@ -500,3 +512,66 @@ func lookupModelHealth(health map[string]*store.ResourceHealth, m *store.AIModel
 	}
 	return fallback
 }
+
+func (s *Service) consoleAgentSetEnabled(c *gin.Context) {
+	st := s.eng.Store()
+	if st == nil {
+		writeErr(c, http.StatusServiceUnavailable, errStoreUnavailable)
+		return
+	}
+	userID := currentUserID(c)
+	id := strings.TrimSpace(c.Param("id"))
+	known := false
+	for _, a := range messaging.Agents() {
+		if strings.EqualFold(a, id) {
+			id = a
+			known = true
+			break
+		}
+	}
+	if !known {
+		writeJSON(c, http.StatusNotFound, gin.H{"error": "unknown agent"})
+		return
+	}
+	var body struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		writeJSON(c, http.StatusBadRequest, gin.H{"error": "enabled boolean required"})
+		return
+	}
+	rs := st.Resources()
+	defaults, err := rs.GetDefaults(userID)
+	if err != nil {
+		writeErr(c, http.StatusInternalServerError, err)
+		return
+	}
+	next := make([]string, 0, len(defaults.DisabledAgentIDs())+1)
+	for _, cur := range defaults.DisabledAgentIDs() {
+		if !strings.EqualFold(strings.TrimSpace(cur), id) {
+			next = append(next, cur)
+		}
+	}
+	if !body.Enabled {
+		next = append(next, id)
+	}
+	defaults.SetDisabledAgentIDs(next)
+
+	// If disabling the currently active agent, clear it from workspace & defaults.
+	if !body.Enabled {
+		if strings.EqualFold(defaults.DefaultAgentID, id) {
+			defaults.DefaultAgentID = ""
+		}
+		if ws, err := st.Messaging().GetWorkspace(userID); err == nil && ws != nil && strings.EqualFold(ws.AgentType, id) {
+			ws.AgentType = ""
+			_ = st.Messaging().SaveWorkspace(ws)
+			_ = s.eng.ReloadMessaging()
+		}
+	}
+	if err := rs.SaveDefaults(defaults); err != nil {
+		writeErr(c, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(c, http.StatusOK, gin.H{"id": id, "enabled": body.Enabled})
+}
+

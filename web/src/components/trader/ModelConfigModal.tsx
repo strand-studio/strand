@@ -30,6 +30,8 @@ interface ModelConfigModalProps {
   language: Language
   /** Page-style embed (no overlay). Used by Resources hub. */
   embedded?: boolean
+  /** When set, the parent renders the step bar (0 choose, 1 configure, 2 test & save). */
+  onStepChange?: (step: 0 | 1 | 2) => void
 }
 
 export function ModelConfigModal({
@@ -42,6 +44,7 @@ export function ModelConfigModal({
   onClose,
   language,
   embedded = false,
+  onStepChange,
 }: ModelConfigModalProps) {
   // When editing a configured row (id may be "<user>_openai"), prefer its
   // provider so the form shows the matching template type.
@@ -92,6 +95,12 @@ export function ModelConfigModal({
       setModelName(selectedModel.customModelName || '')
     }
   }, [editingModelId, selectedModel, hasExistingKey])
+
+  useEffect(() => {
+    if (!onStepChange) return
+    if (saving) onStepChange(2)
+    else onStepChange(editingModelId || currentStep > 0 ? 1 : 0)
+  }, [onStepChange, saving, editingModelId, currentStep])
 
   const handleSelectModel = (modelId: string) => {
     setApiKey('')
@@ -244,7 +253,7 @@ export function ModelConfigModal({
           </div>
 
           {/* Step Indicator */}
-          {!editingModelId && (
+          {!editingModelId && !onStepChange && (
             <div className="px-6">
               <ModelStepIndicator
                 currentStep={currentStep}

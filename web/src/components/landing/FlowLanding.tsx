@@ -85,9 +85,9 @@ export default function FlowLanding() {
       ),
       body: copy(
         language,
-        '添加自有 AI API Key 与交易所，Preflight 绿灯后再启动。方向板驱动，日亏 / 回撤硬闸在模型之外。',
-        'Add your own AI API key and your venue, pass Preflight, then launch. The board drives; daily-loss and drawdown gates sit outside the model.',
-        'Tambahkan API key AI sendiri dan bursa, lulus Preflight, lalu jalankan. Papan mengarahkan; hard gate di luar model.'
+        '添加自有 AI API Key 与交易所，Preflight 绿灯后再启动。按策略规则运行，日亏 / 回撤硬闸在模型之外。',
+        'Add your own AI API key and your venue, pass Preflight, then launch. Your strategy rules drive; daily-loss and drawdown gates sit outside the model.',
+        'Tambahkan API key AI sendiri dan bursa, lulus Preflight, lalu jalankan. Aturan strategi Anda mengarahkan; hard gate di luar model.'
       ),
       label: t('autopilotNav', language),
       to: ROUTES.autopilot,
@@ -161,9 +161,9 @@ export default function FlowLanding() {
       title: copy(language, '选路径', 'Choose a path', 'Pilih jalur'),
       body: copy(
         language,
-        'Trade 人工确认，或 Autopilot 跟方向板自动执行。',
-        'Trade with human approval, or Autopilot on the direction board.',
-        'Trade dengan persetujuan manusia, atau Autopilot mengikuti papan arah.'
+        'Trade 人工确认，或 Autopilot 按策略规则自动执行。',
+        'Trade with human approval, or Autopilot on your strategy rules.',
+        'Trade dengan persetujuan manusia, atau Autopilot mengikuti aturan strategi.'
       ),
     },
     {
@@ -214,9 +214,9 @@ export default function FlowLanding() {
           <p>
             {copy(
               language,
-              'Strand 是跑在你机器上的 AI 交易终端：Autopilot 跟随 Vergex 方向板，Trade 让你先规划再下单；硬风控在模型之外，告警可跟到 Telegram / 飞书 / 钉钉等——密钥与资金不离开本机。',
-              'Strand is the AI trading terminal on your machine: Autopilot follows the Vergex direction board, Trade lets you plan before you send. Hard gates sit outside the model; alerts can meet you in Telegram, Feishu, DingTalk and more — keys and funds never leave your server.',
-              'Strand adalah terminal trading AI di mesin Anda: Autopilot mengikuti papan arah Vergex, Trade meninjau rencana sebelum kirim. Hard gate di luar model; peringatan bisa ke Telegram/Feishu — kunci tidak meninggalkan server Anda.'
+              'Strand 是跑在你机器上的 AI 交易终端：Autopilot 按策略规则与行情信号由 AI 决策，Trade 让你先规划再下单；硬风控在模型之外，告警可跟到 Telegram / 飞书 / 钉钉等——密钥与资金不离开本机。',
+              'Strand is the AI trading terminal on your machine: Autopilot lets AI trade within your strategy rules and market signals, Trade lets you plan before you send. Hard gates sit outside the model; alerts can meet you in Telegram, Feishu, DingTalk and more — keys and funds never leave your server.',
+              'Strand adalah terminal trading AI di mesin Anda: Autopilot membiarkan AI trading sesuai aturan strategi dan sinyal pasar, Trade meninjau rencana sebelum kirim. Hard gate di luar model; peringatan bisa ke Telegram/Feishu — kunci tidak meninggalkan server Anda.'
             )}
           </p>
           <div className="flow-hero-actions">
@@ -276,9 +276,9 @@ export default function FlowLanding() {
               <span>
                 {copy(
                   language,
-                  '多所永续 · 方向板 · 硬风控',
-                  'Multi-venue perps · board · hard gates',
-                  'Perp multi-venue · papan · hard gate'
+                  '多所永续 · 策略规则 · 硬风控',
+                  'Multi-venue perps · strategy rules · hard gates',
+                  'Perp multi-venue · aturan strategi · hard gate'
                 )}
               </span>
               <b>
@@ -349,7 +349,7 @@ export default function FlowLanding() {
                 },
                 {
                   title: t('autopilotNav', language),
-                  tip: copy(language, '方向板驱动', 'Board-driven', 'Ikuti papan'),
+                  tip: copy(language, '策略驱动', 'Rule-driven', 'Ikuti aturan'),
                 },
                 {
                   title: copy(language, '消息通道', 'Messaging', 'Pesan'),

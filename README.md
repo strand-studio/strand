@@ -12,7 +12,7 @@ Open-source, **self-hosted AI trading terminal**. Run the console and API on you
 |--------------|--------|
 | Browse multi-exchange perps / symbol detail | **Markets** (no login) |
 | Compare market / limit / Ladder / TWAP, then confirm | **Trade** |
-| Follow the Vergex direction board automatically | **Autopilot** |
+| Let AI trade automatically within your strategy rules | **Autopilot** |
 | Watch equity, positions, hard gates, decisions | **Portfolio** |
 | Tune leverage / daily-loss hard risk | **Strategy** |
 | Compare opt-in instances publicly | **Leaderboard** (browse anonymously) |
@@ -33,7 +33,7 @@ Exchanges: **Hyperliquid**, **Binance**, **Bybit**, **OKX**, **Gate**, **Bitget*
 └─────────────────┘                 └──────────┬───────────┘
                                                │
                     Public tickers / klines
-                    Hyperliquid · CEX · Vergex
+                    Hyperliquid · CEX
                     SQLite (default) or Postgres
 ```
 
@@ -127,7 +127,7 @@ For outbound proxy, set `HTTPS_PROXY` / `HTTP_PROXY` in compose or the environme
 
 - **Markets** — multi-venue USDT-perp board; `/markets/:exchange/:symbol` detail (candles, convert, peers)
 - **Trade** — human-in-the-loop execution planning
-- **Autopilot** — Vergex direction board + Preflight + hard risk gates
+- **Autopilot** — strategy rules (market-ranked or pinned symbols) + AI decisions + Preflight + hard risk gates
 - **Portfolio / Strategy / Leaderboard / Chat / Help / Settings**
 - Public examples: `GET /api/symbols`, `GET /api/klines`, `GET /api/competition` (no login)
 

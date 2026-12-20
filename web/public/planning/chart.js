@@ -846,7 +846,7 @@
         const url = URL.createObjectURL(blob),
           a = document.createElement("a");
         a.href = url;
-        a.download = "vergex-" + this.symbol + ".png";
+        a.download = "strand-" + this.symbol + ".png";
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       });

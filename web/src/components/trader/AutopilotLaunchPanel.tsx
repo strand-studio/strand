@@ -19,7 +19,7 @@ import {
   buildResourcesConfigurePath,
 } from '../../router/paths'
 import {
-  ensureVergexStrategy,
+  ensureAutopilotStrategy,
   launchAutopilot,
 } from '../../lib/launch/launchAutopilot'
 import {
@@ -244,9 +244,6 @@ export function AutopilotLaunchPanel({
     () =>
       traders.find((trader) => trader.trader_name === 'Strand Autopilot') ||
       traders.find((trader) => trader.trader_name === 'NOFX Autopilot') ||
-      traders.find((trader) =>
-        (trader.strategy_name || '').toLowerCase().includes('vergex')
-      ) ||
       null,
     [traders]
   )
@@ -314,7 +311,7 @@ export function AutopilotLaunchPanel({
       // Shared launch path (same as Strategy Studio): server preflight with
       // fresh balances first, then strategy provisioning, then create/start.
       const outcome = await launchAutopilot({
-        ensureStrategy: ensureVergexStrategy,
+        ensureStrategy: ensureAutopilotStrategy,
         scanIntervalMinutes: 5,
       })
 

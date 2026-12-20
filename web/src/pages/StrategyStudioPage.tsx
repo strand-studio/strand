@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import {
-  ArrowDownRight,
-  ArrowUpRight,
   Bot,
   Check,
   Loader2,
@@ -30,14 +28,7 @@ import type {
 } from '../types'
 import { launchAutopilot } from '../lib/launch/launchAutopilot'
 import { setupQueryForPreflight } from '../lib/launch/preflight'
-import type {
-  MarketSymbol,
-  VergexHeatmapBin,
-  VergexHeatmapResponse,
-  VergexSignalItem,
-  VergexDirectionCurrentResponse,
-  VergexDirectionHistoryResponse,
-} from '../lib/api/data'
+import type { MarketSymbol } from '../lib/api/data'
 import { buildDashboardPath, ROUTES } from '../router/paths'
 
 const API_BASE = import.meta.env.VITE_API_BASE || ''
@@ -93,10 +84,9 @@ type Scope =
   | 'index'
   | 'forex'
   | 'pre_ipo'
-type ListMode = 'vergex' | 'pool'
 
 const scopeOptions: Array<{ value: Scope; zh: string; en: string }> = [
-  { value: 'all', zh: 'All Vergex', en: 'All Vergex' },
+  { value: 'all', zh: '全部', en: 'All' },
   { value: 'stock', zh: 'US Stocks', en: 'US Stocks' },
   { value: 'crypto', zh: 'Crypto', en: 'Crypto' },
   { value: 'commodity', zh: 'Commodities', en: 'Commodities' },
@@ -105,19 +95,27 @@ const scopeOptions: Array<{ value: Scope; zh: string; en: string }> = [
   { value: 'pre_ipo', zh: 'Pre-IPO', en: 'Pre-IPO' },
 ]
 
-const categoryPriority: Record<string, number> = {
-  stock: 1,
-  crypto: 2,
-  commodity: 3,
-  index: 4,
-  forex: 5,
-  pre_ipo: 6,
-}
-
 const timeframeOptions = ['5m', '15m', '30m', '1h', '4h', '1d']
 const barCountOptions = [20, 30, 50]
 const topNOptions = [5, 6, 7, 8, 9, 10]
-const vergexBoardLimit = 30
+const maxCandidateCoins = 10
+const rankDirectionOptions: Array<{
+  value: NonNullable<CoinSourceConfig['hyper_rank_direction']>
+  zh: string
+  en: string
+}> = [
+  { value: 'volume', zh: '成交额', en: 'Volume' },
+  { value: 'gainers', zh: '涨幅', en: 'Gainers' },
+  { value: 'losers', zh: '跌幅', en: 'Losers' },
+]
+const dynamicSourceTypes = new Set<string>([
+  'hyper_rank',
+  'hyper_all',
+  'hyper_main',
+  'ai500',
+  'oi_top',
+  'oi_low',
+])
 const confidenceOptions = [65, 75, 82]
 
 const text = (language: string, zh: string, en: string) =>
@@ -155,9 +153,9 @@ const profileOptions: Array<{
     bars: 30,
     margin: 1.0,
     promptZh:
-      'Careful mode: follow the live Vergex direction board; use direction history, the cost/liquidation heatmap, and raw candles as context only.',
+      '稳健模式：只在趋势与 K 线结构一致时入场，信号冲突时观望。',
     promptEn:
-      'Careful mode: follow the live Vergex direction board; use direction history, the cost/liquidation heatmap, and raw candles as context only.',
+      'Careful mode: enter only when trend and candle structure agree; stand aside when signals conflict.',
   },
   {
     value: 'balanced',
@@ -173,9 +171,9 @@ const profileOptions: Array<{
     bars: 30,
     margin: 1.0,
     promptZh:
-      'Balanced mode: prioritize the top live direction-board symbols and hold while their direction remains unchanged.',
+      '均衡模式：优先排行靠前的标的，趋势未变时继续持有。',
     promptEn:
-      'Balanced mode: prioritize the top live direction-board symbols and hold while their direction remains unchanged.',
+      'Balanced mode: prioritize top-ranked symbols and hold while the trend stays intact.',
   },
   {
     value: 'active',
@@ -191,9 +189,9 @@ const profileOptions: Array<{
     bars: 50,
     margin: 1.0,
     promptZh:
-      'Active mode: follow strong Vergex direction changes quickly and keep positions until the board turns, becomes neutral, or drops the symbol.',
+      '积极模式：快速跟随强势趋势变化，直到趋势反转或走弱再离场。',
     promptEn:
-      'Active mode: follow strong Vergex direction changes quickly and keep positions until the board turns, becomes neutral, or drops the symbol.',
+      'Active mode: follow strong trend shifts quickly and hold until the trend reverses or fades.',
   },
 ]
 
@@ -214,33 +212,28 @@ function getAIConfig(config: StrategyConfig): AIStrategyConfig | null {
 function defaultCoinSource(
   source?: Partial<CoinSourceConfig>
 ): CoinSourceConfig {
-  const staticCoins = source?.static_coins || []
-  const minVergexLimit =
-    staticCoins.length > 0 ? Math.min(staticCoins.length, 10) : 10
-  const vergexLimit = Math.min(
-    Math.max(source?.vergex_limit || minVergexLimit, minVergexLimit),
-    10
-  )
+  const staticCoins = (source?.static_coins || []).slice(0, maxCandidateCoins)
+  const requested = source?.source_type || ''
+  const sourceType: CoinSourceConfig['source_type'] =
+    staticCoins.length > 0
+      ? 'static'
+      : dynamicSourceTypes.has(requested)
+        ? (requested as CoinSourceConfig['source_type'])
+        : 'hyper_rank'
   return {
-    source_type: 'vergex_signal',
-    static_coins: staticCoins,
-    excluded_coins: [],
     use_ai500: false,
-    ai500_limit: 0,
     use_oi_top: false,
-    oi_top_limit: 0,
     use_oi_low: false,
-    oi_low_limit: 0,
-    use_hyper_all: false,
-    use_hyper_main: false,
-    hyper_main_limit: 0,
+    ...source,
+    source_type: sourceType,
+    static_coins: staticCoins,
+    excluded_coins: source?.excluded_coins || [],
     hyper_rank_category: source?.hyper_rank_category || 'all',
-    hyper_rank_direction: 'gainers',
-    hyper_rank_limit: 0,
-    vergex_limit: vergexLimit,
-    vergex_market_type: source?.vergex_market_type || 'all',
-    vergex_chain: source?.vergex_chain || 'hyperliquid',
-    vergex_liq_band: source?.vergex_liq_band || '',
+    hyper_rank_direction: source?.hyper_rank_direction || 'volume',
+    hyper_rank_limit: Math.min(
+      Math.max(source?.hyper_rank_limit || maxCandidateCoins, 1),
+      maxCandidateCoins
+    ),
   }
 }
 
@@ -330,17 +323,6 @@ function normalizeSymbol(symbol: string) {
     .replace(/-USDC$/, '')
 }
 
-function signalMarketType(item: VergexSignalItem) {
-  return (
-    item.market_type || (item.category === 'crypto' ? 'core_perp' : 'hip3_perp')
-  )
-}
-
-function strategySymbolForSignal(item: VergexSignalItem) {
-  const symbol = normalizeSymbol(item.symbol)
-  return signalMarketType(item) === 'core_perp' ? symbol : `xyz:${symbol}`
-}
-
 function categoryLabel(category: string | undefined, language: string) {
   const option = scopeOptions.find((item) => item.value === category)
   if (!option) return category || 'TradeFi'
@@ -360,485 +342,6 @@ function formatChange(value?: number) {
   return `${sign}${value.toFixed(2)}%`
 }
 
-function signalBiasInfo(bias: string | undefined) {
-  const normalized = (bias || '').toLowerCase()
-  const bullish = ['bullish', 'long', 'buy', 'open_long'].includes(normalized)
-  const bearish = ['bearish', 'short', 'sell', 'open_short'].includes(
-    normalized
-  )
-  if (bullish) {
-    return {
-      label: 'Long Bias',
-      hint: 'Long bias',
-      classes: 'border-strand-success/35 bg-strand-success/10 text-strand-success',
-      icon: ArrowUpRight,
-    }
-  }
-  if (bearish) {
-    return {
-      label: 'Short Bias',
-      hint: 'Short bias',
-      classes: 'border-strand-danger/35 bg-strand-danger/10 text-strand-danger',
-      icon: ArrowDownRight,
-    }
-  }
-  return {
-    label: 'Neutral',
-    hint: 'Neutral bias',
-    classes:
-      'border-strand-border bg-strand-bg-deeper text-strand-text-muted',
-    icon: Target,
-  }
-}
-
-function formatSignalStrength(item: VergexSignalItem) {
-  const parts: string[] = []
-  if (typeof item.score === 'number' && Number.isFinite(item.score)) {
-    const sign = item.score > 0 ? '+' : ''
-    parts.push(`z ${sign}${item.score.toFixed(2)}`)
-  }
-  if (typeof item.confidence === 'number' && Number.isFinite(item.confidence)) {
-    const confidence =
-      item.confidence <= 1 ? item.confidence * 100 : item.confidence
-    if (confidence > 0) {
-      parts.push(`${confidence.toFixed(0)}% conf`)
-    }
-  }
-  return parts.join(' · ') || 'details ready'
-}
-
-function signalSortValue(item: VergexSignalItem) {
-  return categoryPriority[item.category || ''] || 99
-}
-
-function compareSignalItems(a: VergexSignalItem, b: VergexSignalItem) {
-  const categoryDelta = signalSortValue(a) - signalSortValue(b)
-  if (categoryDelta !== 0) return categoryDelta
-  return (
-    (a.rank || Number.MAX_SAFE_INTEGER) - (b.rank || Number.MAX_SAFE_INTEGER)
-  )
-}
-
-function sameSignalItem(a: VergexSignalItem | null, b: VergexSignalItem) {
-  if (!a) return false
-  return (
-    normalizeSymbol(a.symbol) === normalizeSymbol(b.symbol) &&
-    signalMarketType(a) === signalMarketType(b)
-  )
-}
-
-function formatMoney(value: number | undefined) {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '-'
-  const sign = value < 0 ? '-' : ''
-  const abs = Math.abs(value)
-  if (abs >= 1_000_000_000)
-    return `${sign}$${(abs / 1_000_000_000).toFixed(2)}B`
-  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(2)}M`
-  if (abs >= 1_000) return `${sign}$${(abs / 1_000).toFixed(2)}K`
-  return `${sign}$${abs.toFixed(2)}`
-}
-
-function formatNumber(value: number | undefined, digits = 2) {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '-'
-  return value.toFixed(digits)
-}
-
-function formatPrice(value: number | undefined) {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '-'
-  return `$${value.toFixed(value >= 100 ? 2 : 4)}`
-}
-
-function directionStyle(direction?: string) {
-  const normalized = (direction || '').toLowerCase()
-  if (normalized === 'bullish') {
-    return {
-      dot: 'bg-strand-success',
-      text: 'text-strand-success',
-      chip: 'border-strand-success/25 bg-strand-success/10 text-strand-success',
-      bar: 'bg-strand-success/70',
-    }
-  }
-  if (normalized === 'bearish') {
-    return {
-      dot: 'bg-strand-danger',
-      text: 'text-strand-danger',
-      chip: 'border-strand-danger/25 bg-strand-danger/10 text-strand-danger',
-      bar: 'bg-strand-danger/70',
-    }
-  }
-  return {
-    dot: 'bg-slate-400',
-    text: 'text-strand-text-muted',
-    chip: 'border-strand-border bg-strand-bg-deeper text-strand-text-muted',
-    bar: 'bg-slate-500/70',
-  }
-}
-
-function DetailMetricCard({
-  label,
-  value,
-  note,
-  tone = 'neutral',
-}: {
-  label: string
-  value: string
-  note?: string
-  tone?: 'neutral' | 'green' | 'red' | 'cyan' | 'gold'
-}) {
-  const toneClass =
-    tone === 'green'
-      ? 'text-strand-success'
-      : tone === 'red'
-        ? 'text-strand-danger'
-        : tone === 'cyan'
-          ? 'text-strand-gold'
-          : tone === 'gold'
-            ? 'text-strand-gold'
-            : 'text-strand-text'
-
-  return (
-    <div className="rounded-lg border border-strand-border bg-strand-bg-deeper p-3">
-      <div className="text-xs text-strand-text-muted">{label}</div>
-      <div className={`mt-2 font-mono text-lg ${toneClass}`}>{value}</div>
-      {note ? (
-        <div className="mt-2 text-xs leading-5 text-strand-text-muted">
-          {note}
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
-function DirectionChangePanel({
-  current,
-  history,
-}: {
-  current: VergexDirectionCurrentResponse | null
-  history: VergexDirectionHistoryResponse | null
-}) {
-  if (!current && !history) {
-    return (
-      <div className="rounded-lg border border-strand-border bg-strand-bg-deeper p-4 text-sm text-strand-text-muted">
-        Bull/Bear Radar has not loaded yet.
-      </div>
-    )
-  }
-  const direction = current?.direction || current?.new_bias || 'neutral'
-  const factors = Object.entries(current?.reason || {})
-  return (
-    <section className="overflow-hidden rounded-lg border border-strand-border bg-strand-bg-lighter shadow-lg">
-      <div className="border-b border-strand-border px-5 py-4">
-        <div className="text-base font-semibold text-strand-text">
-          Bull/Bear Radar
-        </div>
-        <div
-          className={`mt-3 text-3xl font-bold ${directionStyle(direction).text}`}
-        >
-          {signalBiasInfo(direction).label}
-        </div>
-        <div className="mt-2 font-mono text-sm text-strand-text-muted">
-          mark {formatPrice(current?.mark_price)} · stable since{' '}
-          {current?.stable_since_at
-            ? new Date(current.stable_since_at).toLocaleString()
-            : '—'}
-        </div>
-      </div>
-      {factors.length > 0 ? (
-        <div className="grid gap-3 p-5 md:grid-cols-2 xl:grid-cols-5">
-          {factors.map(([name, value]) => (
-            <DetailMetricCard
-              key={name}
-              label={name.toUpperCase()}
-              value={value}
-              tone="neutral"
-            />
-          ))}
-        </div>
-      ) : null}
-      <div className="border-t border-strand-border p-5">
-        <div className="mb-3 text-sm font-semibold text-strand-text">
-          Direction changes
-        </div>
-        <div className="space-y-2">
-          {(history?.items || []).slice(0, 10).map((item, index) => (
-            <div
-              key={`${item.occurred_at || index}`}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-strand-bg-deeper px-3 py-2 text-sm"
-            >
-              <span className="font-mono text-strand-text">
-                {item.prev_bias || '—'} → {item.new_bias || '—'}
-              </span>
-              <span className="font-mono text-strand-text-muted">
-                {formatPrice(item.mark_price)} ·{' '}
-                {item.occurred_at
-                  ? new Date(item.occurred_at).toLocaleString()
-                  : '—'}
-              </span>
-            </div>
-          ))}
-          {!history?.items?.length ? (
-            <div className="text-sm text-strand-text-muted">
-              No direction-change history returned.
-            </div>
-          ) : null}
-        </div>
-      </div>
-    </section>
-  )
-}
-
-function binPrice(bin: VergexHeatmapBin) {
-  if (typeof bin.px === 'number') return bin.px
-  if (
-    typeof bin.bucketStartPrice === 'number' &&
-    typeof bin.bucketEndPrice === 'number'
-  ) {
-    return (bin.bucketStartPrice + bin.bucketEndPrice) / 2
-  }
-  return 0
-}
-
-function binValue(bin: VergexHeatmapBin) {
-  return (
-    Math.abs(bin.longCost || 0) +
-    Math.abs(bin.shortCost || 0) +
-    Math.abs(bin.longLiq || 0) +
-    Math.abs(bin.shortLiq || 0)
-  )
-}
-
-function sideBarWidth(value: number | undefined, maxValue: number) {
-  if (!value || !Number.isFinite(value) || maxValue <= 0) return '0%'
-  return `${Math.max(1.5, Math.min(46, (Math.abs(value) / maxValue) * 46))}%`
-}
-
-function ChartGridLines() {
-  return (
-    <div className="pointer-events-none absolute inset-y-0 left-[92px] right-0">
-      {[12.5, 25, 37.5, 50, 62.5, 75, 87.5].map((left) => (
-        <div
-          key={left}
-          className={`absolute top-0 h-full w-px ${
-            left === 50 ? 'bg-strand-text/25' : 'bg-strand-bg-deeper'
-          }`}
-          style={{ left: `${left}%` }}
-        />
-      ))}
-    </div>
-  )
-}
-
-function HeatmapChartRow({
-  bin,
-  maxLeft,
-  maxRight,
-  markPrice,
-}: {
-  bin: VergexHeatmapBin
-  maxLeft: number
-  maxRight: number
-  markPrice?: number
-}) {
-  const price = binPrice(bin)
-  const isCurrent =
-    typeof markPrice === 'number' &&
-    typeof bin.bucketStartPrice === 'number' &&
-    typeof bin.bucketEndPrice === 'number' &&
-    markPrice >= bin.bucketStartPrice &&
-    markPrice <= bin.bucketEndPrice
-
-  return (
-    <div
-      className="relative z-10 grid grid-cols-[78px_minmax(0,1fr)] items-center gap-3"
-      title={[
-        `Price ${formatPrice(price)}`,
-        `Long cost ${formatMoney(bin.longCost)}`,
-        `Short cost ${formatMoney(bin.shortCost)}`,
-        `Long liquidation ${formatMoney(bin.longLiq)}`,
-        `Short liquidation ${formatMoney(bin.shortLiq)}`,
-      ].join(' · ')}
-    >
-      <div
-        className={`text-right font-mono text-xs ${
-          isCurrent ? 'text-strand-gold' : 'text-strand-text-muted'
-        }`}
-      >
-        {formatPrice(price)}
-      </div>
-      <div
-        className={`relative h-6 overflow-visible rounded-xs ${
-          isCurrent ? 'bg-strand-gold/10' : 'bg-strand-bg-lighter'
-        }`}
-      >
-        {isCurrent ? (
-          <>
-            <div className="absolute inset-x-0 top-1/2 h-px bg-strand-gold" />
-            <div className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md bg-strand-gold px-2 py-1 font-mono text-xs font-bold text-strand-bg">
-              Mark {formatPrice(markPrice)}
-            </div>
-          </>
-        ) : null}
-        <div
-          className="absolute right-1/2 top-[5px] h-2 rounded-l bg-strand-danger/80"
-          style={{ width: sideBarWidth(bin.shortCost, maxLeft) }}
-        />
-        <div
-          className="absolute left-1/2 top-[5px] h-2 rounded-r bg-strand-success/80"
-          style={{ width: sideBarWidth(bin.longCost, maxRight) }}
-        />
-        <div
-          className="absolute right-1/2 bottom-[5px] h-2 rounded-l bg-orange-400"
-          style={{ width: sideBarWidth(bin.longLiq, maxLeft) }}
-        />
-        <div
-          className="absolute left-1/2 bottom-[5px] h-2 rounded-r bg-strand-gold"
-          style={{ width: sideBarWidth(bin.shortLiq, maxRight) }}
-        />
-      </div>
-    </div>
-  )
-}
-
-function CostLiquidationHeatmap({
-  heatmap,
-}: {
-  heatmap: VergexHeatmapResponse | null
-}) {
-  const data = heatmap?.data
-  const bins = (data?.bins || [])
-    .filter((bin) => binValue(bin) > 0)
-    .slice()
-    .sort((a, b) => binPrice(b) - binPrice(a))
-
-  if (!data || bins.length === 0) {
-    return (
-      <div className="rounded-lg border border-strand-border bg-strand-bg-deeper p-4 text-sm text-strand-text-muted">
-        Cost/liquidation heatmap has not loaded yet.
-      </div>
-    )
-  }
-
-  const maxLeft = Math.max(
-    ...bins.map((bin) =>
-      Math.max(Math.abs(bin.shortCost || 0), Math.abs(bin.longLiq || 0))
-    ),
-    1
-  )
-  const maxRight = Math.max(
-    ...bins.map((bin) =>
-      Math.max(Math.abs(bin.longCost || 0), Math.abs(bin.shortLiq || 0))
-    ),
-    1
-  )
-  const longLiqTotal = bins.reduce((sum, bin) => sum + (bin.longLiq || 0), 0)
-  const shortLiqTotal = bins.reduce((sum, bin) => sum + (bin.shortLiq || 0), 0)
-  const includedCost = data.cost?.includedPositions || data.costAddrs || 0
-  const includedLiq = data.liqAddrs || 0
-
-  return (
-    <section className="overflow-hidden rounded-lg border border-strand-border bg-strand-bg-lighter shadow-lg">
-      <div className="border-b border-strand-border bg-strand-bg-lighter px-5 py-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="text-base font-semibold text-strand-text">
-              Cost / Liquidation Heatmap
-              <span className="ml-3 text-sm font-normal text-strand-text-muted">
-                position cost distribution · liquidation clusters
-              </span>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-3 text-sm text-strand-text-muted">
-              <span>{includedCost.toLocaleString()} cost positions</span>
-              <span>{includedLiq.toLocaleString()} liquidation prices</span>
-              <span>
-                mark{' '}
-                <span className="font-semibold text-strand-text">
-                  {formatPrice(data.markPrice)}
-                </span>
-              </span>
-            </div>
-            {data.liquidation?.reason ? (
-              <div className="mt-2 text-sm text-strand-gold">
-                Liquidation prices use latest snapshot; incremental trades can
-                lag.
-              </div>
-            ) : null}
-          </div>
-          <div className="rounded-full bg-strand-success/10 px-3 py-1 text-xs font-semibold text-strand-success">
-            live
-          </div>
-        </div>
-      </div>
-
-      <div className="px-5 py-5">
-        <div className="mb-4 flex flex-wrap justify-center gap-4 text-sm text-strand-text-muted">
-          <span className="inline-flex items-center gap-1">
-            <span className="h-3 w-3 rounded-sm bg-strand-success/70" />
-            Long cost
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-3 w-3 rounded-sm bg-strand-danger/70" />
-            Short cost
-          </span>
-          <span className="inline-flex items-center gap-1 text-orange-300">
-            <span className="h-3 w-3 rounded-sm bg-orange-400" />
-            Long liquidation
-          </span>
-          <span className="inline-flex items-center gap-1 text-strand-gold">
-            <span className="h-3 w-3 rounded-sm bg-strand-gold" />
-            Short liquidation
-          </span>
-        </div>
-
-        <div className="relative rounded-lg border border-strand-border bg-strand-bg-deeper px-4 py-5">
-          <ChartGridLines />
-          <div className="relative z-10 max-h-[720px] space-y-1 overflow-y-auto pr-2">
-            {bins.map((bin, index) => (
-              <HeatmapChartRow
-                key={`${binPrice(bin)}-${index}`}
-                bin={bin}
-                maxLeft={maxLeft}
-                maxRight={maxRight}
-                markPrice={data.markPrice}
-              />
-            ))}
-          </div>
-          <div className="relative z-10 mt-4 grid grid-cols-[78px_minmax(0,1fr)] items-center gap-3 text-xs text-strand-text-muted">
-            <div />
-            <div className="grid grid-cols-5 font-mono">
-              <span>{formatMoney(maxLeft)}</span>
-              <span className="text-center">{formatMoney(maxLeft / 2)}</span>
-              <span className="text-center">$0</span>
-              <span className="text-center">{formatMoney(maxRight / 2)}</span>
-              <span className="text-right">{formatMoney(maxRight)}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
-          <DetailMetricCard
-            label="Flush fuel below"
-            value={formatMoney(longLiqTotal)}
-            note="Long liquidations can force sell into downside breaks."
-            tone="red"
-          />
-          <DetailMetricCard
-            label="Squeeze fuel above"
-            value={formatMoney(shortLiqTotal)}
-            note="Short liquidations can force buy into upside breaks."
-            tone="cyan"
-          />
-          <DetailMetricCard
-            label="Bin step"
-            value={formatNumber(data.binStep, 4)}
-            note={`${bins.length} active price bins returned.`}
-            tone="neutral"
-          />
-        </div>
-      </div>
-    </section>
-  )
-}
-
 export function StrategyStudioPage() {
   const { token } = useAuth()
   const { language } = useLanguage()
@@ -852,15 +355,6 @@ export function StrategyStudioPage() {
     null
   )
   const [symbols, setSymbols] = useState<MarketSymbol[]>([])
-  const [signals, setSignals] = useState<VergexSignalItem[]>([])
-  const [detailSignal, setDetailSignal] = useState<VergexSignalItem | null>(
-    null
-  )
-  const [directionCurrent, setDirectionCurrent] =
-    useState<VergexDirectionCurrentResponse | null>(null)
-  const [directionHistory, setDirectionHistory] =
-    useState<VergexDirectionHistoryResponse | null>(null)
-  const [heatmap, setHeatmap] = useState<VergexHeatmapResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [backtesting, setBacktesting] = useState(false)
@@ -871,12 +365,6 @@ export function StrategyStudioPage() {
   > | null>(null)
   const [symbolsLoading, setSymbolsLoading] = useState(false)
   const [symbolsError, setSymbolsError] = useState('')
-  const [signalsLoading, setSignalsLoading] = useState(false)
-  const [signalsError, setSignalsError] = useState('')
-  const [detailLoading, setDetailLoading] = useState(false)
-  const [detailError, setDetailError] = useState('')
-  const [detailLiqBand, setDetailLiqBand] = useState('15')
-  const [listMode, setListMode] = useState<ListMode>('vergex')
   const [hasChanges, setHasChanges] = useState(false)
 
   const aiConfig = editingConfig?.ai_config || null
@@ -884,40 +372,18 @@ export function StrategyStudioPage() {
   const indicators = aiConfig?.indicators
   const risk = aiConfig?.risk_control
   const selectedSymbols = coinSource?.static_coins || []
-  const scope = 'all' as Scope
+  const scope = (coinSource?.hyper_rank_category || 'all') as Scope
   const activeProfile = profileFromRisk(risk)
 
-  const signalMap = useMemo(() => {
-    const map = new Map<string, VergexSignalItem>()
-    for (const item of signals) {
-      map.set(normalizeSymbol(item.symbol), item)
-    }
-    return map
-  }, [signals])
-
   const visibleSymbols = useMemo(() => {
-    const tradefi = symbols.filter((item) => item.category !== 'crypto')
     const scoped =
       scope === 'all'
-        ? tradefi
-        : tradefi.filter((item) => item.category === scope)
-    return [...scoped].sort((a, b) => {
-      const aSignal = signalMap.get(normalizeSymbol(a.symbol))
-      const bSignal = signalMap.get(normalizeSymbol(b.symbol))
-      const aRank = aSignal?.rank || Number.MAX_SAFE_INTEGER
-      const bRank = bSignal?.rank || Number.MAX_SAFE_INTEGER
-      if (aRank !== bRank) return aRank - bRank
-      return (b.volume_24h || 0) - (a.volume_24h || 0)
-    })
-  }, [scope, signalMap, symbols])
-
-  const visibleSignalItems = useMemo(() => {
-    const scoped =
-      scope === 'all'
-        ? signals
-        : signals.filter((item) => item.category === scope)
-    return scoped.slice().sort(compareSignalItems)
-  }, [scope, signals])
+        ? symbols
+        : symbols.filter((item) => item.category === scope)
+    return [...scoped].sort(
+      (a, b) => (b.volume_24h || 0) - (a.volume_24h || 0)
+    )
+  }, [scope, symbols])
 
   const selectedSet = useMemo(
     () => new Set(selectedSymbols.map(normalizeSymbol)),
@@ -967,102 +433,11 @@ export function StrategyStudioPage() {
     }
   }, [])
 
-  const loadSignals = useCallback(async () => {
-    if (!token) return
-    setSignalsLoading(true)
-    setSignalsError('')
-    try {
-      const result =
-        await api.getVergexDirectionChangeLeaderboard(vergexBoardLimit)
-      setSignals(result.items || [])
-      setListMode('vergex')
-    } catch (err) {
-      setSignalsError(
-        err instanceof Error ? err.message : 'Vergex board unavailable'
-      )
-    } finally {
-      setSignalsLoading(false)
-    }
-  }, [token])
-
-  const loadSignalDetail = useCallback(
-    async (item: VergexSignalItem, bandOverride?: string) => {
-      if (!token) return
-      const nextBand =
-        bandOverride || detailLiqBand || coinSource?.vergex_liq_band || '15'
-      const params = {
-        marketType: signalMarketType(item),
-        symbol: strategySymbolForSignal(item),
-        chain: 'mainnet',
-        liqBand: nextBand,
-      }
-
-      setDetailLiqBand(nextBand)
-      setDetailSignal(item)
-      setDirectionCurrent(null)
-      setDirectionHistory(null)
-      setHeatmap(null)
-      setDetailError('')
-      setDetailLoading(true)
-
-      window.requestAnimationFrame(() => {
-        document
-          .getElementById('vergex-detail-panel')
-          ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      })
-
-      const [currentResult, historyResult, heatmapResult] =
-        await Promise.allSettled([
-          api.getVergexDirectionChangeCurrent(item.symbol),
-          api.getVergexDirectionChangeHistory(item.symbol, 'all', 1, 20),
-          api.getVergexCostLiquidationHeatmap(params),
-        ])
-
-      const errors: string[] = []
-      if (currentResult.status === 'fulfilled') {
-        setDirectionCurrent(currentResult.value)
-      } else {
-        errors.push(
-          `Current direction: ${
-            currentResult.reason instanceof Error
-              ? currentResult.reason.message
-              : 'unavailable'
-          }`
-        )
-      }
-
-      if (historyResult.status === 'fulfilled') {
-        setDirectionHistory(historyResult.value)
-      } else {
-        errors.push(
-          `Direction history: ${historyResult.reason instanceof Error ? historyResult.reason.message : 'unavailable'}`
-        )
-      }
-
-      if (heatmapResult.status === 'fulfilled') {
-        setHeatmap(heatmapResult.value)
-      } else {
-        errors.push(
-          `Heatmap: ${
-            heatmapResult.reason instanceof Error
-              ? heatmapResult.reason.message
-              : 'unavailable'
-          }`
-        )
-      }
-
-      setDetailError(errors.join(' · '))
-      setDetailLoading(false)
-    },
-    [coinSource?.vergex_liq_band, detailLiqBand, token]
-  )
-
   useEffect(() => {
     const preferredId = searchParams.get('id') || undefined
     void loadStrategies(preferredId)
     void loadSymbols()
-    void loadSignals()
-  }, [loadStrategies, loadSymbols, loadSignals, searchParams])
+  }, [loadStrategies, loadSymbols, searchParams])
 
   useEffect(() => {
     if (searchParams.get('focus') !== 'risk') return
@@ -1131,10 +506,11 @@ export function StrategyStudioPage() {
         ...defaultConfig.ai_config!,
         coin_source: defaultCoinSource({
           ...defaultConfig.ai_config?.coin_source,
+          source_type: 'hyper_rank',
           static_coins: [],
           hyper_rank_category: 'all',
-          vergex_limit: 10,
-          vergex_market_type: 'all',
+          hyper_rank_direction: 'volume',
+          hyper_rank_limit: maxCandidateCoins,
         }),
         indicators: defaultIndicators({
           ...defaultConfig.ai_config?.indicators,
@@ -1157,19 +533,15 @@ export function StrategyStudioPage() {
           min_risk_reward_ratio: 3,
         }),
         custom_prompt:
-          'Strand Autopilot reads the Vergex direction board each cycle, loads direction history and cost/liquidation structure, and holds each position until its board direction changes.',
+          'Strand Autopilot scans the candidate universe each cycle, reads raw candles, and holds each position until the trend reverses or a hard gate trips.',
         prompt_sections: undefined,
       }
       const created = await api.createStrategy({
-        name: text(
-          language,
-          'Strand Vergex Auto Strategy',
-          'Strand Vergex Auto Strategy'
-        ),
+        name: text(language, 'Strand 自动策略', 'Strand Auto Strategy'),
         description: text(
           language,
-          'The single built-in strategy: read the Vergex board, fetch per-symbol details, then trade with raw candles.',
-          'The single built-in strategy: read the Vergex board, fetch per-symbol details, then trade with raw candles.'
+          '内置策略：按市场排行或固定标的选币，结合 K 线由 AI 决策，硬风控兜底。',
+          'Built-in strategy: pick symbols from a market ranking or a pinned list, let the AI decide on raw candles, with hard risk gates.'
         ),
         config: defaultConfig,
       })
@@ -1235,48 +607,7 @@ export function StrategyStudioPage() {
     }
   }
 
-  const buildUnifiedVergexConfig = (): StrategyConfig => {
-    const base = simplifyConfig(editingConfig)
-    base.language = language as 'zh' | 'en'
-    base.ai_config = {
-      ...base.ai_config!,
-      coin_source: defaultCoinSource({
-        ...base.ai_config?.coin_source,
-        static_coins: [],
-        hyper_rank_category: 'all',
-        vergex_limit: 10,
-        vergex_market_type: 'all',
-        vergex_chain: 'hyperliquid',
-      }),
-      indicators: defaultIndicators({
-        ...base.ai_config?.indicators,
-        klines: {
-          primary_timeframe: '15m',
-          primary_count: 30,
-          enable_multi_timeframe: false,
-          selected_timeframes: ['15m'],
-        },
-      }),
-      risk_control: defaultRisk({
-        ...base.ai_config?.risk_control,
-        max_positions: 8,
-        btc_eth_max_leverage: 10,
-        altcoin_max_leverage: 10,
-        // Five times equity is the hard per-position cap; allocation is dynamic.
-        btc_eth_max_position_value_ratio: 5,
-        altcoin_max_position_value_ratio: 5,
-        max_margin_usage: 1.0,
-        min_confidence: 78,
-        min_risk_reward_ratio: 3,
-      }),
-      custom_prompt:
-        'Run Strand Autopilot: use the Vergex direction board as the candidate universe, open in the board direction, and hold until that direction changes, becomes neutral, or disappears.',
-      prompt_sections: undefined,
-    }
-    return base
-  }
-
-  const startUnifiedVergexAgent = async () => {
+  const startAutopilot = async () => {
     if (!selectedStrategy) return
 
     setSaving(true)
@@ -1287,13 +618,12 @@ export function StrategyStudioPage() {
       const outcome = await launchAutopilot({
         scanIntervalMinutes: 15,
         ensureStrategy: async () => {
-          const config = buildUnifiedVergexConfig()
+          const config = simplifyConfig(editingConfig)
+          config.language = language as 'zh' | 'en'
           setEditingConfig(config)
           await api.updateStrategy(selectedStrategy.id, {
             name: selectedStrategy.name,
-            description:
-              selectedStrategy.description ||
-              'Autonomous market selection powered by the live Vergex direction board.',
+            description: selectedStrategy.description,
             config,
           })
           await api.activateStrategy(selectedStrategy.id)
@@ -1371,24 +701,12 @@ export function StrategyStudioPage() {
     const normalized = normalizeSymbol(symbol)
     const next = selectedSet.has(normalized)
       ? selectedSymbols.filter((item) => normalizeSymbol(item) !== normalized)
-      : [...selectedSymbols, symbol].slice(0, 10)
-    const nextLimit =
-      next.length > 0
-        ? Math.min(next.length, 10)
-        : Math.min(Math.max(coinSource?.vergex_limit || 5, 5), 10)
-    patchCoinSource({
-      static_coins: next,
-      vergex_limit: nextLimit,
-      vergex_market_type: 'all',
-    })
+      : [...selectedSymbols, symbol].slice(0, maxCandidateCoins)
+    patchCoinSource({ static_coins: next })
   }
 
   const setScope = (nextScope: Scope) => {
-    patchCoinSource({
-      hyper_rank_category: nextScope,
-      static_coins: [],
-      vergex_market_type: 'all',
-    })
+    patchCoinSource({ hyper_rank_category: nextScope })
   }
 
   const setTimeframe = (timeframe: string) => {
@@ -1431,7 +749,7 @@ export function StrategyStudioPage() {
           ...currentAI,
           coin_source: defaultCoinSource({
             ...currentAI.coin_source,
-            vergex_limit: profile.topN,
+            hyper_rank_limit: profile.topN,
           }),
           indicators: defaultIndicators({
             ...currentAI.indicators,
@@ -1509,7 +827,7 @@ export function StrategyStudioPage() {
             ) : null}
             <button
               type="button"
-              onClick={startUnifiedVergexAgent}
+              onClick={startAutopilot}
               disabled={saving || !selectedStrategy}
               className="inline-flex items-center gap-2 rounded-lg bg-strand-gold px-4 py-2 text-sm font-semibold text-strand-bg hover:bg-strand-gold-highlight"
             >
@@ -1931,10 +1249,14 @@ export function StrategyStudioPage() {
                   <div>
                     <div className="flex items-center gap-2 text-sm font-semibold text-strand-text">
                       <Sparkles className="h-4 w-4 text-strand-gold" />
-                      Signal Board
+                      {text(language, '候选标的', 'Coin universe')}
                     </div>
                     <div className="mt-1 text-xs text-strand-text-muted">
-                      Live direction board · direction history · liquidation map
+                      {text(
+                        language,
+                        '未固定标的时按市场排行动态选取；固定后只交易所选标的。',
+                        'Without pinned symbols, Autopilot picks from a live market ranking; pin symbols to trade only those.'
+                      )}
                       {' · '}
                       <Link
                         to={ROUTES.markets}
@@ -1948,86 +1270,36 @@ export function StrategyStudioPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (signals.length === 0) {
-                          void loadSignals()
-                        } else {
-                          setListMode('vergex')
-                        }
+                        void loadSymbols()
                       }}
-                      disabled={signalsLoading}
-                      className={`hidden items-center gap-2 rounded-lg border px-3 py-2 text-xs disabled:opacity-50 ${
-                        listMode === 'vergex'
-                          ? 'border-strand-gold bg-strand-gold/10 text-strand-gold'
-                          : 'border-strand-border text-strand-text-muted hover:text-strand-text'
-                      }`}
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      {signals.length === 0
-                        ? 'Load Vergex board'
-                        : 'Vergex board'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setListMode('pool')}
                       disabled={symbolsLoading}
-                      className={`hidden items-center gap-2 rounded-lg border px-3 py-2 text-xs disabled:opacity-50 ${
-                        listMode === 'pool'
-                          ? 'border-strand-border bg-strand-bg-deeper text-strand-text'
-                          : 'border-strand-border text-strand-text-muted hover:text-strand-text'
-                      }`}
+                      className="inline-flex items-center gap-2 rounded-lg border border-strand-border bg-strand-bg-deeper px-3 py-2 text-xs text-strand-text-muted hover:text-strand-text disabled:opacity-50"
                     >
                       <RefreshCw
                         className={`h-3.5 w-3.5 ${symbolsLoading ? 'animate-spin' : ''}`}
                       />
-                      Symbol pool
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void loadSignals()
-                      }}
-                      disabled={signalsLoading}
-                      className="inline-flex items-center gap-2 rounded-lg border border-strand-border bg-strand-bg-deeper px-3 py-2 text-xs text-strand-text-muted hover:text-strand-text disabled:opacity-50"
-                    >
-                      <RefreshCw
-                        className={`h-3.5 w-3.5 ${signalsLoading ? 'animate-spin' : ''}`}
-                      />
-                      Refresh
+                      {text(language, '刷新', 'Refresh')}
                     </button>
                     {selectedSymbols.length > 0 ? (
                       <button
                         type="button"
-                        onClick={() =>
-                          patchCoinSource({
-                            static_coins: [],
-                            vergex_market_type: 'all',
-                          })
-                        }
-                        className="hidden rounded-lg border border-strand-border px-3 py-2 text-xs text-strand-text-muted hover:text-strand-text"
+                        onClick={() => patchCoinSource({ static_coins: [] })}
+                        className="rounded-lg border border-strand-border px-3 py-2 text-xs text-strand-text-muted hover:text-strand-text"
                       >
-                        Clear selected
+                        {text(language, '清除固定', 'Clear pins')}
                       </button>
                     ) : null}
                   </div>
                 </div>
 
-                <div className="hidden mb-4 flex-wrap gap-2">
+                <div className="mb-4 flex flex-wrap gap-2">
                   {scopeOptions.map((option) => {
-                    const signalCount =
+                    const count =
                       option.value === 'all'
-                        ? signals.length
-                        : signals.filter(
-                            (item) => item.category === option.value
-                          ).length
-                    const poolCount =
-                      option.value === 'all'
-                        ? symbols.filter((item) => item.category !== 'crypto')
-                            .length
+                        ? symbols.length
                         : symbols.filter(
                             (item) => item.category === option.value
                           ).length
-                    const count =
-                      listMode === 'vergex' ? signalCount : poolCount
                     return (
                       <button
                         key={option.value}
@@ -2039,7 +1311,7 @@ export function StrategyStudioPage() {
                             : 'border-strand-border bg-strand-bg-deeper text-strand-text-muted hover:text-strand-text'
                         }`}
                       >
-                        {option.en}
+                        {text(language, option.zh, option.en)}
                         {count > 0 ? (
                           <span className="ml-2 opacity-70">{count}</span>
                         ) : null}
@@ -2048,305 +1320,100 @@ export function StrategyStudioPage() {
                   })}
                 </div>
 
-                <div className="hidden mb-4 gap-3 md:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      patchCoinSource({
-                        static_coins: [],
-                        vergex_market_type: 'all',
-                      })
-                      setListMode('vergex')
-                      if (signals.length === 0) {
-                        void loadSignals()
-                      }
-                    }}
-                    className={`rounded-lg border p-4 text-left transition ${
-                      selectedSymbols.length === 0
-                        ? 'border-strand-success bg-strand-success/10'
-                        : 'border-strand-border bg-strand-bg-deeper hover:border-strand-text/25'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="text-sm font-semibold text-strand-text">
-                        Follow Vergex board dynamically
-                      </div>
-                      {selectedSymbols.length === 0 ? (
-                        <Check className="h-4 w-4 text-strand-success" />
-                      ) : null}
-                    </div>
-                    <div className="mt-2 text-xs text-strand-text-muted">
-                      At runtime, trade the current range Top{' '}
-                      {coinSource.vergex_limit || 5}; the board refreshes each
-                      cycle.
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setListMode('vergex')
-                      if (signals.length === 0) {
-                        void loadSignals()
-                      }
-                    }}
-                    className={`rounded-lg border p-4 text-left transition ${
-                      selectedSymbols.length > 0
-                        ? 'border-strand-gold bg-strand-gold/10'
-                        : 'border-strand-border bg-strand-bg-deeper hover:border-strand-text/25'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="text-sm font-semibold text-strand-text">
-                        Pinned universe
-                      </div>
-                      {selectedSymbols.length > 0 ? (
-                        <Check className="h-4 w-4 text-strand-gold" />
-                      ) : null}
-                    </div>
-                    <div className="mt-2 text-xs text-strand-text-muted">
-                      {selectedSymbols.length > 0
-                        ? `${selectedSymbols.length} symbols fixed; trade only these.`
-                        : 'Autopilot uses the live Vergex board by default.'}
-                    </div>
-                  </button>
+                <div className="mb-4 flex flex-wrap items-center gap-3">
+                  {selectedSymbols.length > 0 ? (
+                    <span className="text-sm text-strand-text-muted">
+                      {text(
+                        language,
+                        `已固定 ${selectedSymbols.length} 个标的，仅交易这些。`,
+                        `${selectedSymbols.length} symbols pinned; Autopilot trades only these.`
+                      )}
+                    </span>
+                  ) : (
+                    <>
+                      <span className="text-sm text-strand-text-muted">
+                        {text(language, '动态排行', 'Dynamic ranking')}
+                      </span>
+                      <select
+                        value={coinSource.hyper_rank_direction || 'volume'}
+                        onChange={(event) =>
+                          patchCoinSource({
+                            hyper_rank_direction: event.target
+                              .value as CoinSourceConfig['hyper_rank_direction'],
+                          })
+                        }
+                        className="rounded-lg border border-strand-border bg-strand-bg px-3 py-2 text-sm text-strand-text"
+                      >
+                        {rankDirectionOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {text(language, option.zh, option.en)}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={coinSource.hyper_rank_limit || maxCandidateCoins}
+                        onChange={(event) =>
+                          patchCoinSource({
+                            hyper_rank_limit: Number(event.target.value),
+                          })
+                        }
+                        className="rounded-lg border border-strand-border bg-strand-bg px-3 py-2 text-sm text-strand-text"
+                      >
+                        {topNOptions.map((value) => (
+                          <option key={value} value={value}>
+                            Top {value}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  )}
                 </div>
 
-                <div className="hidden mb-4 flex-wrap items-center gap-3">
-                  <span className="text-sm text-strand-text-muted">
-                    {selectedSymbols.length > 0
-                      ? `${selectedSymbols.length} selected`
-                      : `Without manual picks, runtime uses Vergex Top ${coinSource.vergex_limit || 5} in this range`}
-                  </span>
-                  {selectedSymbols.length === 0 ? (
-                    <select
-                      value={coinSource.vergex_limit || 5}
-                      onChange={(event) =>
-                        patchCoinSource({
-                          vergex_limit: Math.max(Number(event.target.value), 5),
-                        })
-                      }
-                      className="rounded-lg border border-strand-border bg-strand-bg px-3 py-2 text-sm text-strand-text"
-                    >
-                      {topNOptions.map((value) => (
-                        <option key={value} value={value}>
-                          Top {value}
-                        </option>
-                      ))}
-                    </select>
-                  ) : null}
-                </div>
-
-                {symbolsError || signalsError ? (
+                {symbolsError ? (
                   <div className="mb-4 rounded-lg border border-strand-gold/20 bg-strand-gold/10 px-3 py-2 text-xs text-strand-gold">
-                    {symbolsError || signalsError}
+                    {symbolsError}
                   </div>
-                ) : null}
-
-                {listMode === 'vergex' &&
-                signals.length === 0 &&
-                !signalsLoading ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void loadSignals()
-                    }}
-                    className="mb-4 inline-flex items-center gap-2 rounded-lg border border-strand-gold/30 bg-strand-gold/10 px-4 py-3 text-sm font-semibold text-strand-gold hover:bg-strand-gold/15"
-                  >
-                    <Sparkles className="h-4 w-4" />
-                    Load Signal Board
-                  </button>
                 ) : null}
 
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {listMode === 'vergex' && signals.length > 0
-                    ? visibleSignalItems.map((item) => {
-                        const symbol = normalizeSymbol(item.symbol)
-                        const selected = selectedSet.has(symbol)
-                        const detailSelected = sameSignalItem(
-                          detailSignal,
-                          item
-                        )
-                        const bias = signalBiasInfo(item.bias)
-                        const BiasIcon = bias.icon
-                        return (
-                          <div
-                            key={`vergex-${item.rank || 0}-${symbol}`}
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => void loadSignalDetail(item)}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Enter' || event.key === ' ') {
-                                event.preventDefault()
-                                void loadSignalDetail(item)
-                              }
-                            }}
-                            className={`cursor-pointer rounded-lg border p-3 text-left transition ${
-                              detailSelected || selected
-                                ? 'border-strand-gold bg-strand-gold/10'
-                                : 'border-strand-border bg-strand-bg-deeper hover:border-strand-text/25'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono text-base font-semibold text-strand-text">
-                                {symbol}
-                              </span>
-                              <span className="font-mono text-xs text-strand-gold">
-                                #{item.rank || '-'}
-                              </span>
-                            </div>
-                            <div className="mt-4 flex items-center justify-between gap-3">
-                              <div
-                                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-xs font-semibold ${bias.classes}`}
-                              >
-                                <BiasIcon className="h-3.5 w-3.5" />
-                                {bias.label}
-                              </div>
-                              <span className="font-mono text-xs text-strand-text-muted">
-                                {formatSignalStrength(item)}
-                              </span>
-                            </div>
-                            <div className="mt-4 flex items-center justify-between gap-3 border-t border-strand-border pt-3 text-[11px] uppercase tracking-wide text-strand-text-muted">
-                              <span>{categoryLabel(item.category, 'en')}</span>
-                              <span>{signalMarketType(item)}</span>
-                            </div>
-                          </div>
-                        )
-                      })
-                    : visibleSymbols.map((item) => {
-                        const symbol = normalizeSymbol(item.symbol)
-                        const signal = signalMap.get(symbol)
-                        const selected = selectedSet.has(symbol)
-                        return (
-                          <button
-                            key={`${item.exchange}-${symbol}`}
-                            type="button"
-                            onClick={() => toggleSymbol(symbol)}
-                            className={`rounded-lg border p-3 text-left transition ${
-                              selected
-                                ? 'border-strand-gold bg-strand-gold/10'
-                                : 'border-strand-border bg-strand-bg-deeper hover:border-strand-text/25'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono text-sm font-semibold text-strand-text">
-                                {symbol}
-                              </span>
-                              <span className="text-[10px] text-strand-text-muted">
-                                {signal?.rank
-                                  ? `#${signal.rank}`
-                                  : formatChange(item.change_24h_pct)}
-                              </span>
-                            </div>
-                            <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-strand-text-muted">
-                              <span>{categoryLabel(item.category, 'en')}</span>
-                              <span>
-                                {signal?.bias ||
-                                  (item.mark_price
-                                    ? `$${item.mark_price.toFixed(2)}`
-                                    : 'ready')}
-                              </span>
-                            </div>
-                          </button>
-                        )
-                      })}
+                  {visibleSymbols.map((item) => {
+                    const symbol = normalizeSymbol(item.symbol)
+                    const selected = selectedSet.has(symbol)
+                    return (
+                      <button
+                        key={`${item.exchange}-${symbol}`}
+                        type="button"
+                        onClick={() => toggleSymbol(symbol)}
+                        className={`rounded-lg border p-3 text-left transition ${
+                          selected
+                            ? 'border-strand-gold bg-strand-gold/10'
+                            : 'border-strand-border bg-strand-bg-deeper hover:border-strand-text/25'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-sm font-semibold text-strand-text">
+                            {symbol}
+                          </span>
+                          <span className="text-[10px] text-strand-text-muted">
+                            {formatChange(item.change_24h_pct)}
+                          </span>
+                        </div>
+                        <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-strand-text-muted">
+                          <span>{categoryLabel(item.category, language)}</span>
+                          <span>
+                            {item.mark_price
+                              ? `$${item.mark_price.toFixed(2)}`
+                              : 'ready'}
+                          </span>
+                        </div>
+                      </button>
+                    )
+                  })}
                 </div>
 
-                {listMode === 'vergex' ? (
-                  <div
-                    id="vergex-detail-panel"
-                    className="mt-4 scroll-mt-28 space-y-4"
-                  >
-                    {detailSignal ? (
-                      <>
-                        <section className="rounded-lg border border-strand-border bg-strand-bg-lighter px-4 py-3">
-                          <div className="grid gap-3 lg:grid-cols-[1fr_auto] lg:items-center">
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-mono text-xl font-semibold text-strand-text">
-                                  {normalizeSymbol(detailSignal.symbol)}
-                                </span>
-                                <span className="rounded-md bg-strand-gold/10 px-2 py-1 text-xs font-semibold text-strand-gold">
-                                  #{detailSignal.rank || '-'}
-                                </span>
-                                <span className="rounded-md bg-strand-bg-deeper px-2 py-1 text-xs text-strand-text-muted">
-                                  {categoryLabel(detailSignal.category, 'en')}
-                                </span>
-                              </div>
-                              <div className="mt-2 flex flex-wrap gap-2 font-mono text-xs text-strand-text-muted">
-                                <span>{signalMarketType(detailSignal)}</span>
-                                <span>·</span>
-                                <span>
-                                  {strategySymbolForSignal(detailSignal)}
-                                </span>
-                                <span>·</span>
-                                <span>mainnet</span>
-                                <span>·</span>
-                                <span>±{detailLiqBand}% band</span>
-                              </div>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void loadSignalDetail(
-                                    detailSignal,
-                                    detailLiqBand
-                                  )
-                                }
-                                disabled={detailLoading}
-                                className="inline-flex items-center gap-2 rounded-lg border border-strand-border bg-strand-bg-deeper px-3 py-2 text-xs text-strand-text-muted hover:text-strand-text disabled:opacity-50"
-                              >
-                                <RefreshCw
-                                  className={`h-3.5 w-3.5 ${
-                                    detailLoading ? 'animate-spin' : ''
-                                  }`}
-                                />
-                                Refresh
-                              </button>
-                            </div>
-                          </div>
-                          {detailLoading ? (
-                            <div className="mt-3 inline-flex items-center gap-2 text-xs text-strand-text-muted">
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              Loading direction history and heatmap...
-                            </div>
-                          ) : null}
-                          {detailError ? (
-                            <div className="mt-3 rounded-md border border-strand-gold/20 bg-strand-gold/10 px-3 py-2 text-xs text-strand-gold">
-                              {detailError}
-                            </div>
-                          ) : null}
-                        </section>
-
-                        <CostLiquidationHeatmap heatmap={heatmap} />
-                        <DirectionChangePanel
-                          current={directionCurrent}
-                          history={directionHistory}
-                        />
-                      </>
-                    ) : (
-                      <div className="rounded-lg border border-strand-border bg-strand-bg-deeper px-4 py-4 text-sm text-strand-text-muted">
-                        Strand Autopilot follows the Vergex direction board and
-                        uses liquidation structure and raw candles as context.
-                      </div>
-                    )}
-                  </div>
-                ) : null}
-
-                {listMode === 'vergex' &&
-                signals.length > 0 &&
-                visibleSignalItems.length === 0 ? (
+                {visibleSymbols.length === 0 && !symbolsLoading ? (
                   <div className="rounded-lg border border-strand-border bg-strand-bg-deeper px-3 py-3 text-sm text-strand-text-muted">
-                    No Vergex markets available.
-                  </div>
-                ) : null}
-
-                {listMode === 'pool' &&
-                visibleSymbols.length === 0 &&
-                !symbolsLoading ? (
-                  <div className="rounded-lg border border-strand-border bg-strand-bg-deeper px-3 py-3 text-sm text-strand-text-muted">
-                    No markets available.
+                    {text(language, '暂无可用标的。', 'No markets available.')}
                   </div>
                 ) : null}
               </section>
@@ -2575,8 +1642,8 @@ export function StrategyStudioPage() {
                     }
                     placeholder={text(
                       language,
-                      'Example: only trade clean trends; skip entries when board signals conflict with candles.',
-                      'Example: only trade clean trends; skip entries when board signals conflict with candles.'
+                      '示例：只做清晰趋势；信号与 K 线冲突时不入场。',
+                      'Example: only trade clean trends; skip entries when signals conflict with candles.'
                     )}
                     className="h-28 w-full resize-none rounded-lg border border-strand-border bg-strand-bg px-3 py-2 text-sm text-strand-text outline-hidden placeholder:text-strand-text-muted/50"
                   />

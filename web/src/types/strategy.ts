@@ -105,7 +105,7 @@ export interface GridStrategyConfig {
 }
 
 export interface CoinSourceConfig {
-  source_type: 'static' | 'ai500' | 'oi_top' | 'oi_low' | 'hyper_all' | 'hyper_main' | 'hyper_rank' | 'vergex_signal';
+  source_type: 'static' | 'ai500' | 'oi_top' | 'oi_low' | 'hyper_all' | 'hyper_main' | 'hyper_rank';
   static_coins?: string[];
   excluded_coins?: string[];   // List of excluded coins
   use_ai500: boolean;
@@ -120,10 +120,6 @@ export interface CoinSourceConfig {
   hyper_rank_category?: 'stock' | 'commodity' | 'index' | 'forex' | 'pre_ipo' | 'crypto' | 'all';
   hyper_rank_direction?: 'gainers' | 'losers' | 'volume';
   hyper_rank_limit?: number;
-  vergex_limit?: number;
-  vergex_market_type?: string;
-  vergex_chain?: string;
-  vergex_liq_band?: string;
   // Note: API URLs are now built automatically using the market-data API key from IndicatorConfig
 }
 

@@ -373,7 +373,6 @@ export function AIChatPage() {
           interval: '1h',
           limit: 12,
         },
-        get_direction_leaderboard: { limit: 8 },
         market_brief: { symbol: 'BTC', exchange: 'hyperliquid' },
         get_account_snapshot: {},
       }

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import {
   Activity,
   Building2,
-  ChevronLeft,
+  ChevronDown,
+  ChevronUp,
   Cpu,
   MessageSquare,
   Pencil,
@@ -29,8 +30,15 @@ import {
 import type { AIModel, Exchange } from '../../types'
 import { ExchangeConfigModal } from '../trader/ExchangeConfigModal'
 import { ModelConfigModal } from '../trader/ModelConfigModal'
-import { MessagingChannelsPanel } from './MessagingChannelsPanel'
 import { AgentConfigPanel } from './AgentConfigPanel'
+import { PlatformConfigFlow } from './PlatformConfigFlow'
+import { ResourceDetailPanel } from './ResourceDetailPanel'
+import {
+  BindingRuleBadge,
+  BindingRuleText,
+  ResourceFlowShell,
+  type FlowStep,
+} from './ResourceFlow'
 
 type Kind = 'model' | 'agent' | 'platform' | 'exchange'
 
@@ -80,6 +88,13 @@ export function ResourcesHubPanel() {
   )
   const [showAgentConfig, setShowAgentConfig] = useState(false)
   const [editingAgent, setEditingAgent] = useState<string | null>(null)
+  const [showPlatformFlow, setShowPlatformFlow] = useState(false)
+  const [editingPlatform, setEditingPlatform] = useState<string | null>(null)
+  const [initialPlatformType, setInitialPlatformType] = useState<string | null>(
+    null
+  )
+  const [flowStep, setFlowStep] = useState<FlowStep>(0)
+  const [viewingKey, setViewingKey] = useState<string | null>(null)
 
   const refreshConfigs = useCallback(async () => {
     const [models, supported, exchangeConfigs] = await Promise.all([
@@ -120,33 +135,35 @@ export function ResourcesHubPanel() {
     void refresh()
   }, [refresh])
 
-  // Deep-link: ?tab=resources&configure=model|exchange&id=&type=
+  // Deep-link: ?tab=resources&configure=model|exchange|agent|platform&id=&type=
   useEffect(() => {
     const configure = searchParams.get('configure')
-    if (configure !== 'model' && configure !== 'exchange' && configure !== 'agent')
+    if (
+      configure !== 'model' &&
+      configure !== 'exchange' &&
+      configure !== 'agent' &&
+      configure !== 'platform'
+    )
       return
 
+    const id = searchParams.get('id')
+    const type = searchParams.get('type')
+    setShowModelModal(configure === 'model')
+    setShowExchangeModal(configure === 'exchange')
+    setShowAgentConfig(configure === 'agent')
+    setShowPlatformFlow(configure === 'platform')
+    setFlowStep(id || type ? 1 : 0)
     if (configure === 'model') {
-      const id = searchParams.get('id')
       setEditingModel(id)
-      setInitialModelId(id || searchParams.get('type') || null)
-      setShowModelModal(true)
-      setShowExchangeModal(false)
-      setShowAgentConfig(false)
+      setInitialModelId(id || type || null)
     } else if (configure === 'exchange') {
-      const id = searchParams.get('id')
       setEditingExchange(id)
-      setInitialExchangeType(id ? null : searchParams.get('type'))
-      setShowExchangeModal(true)
-      setShowModelModal(false)
-      setShowAgentConfig(false)
+      setInitialExchangeType(id ? null : type)
     } else if (configure === 'agent') {
-      setEditingAgent(searchParams.get('id'))
-      setShowAgentConfig(true)
-      setShowModelModal(false)
-      setShowExchangeModal(false)
+      setEditingAgent(id)
     } else {
-      return
+      setEditingPlatform(id)
+      setInitialPlatformType(id ? null : type)
     }
 
     const next = new URLSearchParams(searchParams)
@@ -229,7 +246,7 @@ export function ResourcesHubPanel() {
         .filter((p) => p.enabled !== false)
         .map((p) => ({ kind: 'platform' as const, id: p.id })),
       ...overview.agents
-        .filter((a) => a.configured)
+        .filter((a) => a.configured && a.enabled !== false)
         .map((a) => ({ kind: 'agent' as const, id: a.id })),
     ]
     for (const job of jobs) {
@@ -266,54 +283,78 @@ export function ResourcesHubPanel() {
     })
   }
 
+  const toggleAgentEnabled = async (id: string, enabled: boolean) => {
+    try {
+      await resourcesApi.setAgentEnabled(id, enabled)
+      toast.success(
+        enabled
+          ? t('resourceFlow.agentEnabled', language)
+          : t('resourceFlow.agentDisabled', language)
+      )
+      await refresh({ quiet: true })
+    } catch (e) {
+      toast.error(
+        e instanceof Error ? e.message : t('messagingSaveFailed', language)
+      )
+    }
+  }
+
+  const showOnly = (kind: Kind, step: FlowStep) => {
+    setShowModelModal(kind === 'model')
+    setShowExchangeModal(kind === 'exchange')
+    setShowAgentConfig(kind === 'agent')
+    setShowPlatformFlow(kind === 'platform')
+    setFlowStep(step)
+    setViewingKey(null)
+  }
+
   const openAddModel = () => {
     setEditingModel(null)
     setInitialModelId(null)
-    setShowModelModal(true)
-    setShowExchangeModal(false)
-    setShowAgentConfig(false)
+    showOnly('model', 0)
   }
 
   const openEditModel = (id: string) => {
     setEditingModel(id)
     setInitialModelId(null)
-    setShowModelModal(true)
-    setShowExchangeModal(false)
-    setShowAgentConfig(false)
+    showOnly('model', 1)
   }
 
-  const openAddExchange = (type?: string | null) => {
+  const openAddExchange = () => {
     setEditingExchange(null)
-    setInitialExchangeType(type || null)
-    setShowExchangeModal(true)
-    setShowModelModal(false)
-    setShowAgentConfig(false)
+    setInitialExchangeType(null)
+    showOnly('exchange', 0)
   }
 
   const openEditExchange = (id: string) => {
     setEditingExchange(id)
     setInitialExchangeType(null)
-    setShowExchangeModal(true)
-    setShowModelModal(false)
-    setShowAgentConfig(false)
+    showOnly('exchange', 1)
   }
 
   const openAgentConfig = (id?: string | null) => {
     setEditingAgent(id || null)
-    setShowAgentConfig(true)
-    setShowModelModal(false)
-    setShowExchangeModal(false)
+    showOnly('agent', id ? 1 : 0)
+  }
+
+  const openPlatformFlow = (id?: string | null) => {
+    setEditingPlatform(id || null)
+    setInitialPlatformType(null)
+    showOnly('platform', id ? 1 : 0)
   }
 
   const closeConfigPages = () => {
     setShowModelModal(false)
     setShowExchangeModal(false)
     setShowAgentConfig(false)
+    setShowPlatformFlow(false)
     setEditingModel(null)
     setInitialModelId(null)
     setEditingExchange(null)
     setInitialExchangeType(null)
     setEditingAgent(null)
+    setEditingPlatform(null)
+    setInitialPlatformType(null)
   }
 
   const handleSaveModel = async (
@@ -515,15 +556,12 @@ export function ResourcesHubPanel() {
 
   if (showModelModal) {
     return (
-      <div className="space-y-4">
-        <button
-          type="button"
-          onClick={closeConfigPages}
-          className="inline-flex items-center gap-1 text-xs text-strand-text-muted hover:text-strand-text"
-        >
-          <ChevronLeft size={14} />
-          {t('resourcesTab', language)}
-        </button>
+      <ResourceFlowShell
+        kind="model"
+        mode={editingModel ? 'edit' : 'add'}
+        step={flowStep}
+        onBack={closeConfigPages}
+      >
         <ModelConfigModal
           key={editingModel || initialModelId || 'add-model'}
           embedded
@@ -534,23 +572,21 @@ export function ResourcesHubPanel() {
           onSave={handleSaveModel}
           onDelete={handleDeleteModel}
           onClose={closeConfigPages}
+          onStepChange={setFlowStep}
           language={language}
         />
-      </div>
+      </ResourceFlowShell>
     )
   }
 
   if (showExchangeModal) {
     return (
-      <div className="space-y-4">
-        <button
-          type="button"
-          onClick={closeConfigPages}
-          className="inline-flex items-center gap-1 text-xs text-strand-text-muted hover:text-strand-text"
-        >
-          <ChevronLeft size={14} />
-          {t('resourcesTab', language)}
-        </button>
+      <ResourceFlowShell
+        kind="exchange"
+        mode={editingExchange ? 'edit' : 'add'}
+        step={flowStep}
+        onBack={closeConfigPages}
+      >
         <ExchangeConfigModal
           embedded
           allExchanges={exchanges}
@@ -559,23 +595,48 @@ export function ResourcesHubPanel() {
           onSave={handleSaveExchange}
           onDelete={handleDeleteExchange}
           onClose={closeConfigPages}
+          onStepChange={setFlowStep}
           language={language}
         />
-      </div>
+      </ResourceFlowShell>
     )
   }
 
   if (showAgentConfig) {
     return (
       <AgentConfigPanel
-        agents={(overview?.agents || []).map((a) => ({
-          id: a.id,
-          name: a.name,
-          configured: a.configured,
-        }))}
+        agents={(overview?.agents || [])
+          .filter((a) => a.enabled !== false)
+          .map((a) => ({
+            id: a.id,
+            name: a.name,
+            configured: a.configured,
+            tested: a.tested,
+            last_test_ok: a.last_test_ok,
+          }))}
         initialAgentId={editingAgent}
         onBack={closeConfigPages}
         onSaved={async () => {
+          await refresh()
+          closeConfigPages()
+        }}
+      />
+    )
+  }
+
+  if (showPlatformFlow) {
+    const boundCountByType: Record<string, number> = {}
+    for (const p of overview?.platforms || []) {
+      const type = String(p.platform_type || '')
+      if (type) boundCountByType[type] = (boundCountByType[type] || 0) + 1
+    }
+    return (
+      <PlatformConfigFlow
+        editingChannelId={editingPlatform}
+        initialType={initialPlatformType}
+        boundCountByType={boundCountByType}
+        onBack={closeConfigPages}
+        onDone={async () => {
           await refresh()
           closeConfigPages()
         }}
@@ -665,12 +726,14 @@ export function ResourcesHubPanel() {
               }
             >
               <option value="">{t('resourcesAuto', language)}</option>
-              {(overview?.agents || []).map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                  {a.configured ? ' · in use' : ''}
-                </option>
-              ))}
+              {(overview?.agents || [])
+                .filter((a) => a.enabled !== false)
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                    {a.configured ? ' · in use' : ''}
+                  </option>
+                ))}
             </select>
           </label>
           <label className="block text-xs text-strand-text-muted sm:col-span-2">
@@ -743,6 +806,7 @@ export function ResourcesHubPanel() {
       </section>
 
       <ResourceSection
+        kind="model"
         title={t('aiModels', language)}
         icon={<Cpu size={14} />}
         empty={t('settingsNoModelsYet', language)}
@@ -789,97 +853,86 @@ export function ResourcesHubPanel() {
         testingKey={testingKey}
         onTest={(id) => void runTest('model', id)}
         onEdit={openEditModel}
+        viewingKey={viewingKey}
+        onToggleView={setViewingKey}
         language={language}
       />
 
       <ResourceSection
+        kind="agent"
         title={t('resourcesAgents', language)}
         icon={<Terminal size={14} />}
         empty={t('resourcesNoAgents', language)}
-        addLabel={t('resourcesConfigure', language)}
+        addLabel={t('resourceFlow.addTitle.agent', language)}
         onAdd={() => openAgentConfig()}
-        rows={(overview?.agents || []).map((a) => ({
-          id: a.id,
-          title: a.name,
-          subtitle: a.configured
-            ? t('resourcesAgentConfigured', language)
-            : t('resourcesAgentAvailable', language),
-          enabled: true,
-          tested: a.tested,
-          last_test_ok: a.last_test_ok,
-          last_error: a.last_error,
-          latency_ms: a.latency_ms,
-          kind: 'agent' as const,
-        }))}
+        rows={(overview?.agents || []).map((a) => {
+          const enabled = a.enabled !== false
+          return {
+            id: a.id,
+            title: a.name,
+            subtitle: !enabled
+              ? t('resourceFlow.disabledTag', language)
+              : a.configured
+                ? t('resourcesAgentConfigured', language)
+                : t('resourcesAgentAvailable', language),
+            tag: !enabled
+              ? t('resourceFlow.disabledTag', language)
+              : a.configured
+                ? t('resourceFlow.inUse', language)
+                : undefined,
+            enabled,
+            tested: a.tested,
+            last_test_ok: a.last_test_ok,
+            last_error: a.last_error,
+            latency_ms: a.latency_ms,
+            kind: 'agent' as const,
+          }
+        })}
         testingKey={testingKey}
         onTest={(id) => void runTest('agent', id)}
         onEdit={(id) => openAgentConfig(id)}
+        onToggleEnabled={(id, enabled) => void toggleAgentEnabled(id, enabled)}
+        viewingKey={viewingKey}
+        onToggleView={setViewingKey}
         language={language}
         hint={t('resourcesAgentHint', language)}
       />
 
-      <section
+      <ResourceSection
         id="resource-platforms"
-        className="space-y-3 border-t border-strand-border/40 pt-6"
-      >
-        <h4 className="text-sm font-medium text-strand-text flex items-center gap-2">
-          <MessageSquare size={14} />
-          {t('messagingTab', language)}
-        </h4>
-        <p className="text-[11px] text-strand-text-muted leading-relaxed">
-          {t('resourcesPlatformHint', language)}
-        </p>
-        {(overview?.platforms || []).length > 0 && (
-          <ul className="space-y-2 mb-4">
-            {(overview?.platforms || []).map((p) => {
-              const badge = healthDot(p)
-              const key = `platform:${p.id}`
-              return (
-                <li
-                  key={p.id}
-                  className="rounded-xl border border-strand-border/40 bg-strand-bg/40 px-3.5 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium text-strand-text truncate">
-                      {String(p.name || p.id)}
-                    </div>
-                    <div className="text-[11px] text-strand-text-muted mt-0.5 truncate">
-                      {String(p.platform_type || '')}
-                      {p.latency_ms != null && p.tested
-                        ? ` · ${p.latency_ms}ms`
-                        : ''}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span
-                      className={`text-[11px] px-2 py-0.5 rounded-full ${badge.className}`}
-                    >
-                      {badge.label}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={testingKey === key}
-                      onClick={() => void runTest('platform', p.id)}
-                      className="text-xs px-2.5 py-1 rounded-lg border border-strand-border/50 text-strand-text hover:bg-strand-bg disabled:opacity-50"
-                    >
-                      {testingKey === key
-                        ? t('resourcesTesting', language)
-                        : t('resourcesTest', language)}
-                    </button>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        <MessagingChannelsPanel
-          embedded
-          platformsOnly
-          onChanged={() => void refresh({ quiet: true })}
-        />
-      </section>
+        kind="platform"
+        title={t('messagingTab', language)}
+        icon={<MessageSquare size={14} />}
+        empty={t('messagingEmpty', language)}
+        addLabel={t('messagingAdd', language)}
+        onAdd={() => openPlatformFlow()}
+        rows={(overview?.platforms || []).map((p) => ({
+          id: p.id,
+          title: String(p.name || p.id),
+          subtitle: [
+            String(p.platform_type || ''),
+            p.chat_enabled ? t('messagingChat', language) : '',
+            p.alerts_enabled ? t('messagingAlerts', language) : '',
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          enabled: p.enabled !== false,
+          tested: p.tested,
+          last_test_ok: p.last_test_ok,
+          last_error: p.last_error,
+          latency_ms: p.latency_ms,
+          kind: 'platform' as const,
+        }))}
+        testingKey={testingKey}
+        onTest={(id) => void runTest('platform', id)}
+        onEdit={(id) => openPlatformFlow(id)}
+        viewingKey={viewingKey}
+        onToggleView={setViewingKey}
+        language={language}
+      />
 
       <ResourceSection
+        kind="exchange"
         title={t('exchanges', language)}
         icon={<Building2 size={14} />}
         empty={t('settingsNoExchangesYet', language)}
@@ -899,6 +952,8 @@ export function ResourcesHubPanel() {
         testingKey={testingKey}
         onTest={(id) => void runTest('exchange', id)}
         onEdit={openEditExchange}
+        viewingKey={viewingKey}
+        onToggleView={setViewingKey}
         language={language}
       />
     </div>
@@ -1013,6 +1068,8 @@ function ResourcesUsageStrip({
 }
 
 function ResourceSection({
+  id,
+  kind,
   title,
   icon,
   empty,
@@ -1020,13 +1077,16 @@ function ResourceSection({
   testingKey,
   onTest,
   onEdit,
-  onEditHref,
+  onToggleEnabled,
   onAdd,
-  onAddHref,
   addLabel,
+  viewingKey,
+  onToggleView,
   hint,
   language,
 }: {
+  id?: string
+  kind: Kind
   title: string
   icon: React.ReactNode
   empty: string
@@ -1035,6 +1095,7 @@ function ResourceSection({
     title: string
     subtitle: string
     meta?: string
+    tag?: string
     enabled: boolean
     tested?: boolean
     last_test_ok?: boolean
@@ -1044,46 +1105,36 @@ function ResourceSection({
   }>
   testingKey: string | null
   onTest: (id: string) => void
-  onEdit?: (id: string) => void
-  onEditHref?: string
-  onAdd?: () => void
-  onAddHref?: string
-  addLabel?: string
+  onEdit: (id: string) => void
+  onToggleEnabled?: (id: string, enabled: boolean) => void
+  onAdd: () => void
+  addLabel: string
+  viewingKey: string | null
+  onToggleView: (key: string | null) => void
   hint?: string
   language: 'en' | 'zh' | 'id'
 }) {
   return (
-    <section className="space-y-3 border-t border-strand-border/40 pt-6">
+    <section id={id} className="space-y-3 border-t border-strand-border/40 pt-6">
       <div className="flex items-center justify-between gap-3">
         <h4 className="text-sm font-medium text-strand-text flex items-center gap-2">
           {icon}
           {title}
+          <BindingRuleBadge kind={kind} />
         </h4>
-        {onAdd && addLabel && (
-          <button
-            type="button"
-            onClick={onAdd}
-            className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-strand-gold/10 text-strand-gold font-medium"
-          >
-            <Plus size={14} />
-            {addLabel}
-          </button>
-        )}
-        {onAddHref && addLabel && (
-          <Link
-            to={onAddHref}
-            className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-strand-gold/10 text-strand-gold font-medium"
-          >
-            <Plus size={14} />
-            {addLabel}
-          </Link>
-        )}
+        <button
+          type="button"
+          onClick={onAdd}
+          className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-strand-gold/10 text-strand-gold font-medium"
+        >
+          <Plus size={14} />
+          {addLabel}
+        </button>
       </div>
-      {hint && (
-        <p className="text-[11px] text-strand-text-muted leading-relaxed">
-          {hint}
-        </p>
-      )}
+      <p className="text-[11px] text-strand-text-muted leading-relaxed">
+        <BindingRuleText kind={kind} />
+        {hint ? ` ${hint}` : ''}
+      </p>
       {rows.length === 0 ? (
         <p className="text-xs text-strand-text-muted">{empty}</p>
       ) : (
@@ -1091,71 +1142,96 @@ function ResourceSection({
           {rows.map((row) => {
             const badge = healthDot(row)
             const key = `${row.kind}:${row.id}`
+            const viewing = viewingKey === key
             return (
               <li
                 key={row.id}
-                className="rounded-xl border border-strand-border/40 bg-strand-bg/40 px-3.5 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                className={`rounded-xl border bg-strand-bg/40 px-3.5 py-3 space-y-3 ${
+                  viewing ? 'border-strand-gold/50' : 'border-strand-border/40'
+                } ${row.enabled ? '' : 'opacity-60'}`}
               >
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium text-strand-text truncate">
-                    {row.title}
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-sm font-medium text-strand-text truncate">
+                        {row.title}
+                      </span>
+                      {row.tag && (
+                        <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-strand-gold/10 text-strand-gold">
+                          {row.tag}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-strand-text-muted mt-0.5 truncate">
+                      {row.subtitle}
+                      {row.latency_ms != null && row.tested
+                        ? ` · ${row.latency_ms}ms`
+                        : ''}
+                    </div>
+                    {row.meta ? (
+                      <p className="text-[11px] text-strand-text-muted/90 mt-0.5 tabular-nums truncate">
+                        {row.meta}
+                      </p>
+                    ) : null}
+                    {row.last_error && row.tested && !row.last_test_ok ? (
+                      <p
+                        className="text-[11px] text-red-500/90 mt-1 line-clamp-2"
+                        title={row.last_error}
+                      >
+                        {row.last_error}
+                      </p>
+                    ) : null}
                   </div>
-                  <div className="text-[11px] text-strand-text-muted mt-0.5 truncate">
-                    {row.subtitle}
-                    {row.latency_ms != null && row.tested
-                      ? ` · ${row.latency_ms}ms`
-                      : ''}
-                  </div>
-                  {row.meta ? (
-                    <p className="text-[11px] text-strand-text-muted/90 mt-0.5 tabular-nums truncate">
-                      {row.meta}
-                    </p>
-                  ) : null}
-                  {row.last_error && row.tested && !row.last_test_ok ? (
-                    <p
-                      className="text-[11px] text-red-500/90 mt-1 line-clamp-2"
-                      title={row.last_error}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span
+                      className={`text-[11px] px-2 py-0.5 rounded-full ${badge.className}`}
                     >
-                      {row.last_error}
-                    </p>
-                  ) : null}
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className={`text-[11px] px-2 py-0.5 rounded-full ${badge.className}`}
-                  >
-                    {badge.label}
-                  </span>
-                  {onEdit && (
+                      {badge.label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onToggleView(viewing ? null : key)}
+                      className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border border-strand-border/50 text-strand-text hover:bg-strand-bg"
+                    >
+                      {viewing ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                      {viewing
+                        ? t('resourceFlow.hide', language)
+                        : t('resourceFlow.view', language)}
+                    </button>
                     <button
                       type="button"
                       onClick={() => onEdit(row.id)}
-                      className="p-1.5 rounded-lg border border-strand-border/50 text-strand-text-muted hover:text-strand-text hover:bg-strand-bg"
-                      title={t('resourcesConfigure', language)}
+                      className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border border-strand-border/50 text-strand-text hover:bg-strand-bg"
                     >
-                      <Pencil size={13} />
+                      <Pencil size={12} />
+                      {t('resourceFlow.edit', language)}
                     </button>
-                  )}
-                  {onEditHref && (
-                    <Link
-                      to={onEditHref}
-                      className="p-1.5 rounded-lg border border-strand-border/50 text-strand-text-muted hover:text-strand-text hover:bg-strand-bg"
-                      title={t('resourcesConfigure', language)}
+                    {onToggleEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleEnabled(row.id, !row.enabled)}
+                        className="text-xs px-2.5 py-1 rounded-lg border border-strand-border/50 text-strand-text-muted hover:text-strand-text hover:bg-strand-bg"
+                      >
+                        {row.enabled
+                          ? t('resourceFlow.disable', language)
+                          : t('resourceFlow.enable', language)}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={testingKey === key}
+                      onClick={() => onTest(row.id)}
+                      className="text-xs px-2.5 py-1 rounded-lg border border-strand-border/50 text-strand-text hover:bg-strand-bg disabled:opacity-50"
                     >
-                      <Pencil size={13} />
-                    </Link>
-                  )}
-                  <button
-                    type="button"
-                    disabled={testingKey === key}
-                    onClick={() => onTest(row.id)}
-                    className="text-xs px-2.5 py-1 rounded-lg border border-strand-border/50 text-strand-text hover:bg-strand-bg disabled:opacity-50"
-                  >
-                    {testingKey === key
-                      ? t('resourcesTesting', language)
-                      : t('resourcesTest', language)}
-                  </button>
+                      {testingKey === key
+                        ? t('resourcesTesting', language)
+                        : t('resourcesTest', language)}
+                    </button>
+                  </div>
                 </div>
+                {viewing && (
+                  <ResourceDetailPanel key={key} kind={row.kind} id={row.id} />
+                )}
               </li>
             )
           })}

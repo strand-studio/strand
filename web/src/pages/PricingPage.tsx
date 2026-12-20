@@ -65,7 +65,7 @@ export function PricingPage() {
       ),
       highlights: [
         copy(language, 'Markets / Trade / Autopilot / Portfolio', 'Markets / Trade / Autopilot / Portfolio', 'Markets / Trade / Autopilot / Portfolio'),
-        copy(language, 'Vergex 方向板 + Preflight + 硬风控闸', 'Vergex direction board + Preflight + hard gates', 'Papan arah Vergex + Preflight + hard gate'),
+        copy(language, '策略规则 + Preflight + 硬风控闸', 'Strategy rules + Preflight + hard gates', 'Aturan strategi + Preflight + hard gate'),
         copy(language, '多交易所（HL / CEX / Lighter / Aster）', 'Multi-venue (HL / CEX / Lighter / Aster)', 'Multi-venue (HL / CEX / Lighter / Aster)'),
         copy(language, 'Messaging 多 IM 绑定 + 告警', 'Multi-IM messaging + alerts', 'Messaging multi-IM + peringatan'),
         copy(language, 'Web Chat 只读行情 Copilot', 'Web Chat read-only market Copilot', 'Web Chat Copilot pasar baca-saja'),

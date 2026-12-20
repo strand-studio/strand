@@ -190,6 +190,24 @@ var agentBinaries = map[string][]string{
 	"copilot":    {"copilot"},
 }
 
+// agentInstalled reports whether any known binary for agentType is on PATH.
+func agentInstalled(agentType string) bool {
+	agentType = strings.TrimSpace(strings.ToLower(agentType))
+	if agentType == "" {
+		return false
+	}
+	bins := agentBinaries[agentType]
+	if len(bins) == 0 {
+		bins = []string{agentType}
+	}
+	for _, bin := range bins {
+		if _, err := exec.LookPath(bin); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
 func probeAgent(agentType string) error {
 	agentType = strings.TrimSpace(strings.ToLower(agentType))
 	if agentType == "" {

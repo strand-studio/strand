@@ -162,20 +162,6 @@ export function MarketSymbolPage() {
       { refreshInterval: 30_000, revalidateOnFocus: true }
     )
 
-  const { data: direction } = useSWR(
-    isLoggedIn && display
-      ? ['market-symbol-direction', display]
-      : null,
-    async () => {
-      try {
-        return await api.getVergexDirectionChangeCurrent(display)
-      } catch {
-        return null
-      }
-    },
-    { revalidateOnFocus: false }
-  )
-
   const bars = klines || []
   const range = useMemo(() => rangeHiLo(bars), [bars])
   const perf = useMemo(
@@ -521,38 +507,6 @@ export function MarketSymbolPage() {
                 )}
               </p>
             </section>
-
-            {isLoggedIn && direction && (
-              <section className="msd-card">
-                <h2>{text(language, '方向信号', 'Direction', 'Arah')}</h2>
-                <p className="msd-signal">
-                  <strong
-                    className={
-                      direction.direction === 'bullish' ||
-                      direction.new_bias === 'bullish'
-                        ? 'up'
-                        : direction.direction === 'bearish' ||
-                            direction.new_bias === 'bearish'
-                          ? 'down'
-                          : ''
-                    }
-                  >
-                    {direction.direction || direction.new_bias || '—'}
-                  </strong>
-                  {direction.mark_price != null && (
-                    <em>{formatPrice(direction.mark_price)}</em>
-                  )}
-                </p>
-                <p className="msd-note">
-                  {text(
-                    language,
-                    '来自 Vergex（数据源可用时）。',
-                    'From Vergex when the feed is available.',
-                    'Dari Vergex jika feed tersedia.'
-                  )}
-                </p>
-              </section>
-            )}
 
             <section className="msd-card">
               <h2>{text(language, '同所热门', 'Related on venue', 'Terkait di venue')}</h2>

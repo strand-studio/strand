@@ -35,8 +35,8 @@ func TestCoinCategory(t *testing.T) {
 
 func TestChatToolDefsSchema(t *testing.T) {
 	defs := chatToolDefs()
-	if len(defs) < 6 {
-		t.Fatalf("expected at least 6 tools, got %d", len(defs))
+	if len(defs) < 5 {
+		t.Fatalf("expected at least 5 tools, got %d", len(defs))
 	}
 	names := map[string]bool{}
 	for _, d := range defs {
@@ -55,7 +55,7 @@ func TestChatToolDefsSchema(t *testing.T) {
 		"list_supported_chains",
 		"list_markets",
 		"get_klines",
-		"get_direction_leaderboard",
+		"get_account_snapshot",
 		"market_brief",
 	} {
 		if !names[required] {

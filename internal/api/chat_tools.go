@@ -11,20 +11,18 @@ import (
 	"strand/internal/market"
 	"strand/internal/mcp"
 	"strand/internal/provider/hyperliquid"
-	"strand/internal/provider/vergex"
 )
 
 const chatSystemPrompt = `You are Strand Market Copilot — a concise trading research assistant.
 
 You help users with:
 - latest market prices and multi-timeframe context
-- Vergex direction signals, flow, and liquidation heat (when available)
 - multi-chain / multi-venue market coverage (Hyperliquid, CEX, Lighter, Aster)
 - high-level market suggestions (not personalized financial advice)
 
 Rules:
 1. Prefer calling tools for live facts. Do not invent prices, rankings, or news.
-2. When tools return empty data, say what is missing (e.g. Vergex data unavailable without a paid data gateway).
+2. When tools return empty data, say what is missing.
 3. Keep answers structured: short summary, key numbers, then optional caveats.
 4. Never place orders or claim you executed a trade.
 5. Reply in the same language the user uses.`
@@ -74,65 +72,6 @@ func chatToolDefs() []mcp.Tool {
 						"exchange": map[string]any{"type": "string"},
 						"interval": map[string]any{"type": "string", "description": "e.g. 15m, 1h, 4h, 1d"},
 						"limit":    map[string]any{"type": "integer"},
-					},
-					"required": []string{"symbol"},
-				},
-			},
-		},
-		{
-			Type: "function",
-			Function: mcp.FunctionDef{
-				Name:        "get_direction_leaderboard",
-				Description: "Vergex direction-change leaderboard (may be unavailable without a paid data gateway).",
-				Parameters: map[string]any{
-					"type": "object",
-					"properties": map[string]any{
-						"limit": map[string]any{"type": "integer"},
-					},
-				},
-			},
-		},
-		{
-			Type: "function",
-			Function: mcp.FunctionDef{
-				Name:        "get_direction_current",
-				Description: "Current Vergex direction bias for one symbol.",
-				Parameters: map[string]any{
-					"type": "object",
-					"properties": map[string]any{
-						"symbol": map[string]any{"type": "string"},
-					},
-					"required": []string{"symbol"},
-				},
-			},
-		},
-		{
-			Type: "function",
-			Function: mcp.FunctionDef{
-				Name:        "get_flow_markets",
-				Description: "Net flow markets ranking from Vergex.",
-				Parameters: map[string]any{
-					"type": "object",
-					"properties": map[string]any{
-						"chain":  map[string]any{"type": "string"},
-						"window": map[string]any{"type": "string"},
-						"limit":  map[string]any{"type": "integer"},
-					},
-				},
-			},
-		},
-		{
-			Type: "function",
-			Function: mcp.FunctionDef{
-				Name:        "get_liquidation_heatmap",
-				Description: "Cost / liquidation heatmap for a symbol.",
-				Parameters: map[string]any{
-					"type": "object",
-					"properties": map[string]any{
-						"symbol":     map[string]any{"type": "string"},
-						"marketType": map[string]any{"type": "string"},
-						"chain":      map[string]any{"type": "string"},
-						"liqBand":    map[string]any{"type": "string"},
 					},
 					"required": []string{"symbol"},
 				},
@@ -244,77 +183,10 @@ func (s *Service) executeChatTool(ctx context.Context, userID, name, rawArgs str
 		return toolResultJSON(map[string]any{
 			"symbol": symbol, "exchange": exchange, "interval": interval, "candles": klines,
 		})
-	case "get_direction_leaderboard":
-		client, err := s.resolveVergexClient(userID)
-		if err != nil {
-			return toolResultJSON(map[string]any{"error": err.Error()})
-		}
-		if client == nil {
-			return toolResultJSON(map[string]any{"items": []any{}, "message": vergex.ErrUnavailable.Error()})
-		}
-		data, err := client.GetDirectionChangeLeaderboard(ctx)
-		if err != nil {
-			return toolResultJSON(map[string]any{"error": err.Error()})
-		}
-		limit := argInt(args, "limit", 15)
-		items := data.Items
-		if limit > 0 && len(items) > limit {
-			items = items[:limit]
-		}
-		return toolResultJSON(map[string]any{"asOf": data.AsOf, "items": items})
-	case "get_direction_current":
-		symbol := argString(args, "symbol", "")
-		client, err := s.resolveVergexClient(userID)
-		if err != nil {
-			return toolResultJSON(map[string]any{"error": err.Error()})
-		}
-		if client == nil {
-			return toolResultJSON(map[string]any{"symbol": symbol, "message": vergex.ErrUnavailable.Error()})
-		}
-		raw, err := client.GetDirectionChangeCurrent(ctx, symbol)
-		if err != nil {
-			return toolResultJSON(map[string]any{"error": err.Error()})
-		}
-		return string(raw)
-	case "get_flow_markets":
-		client, err := s.resolveVergexClient(userID)
-		if err != nil {
-			return toolResultJSON(map[string]any{"error": err.Error()})
-		}
-		if client == nil {
-			return toolResultJSON(map[string]any{"message": vergex.ErrUnavailable.Error()})
-		}
-		raw, err := client.GetFlowMarkets(ctx,
-			argString(args, "chain", vergex.DefaultChain),
-			argString(args, "window", "1h"),
-			argInt(args, "limit", 20),
-		)
-		if err != nil {
-			return toolResultJSON(map[string]any{"error": err.Error()})
-		}
-		return string(raw)
-	case "get_liquidation_heatmap":
-		client, err := s.resolveVergexClient(userID)
-		if err != nil {
-			return toolResultJSON(map[string]any{"error": err.Error()})
-		}
-		if client == nil {
-			return toolResultJSON(map[string]any{"message": vergex.ErrUnavailable.Error()})
-		}
-		raw, err := client.GetCostLiquidationHeatmap(ctx, vergex.Query{
-			MarketType: argString(args, "marketType", vergex.DefaultMarketType),
-			Symbol:     argString(args, "symbol", ""),
-			Chain:      argString(args, "chain", vergex.DefaultChain),
-			LiqBand:    argString(args, "liqBand", "15"),
-		})
-		if err != nil {
-			return toolResultJSON(map[string]any{"error": err.Error()})
-		}
-		return string(raw)
 	case "get_account_snapshot":
 		return s.chatAccountSnapshot(userID, argString(args, "trader_id", ""))
 	case "market_brief":
-		return s.chatMarketBrief(ctx, userID, argString(args, "symbol", ""), normalizeExchangeQuery(argString(args, "exchange", "hyperliquid")))
+		return s.chatMarketBrief(ctx, argString(args, "symbol", ""), normalizeExchangeQuery(argString(args, "exchange", "hyperliquid")))
 	default:
 		return toolResultJSON(map[string]any{"error": fmt.Sprintf("unknown tool: %s", name)})
 	}
@@ -471,7 +343,7 @@ func (s *Service) chatAccountSnapshot(userID, traderID string) string {
 	return toolResultJSON(payload)
 }
 
-func (s *Service) chatMarketBrief(ctx context.Context, userID, symbol, exchange string) string {
+func (s *Service) chatMarketBrief(ctx context.Context, symbol, exchange string) string {
 	if symbol == "" {
 		return toolResultJSON(map[string]any{"error": "symbol required"})
 	}
@@ -489,18 +361,6 @@ func (s *Service) chatMarketBrief(ctx context.Context, userID, symbol, exchange 
 		brief["candles_1h"] = len(klines)
 	} else if err != nil {
 		brief["klines_error"] = err.Error()
-	}
-	if client, err := s.resolveVergexClient(userID); err == nil && client != nil {
-		if raw, err := client.GetDirectionChangeCurrent(ctx, symbol); err == nil {
-			var parsed any
-			if json.Unmarshal(raw, &parsed) == nil {
-				brief["direction"] = parsed
-			} else {
-				brief["direction_raw"] = string(raw)
-			}
-		}
-	} else {
-		brief["direction"] = "unavailable (Vergex data requires a paid data gateway)"
 	}
 	return toolResultJSON(brief)
 }

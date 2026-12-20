@@ -9,6 +9,7 @@ import { resolveLaunchExchange, resolveLaunchModel } from './resolve'
 import type { LaunchOutcome } from './types'
 
 export const AUTOPILOT_TRADER_NAME = 'Strand Autopilot'
+const DEFAULT_STRATEGY_NAME = 'Strand Auto Strategy'
 /** Legacy trader name from older builds; still matched so relaunch updates in place. */
 const LEGACY_AUTOPILOT_TRADER_NAMES = ['NOFX Autopilot'] as const
 
@@ -98,9 +99,6 @@ export async function launchAutopilot(
           trader.trader_name as (typeof LEGACY_AUTOPILOT_TRADER_NAMES)[number]
         )
       ) ||
-      existingTraders.find((trader) =>
-        (trader.strategy_name || '').toLowerCase().includes('vergex')
-      ) ||
       null
 
     const autopilot = existing
@@ -154,19 +152,13 @@ export async function launchAutopilot(
 
 /**
  * Default strategy provisioning for the guided panel: reuse the active
- * Vergex direction-board strategy, otherwise create and activate it.
+ * strategy (or the first saved one), otherwise create and activate the
+ * built-in default.
  */
-export async function ensureVergexStrategy(): Promise<string> {
+export async function ensureAutopilotStrategy(): Promise<string> {
   const strategies = await api.getStrategies()
   const existing =
-    strategies.find(
-      (strategy) =>
-        strategy.is_active &&
-        strategy.config?.ai_config?.coin_source?.source_type === 'vergex_signal'
-    ) ||
-    strategies.find((strategy) =>
-      strategy.name.toLowerCase().includes('vergex')
-    )
+    strategies.find((strategy) => strategy.is_active) || strategies[0]
 
   if (existing) {
     if (!existing.is_active) {
@@ -177,9 +169,9 @@ export async function ensureVergexStrategy(): Promise<string> {
 
   const config = await api.getDefaultStrategyConfig()
   const created = await api.createStrategy({
-    name: 'Strand Vergex Auto Strategy',
+    name: DEFAULT_STRATEGY_NAME,
     description:
-      'Single built-in strategy: Vergex direction board, per-symbol details, raw candles, then execution.',
+      'Built-in strategy: market-ranked or pinned symbols, raw candles, AI decision, hard risk gates.',
     config,
   })
   if (created?.id) {
@@ -188,10 +180,10 @@ export async function ensureVergexStrategy(): Promise<string> {
   }
 
   const refreshed = await api.getStrategies()
-  const fallback = refreshed.find((strategy) =>
-    strategy.name.toLowerCase().includes('vergex')
+  const fallback = refreshed.find(
+    (strategy) => strategy.name === DEFAULT_STRATEGY_NAME
   )
-  if (!fallback) throw new Error('Failed to create Vergex strategy')
+  if (!fallback) throw new Error('Failed to create default strategy')
   await api.activateStrategy(fallback.id)
   return fallback.id
 }

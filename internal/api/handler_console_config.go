@@ -329,7 +329,6 @@ func (s *Service) consolePromptTemplates(c *gin.Context) {
 	writeJSON(c, http.StatusOK, gin.H{
 		"templates": []gin.H{
 			{"name": "default"},
-			{"name": "vergex_autopilot"},
 		},
 	})
 }

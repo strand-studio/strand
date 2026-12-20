@@ -152,15 +152,13 @@
 
 .msd-change.up,
 .msd-perf-grid .up,
-.msd-related .up,
-.msd-signal .up {
+.msd-related .up {
   color: var(--mk-up);
 }
 
 .msd-change.down,
 .msd-perf-grid .down,
-.msd-related .down,
-.msd-signal .down {
+.msd-related .down {
   color: var(--mk-down);
 }
 
@@ -415,20 +413,6 @@
   padding: 10px 12px;
   font-size: 0.95rem;
   font-variant-numeric: tabular-nums;
-}
-
-.msd-signal {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin: 0;
-  font-size: 1.1rem;
-}
-
-.msd-signal em {
-  font-style: normal;
-  color: var(--mk-muted);
-  font-size: 0.9rem;
 }
 
 .msd-related {

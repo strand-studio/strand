@@ -119,17 +119,10 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 		authed.POST("/strategies/:id/duplicate", concrete.consoleStrategyDuplicate)
 		authed.POST("/strategies/:id/backtest", concrete.consoleStrategyBacktest)
 
-		// Vergex / authenticated market extras
+		// authenticated account history
 		authed.GET("/equity-history", concrete.consoleEquityHistory)
 		authed.POST("/equity-history-batch", concrete.consoleEquityHistoryBatch)
 		authed.GET("/positions/history", concrete.consolePositionsHistory)
-		authed.GET("/vergex/direction-change/leaderboard", concrete.consoleVergexLeaderboard)
-		authed.GET("/vergex/direction-change/current", concrete.consoleVergexCurrent)
-		authed.GET("/vergex/direction-change/history", concrete.consoleVergexHistory)
-		authed.GET("/vergex/cost-liquidation-heatmap", concrete.consoleVergexHeatmap)
-		authed.GET("/vergex/holder-winrate-map", concrete.consoleVergexWinrate)
-		authed.GET("/vergex/holder-winrate-map/holders", concrete.consoleVergexWinrateHolders)
-		authed.GET("/vergex/flow-markets", concrete.consoleVergexFlowMarkets)
 
 		// AI market chat
 		authed.GET("/chat/tools", concrete.consoleChatTools)
@@ -167,7 +160,10 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 		authed.GET("/resources", concrete.consoleResourcesOverview)
 		authed.GET("/resources/defaults", concrete.consoleResourcesDefaultsGet)
 		authed.PUT("/resources/defaults", concrete.consoleResourcesDefaultsPut)
-		authed.POST("/resources/:kind/:id/test", concrete.consoleResourceTest)
+	authed.POST("/resources/:kind/:id/test", concrete.consoleResourceTest)
+	authed.GET("/resources/:kind/:id/detail", concrete.consoleResourceDetail)
+	authed.POST("/resources/:kind/:id/reveal", concrete.consoleResourceReveal)
+	authed.PUT("/resources/agent/:id/enabled", concrete.consoleAgentSetEnabled)
 
 		authed.PUT("/competition/rules", concrete.consoleCompetitionRulesPut)
 

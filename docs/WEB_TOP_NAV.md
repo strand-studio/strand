@@ -38,7 +38,7 @@
 | **Trade** / 交易 | `/trade` | `/frontier` · `/planning` | 是 | 人机共策：对比市价/限价/Ladder/TWAP 后再确认 |
 | **Portfolio** / 资产 | `/portfolio` | `/dashboard` | 是 | 权益、持仓、硬闸与决策；可暂停 / Safe Mode |
 | **Autopilot** / 自动驾驶 | `/autopilot` | `/traders` | 否（访客引导）/ 启动需登录 | 未登录看启动指南；登录后 Preflight → 启动 |
-| **Strategy** / 策略 | `/strategy` | — | 是 | 硬风控、方向板规则、轻量回测后激活 |
+| **Strategy** / 策略 | `/strategy` | — | 是 | 硬风控、候选标的、轻量回测后激活 |
 | **Leaderboard** / 排行榜 | `/leaderboard` | `/competition` | 否 | 公开浏览 opt-in 排名；参赛需登录后启动 Autopilot |
 | **More → Chat** / 对话 | `/chat` | — | 是 | 只读工具问行情；下单请走 Trade |
 | **More → Pricing** / 定价 | `/pricing` | — | 否 | Community / Cloud / Pro / Team 分档与能力对照 |
@@ -94,7 +94,7 @@
   → Autopilot：绑 AI（自带 API Key）+ 交易所，Preflight 绿灯后启动
   → Portfolio：看权益、持仓、决策；必要时暂停
   → Trade：手动确认计划再下单
-  → Strategy：调硬闸与方向板规则
+  → Strategy：调硬闸与候选标的
 ```
 
 ---

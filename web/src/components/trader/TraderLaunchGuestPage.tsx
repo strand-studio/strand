@@ -50,9 +50,9 @@ const setupSteps = [
 ]
 
 const pipeline = [
-  'Read the live Vergex direction board (when available), with US stocks prioritized before crypto.',
-  'Load current direction, direction history, and cost/liquidation structure for each candidate.',
-  'Confirm with raw OHLCV candles, then trade full-size 10x only when the setup is strong enough.',
+  'Build the candidate universe from your strategy: a live market ranking or your pinned symbols.',
+  'Feed raw OHLCV candles, positions and account state for each candidate to your AI model.',
+  'Execute only when the setup is strong enough and every hard risk gate passes.',
 ]
 
 export function TraderLaunchGuestPage() {
@@ -69,9 +69,9 @@ export function TraderLaunchGuestPage() {
               One strategy. Four setup steps. Then it trades.
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-7 text-strand-text-muted">
-              Strand runs a single direction-board strategy: board, per-market
-              details, liquidation structure, candles, execution. No strategy
-              picker, no manual symbol picking required.
+              Strand ships a built-in strategy: a live market ranking picks the
+              candidates, the AI reads raw candles, and hard risk gates guard
+              execution. No manual symbol picking required.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
               <Link

@@ -76,9 +76,6 @@ export function recordActivity(
     const names: Record<string, string> = {
       funding: 'Funding rate',
       open_interest: 'Open interest',
-      hyperdata_cost: 'Cost and liquidation',
-      hyperdata_profit: 'Profit leaderboard',
-      hyperdata_winrate: 'Holder win rate',
     }
     const metrics = Array.isArray(d.metrics)
       ? (d.metrics as { label: string; value: string; unit: string }[])

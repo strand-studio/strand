@@ -17,7 +17,6 @@ The CLI/operator surface remains at **`/api/v1/*`**.
 | Risk hard gates | Strategy `risk_control.daily_loss_limit_pct` / `max_drawdown_pct` pause Autopilot (keep positions); Portfolio `POST /traders/:id/pause|resume`; Telegram alerts on pause / safe mode / trading blocked / crash |
 | Strategies | full CRUD + `active` / `activate` / `duplicate` / `default-config` |
 | Markets (public) | `GET /chains`, `/symbols`, `/klines` — no JWT; powers `/markets` page |
-| Vergex | `/vergex/direction-change/*`, `/cost-liquidation-heatmap`, `/holder-winrate-map*`, `/flow-markets` |
 | AI Chat | `GET /chat/tools`, `POST /chat/tools/test`, `POST /chat/completions`, `POST /chat/stream` |
 
 ## Multi-chain / venues
@@ -30,7 +29,7 @@ Supported exchange catalog includes Hyperliquid, Binance, Bybit, OKX, Gate, Bitg
 - Page: `/chat`
 - Stream protocol: SSE frames `data: {"type":"...","data":{...}}`
   - `start` · `tool_start` · `tool_result` · `delta` · `error` · `done`
-- Tools (read-only): `list_supported_chains`, `list_markets`, `get_klines`, `get_direction_*`, `get_flow_markets`, `get_liquidation_heatmap`, `get_account_snapshot`, `market_brief`
+- Tools (read-only): `list_supported_chains`, `list_markets`, `get_klines`, `get_account_snapshot`, `market_brief`
 - Manual tool test: `POST /api/chat/tools/test` with `{ "name", "args" }`
 - Unit tests: `go test ./internal/api/ -run 'Chat|Normalize|CoinCategory|Arg|Tool'`
 
