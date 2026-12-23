@@ -7,10 +7,11 @@ The CLI/operator surface remains at **`/api/v1/*`**.
 
 | Area | Endpoints |
 |------|-----------|
-| Bootstrap | `GET /api/config`, `GET /api/crypto/config` |
-| Auth | `POST /api/register`, `/login`, `/admin-login`, `/logout`, `PUT /api/user/password` |
-| Traders | `GET /my-traders`, CRUD `/traders`, `start`/`stop`/`pause`/`resume`, `PUT /traders/:id/runtime` (live scan interval **and** leverage), `GET /traders/:id/config` (strategy lev + hard-gate limits), `competition`, `prompt` |
-| Portfolio (console APIs) | `GET /status` (incl. `peak_equity` / `day_start_equity` / gate limits / `last_ai_error` / `last_order_error`), `/account`, `/positions`, `/decisions`, `/statistics`, `/competition`, `/equity-history`, `POST /equity-history-batch`, `/positions/history` |
+| Bootstrap | `GET /api/config`, `GET /api/crypto/config`, `GET /api/crypto/public-key` (RSA-OAEP; `PUT /models` and `POST/PUT /exchanges` accept the encrypted envelope or plain JSON) |
+| Auth | `POST /api/register`, `/login`, `/admin-login`, `/logout`, `/password/forgot`, `/password/reset`, `PUT /api/user/password`. CLI: `strand register --email … --password …`, `strand reset-password --email … [--password …]` |
+| Traders | `GET /my-traders`, CRUD `/traders`, `start`/`stop`/`pause`/`resume`, `POST /traders/:id/close-position` (`{symbol, side}` market-close + verify flat), `PUT /traders/:id/runtime` (any of `scan_interval_minutes`, `btc_eth_leverage`, `altcoin_leverage`, `max_positions`, `max_margin_usage` (0–1, or percent), `btc_eth_position_ratio`, `altcoin_position_ratio`, `min_confidence`, `min_risk_reward_ratio`, `daily_loss_limit_pct`, `max_drawdown_pct`; clamped, written to the bound strategy and hot-reloaded on every loaded trader sharing it; returns `applied_live`, `is_running`, `shared_traders[]`, `risk_control`), `GET /traders/:id/config` (strategy lev + hard-gate limits), `competition`, `prompt` |
+| Leaderboard | Public `GET /competition`, `/top-traders` (PnL %, positions, margin % only), `GET /competition/rules`; `PUT /competition/rules` **admin only** (API token / admin login / first registered account) |
+| Portfolio (console APIs) | `GET /status` (incl. `peak_equity` / `day_start_equity` / gate limits / `last_ai_error` / `last_order_error`), `/account`, `/positions`, `/decisions`, `/statistics`, `/equity-history`, `POST /equity-history-batch`, `/positions/history`, `GET /positions/replay?trader_id=&position_id=` (hold-window candles with auto interval, `excursion` MFE/MAE/captured, related decision `cycles[]` with full records, `equity[]`) |
 | Models / Exchanges | `GET/PUT /models`, `POST /models/test`, `GET/POST/PUT/DELETE /exchanges`, `POST /exchanges/test`, `GET /exchanges/account-state`, supported lists |
 | Backup | `GET /backup/export` (`?include_secrets=1`), `POST /backup/import` — see [OPS_RUNBOOK.md](./OPS_RUNBOOK.md) |
 | Launch readiness | `POST /launch/preflight`, `GET /traders/:id/preflight` — AI API key + exchange balance + trade-auth (HL agent) checks; start rejects with `error_key=trader.start.preflight_failed` |
@@ -65,9 +66,10 @@ AI models are bring-your-own-key only: DeepSeek, OpenAI, Claude, Qwen, Gemini, G
 
 | Area | Endpoints / UI |
 |------|----------------|
-| Chat sessions | `GET/POST /api/chat/sessions`, `GET/PUT/DELETE /api/chat/sessions/:id`; stream accepts `session_id` and persists turns |
+| Chat sessions | `GET/POST /api/chat/sessions` (list rows add `message_count`, `preview`, `context_symbol`, `context_exchange`), `GET/PUT/DELETE /api/chat/sessions/:id` (PUT takes `title` and/or `model_id`); stream accepts `session_id`, stores the user turn first, then context/tool rows and the (possibly partial) answer |
+| Chat market context | `POST /chat/stream` and `/chat/completions` accept `market_context: {symbol, exchange, interval}`; the server fetches 96 bars, adds an indicator summary to the prompt, and streams SSE `context` (`symbol`, `exchange`, `interval`, `summary`, `candles`, `announce`) or `context_error`; completions return `market_context` / `market_context_error` |
 | Discord / Slack | `GET/POST/DELETE /api/notify/:type` + **runtime alert fan-out** (webhook or bot+channel) aligned with Telegram |
-| Strategy backtest | `POST /api/strategies/:id/backtest` — EMA/RSI + RiskControl hard gates + `equity_curve` |
+| Strategy backtest | `POST /api/strategies/:id/backtest` — body `symbols[]` (≤5, default strategy coins), `exchange`, `interval`, `lookback_bars` (120–1000), `initial_balance`, `fee_bps`, `slippage_bps`; shared-account rule replay (`method: strategy_rule_replay`) with leverage, sizing, margin cap, max positions, ATR stop + reward:risk target, fees, slippage, daily-loss and drawdown gates; returns `stats`, `per_symbol`, `benchmark_pct`, `exposure_pct`, `fees_total`, `trade_log`, `gate_events`, `assumptions`, `equity_curve` |
 | Competition rules | `GET/PUT /api/competition/rules`; scoring: `pnl_pct` \| `normalized_initial` \| **`window_equity`** |
 | Chart-to-order | Portfolio panel → Autopilot seed **or** Trade `compile=1` plan path |
 | Trade watchlist | Local prefs (`strand.frontier.prefs.v1`) + star filter on Markets · route `/trade` |

@@ -1,6 +1,7 @@
 package trader
 
 import (
+	"errors"
 	"fmt"
 	"strand/internal/kernel"
 	"strand/internal/logger"
@@ -18,9 +19,35 @@ import (
 	"strand/internal/trader/kucoin"
 	"strand/internal/trader/lighter"
 	"strand/internal/trader/okx"
+	"strings"
 	"sync"
 	"time"
 )
+
+var (
+	ErrNoTradingBalance   = errors.New("exchange account has no available balance; fund the trading account, then start again")
+	ErrBalanceUnavailable = errors.New("unable to read balance from exchange")
+	ErrTestnetUnsupported = errors.New("testnet is not available for this exchange; switch the account to Mainnet")
+)
+
+// TestnetSupported reports whether a testnet-marked account is routed to the venue's testnet
+// (Binance futures testnet, Bybit api-testnet, OKX demo trading, Hyperliquid testnet).
+func TestnetSupported(exchange string) bool {
+	switch strings.ToLower(strings.TrimSpace(exchange)) {
+	case "binance", "bybit", "okx", "hyperliquid":
+		return true
+	default:
+		return false
+	}
+}
+
+// CheckTestnet rejects testnet-marked accounts on venues that would otherwise trade on mainnet.
+func CheckTestnet(exchange string, testnet bool) error {
+	if testnet && !TestnetSupported(exchange) {
+		return fmt.Errorf("%w (%s)", ErrTestnetUnsupported, exchange)
+	}
+	return nil
+}
 
 func (at *AutoTrader) logTag() string {
 	if at == nil {
@@ -109,6 +136,9 @@ type AutoTraderConfig struct {
 	// Indodax API configuration
 	IndodaxAPIKey    string
 	IndodaxSecretKey string
+
+	// Testnet routes Binance / Bybit / OKX to their test environments (see TestnetSupported).
+	Testnet bool
 
 	// Hyperliquid configuration
 	HyperliquidPrivateKey  string
@@ -307,16 +337,23 @@ func NewAutoTrader(config AutoTraderConfig, st *store.Store, userID string) (*Au
 	}
 	logger.Infof("📊 [%s] Position mode: %s", config.Name, marginModeStr)
 
+	if err := CheckTestnet(config.Exchange, config.Testnet); err != nil {
+		return nil, err
+	}
+	if config.Testnet {
+		logger.Infof("🧪 [%s] Testnet account: orders go to the %s test environment", config.Name, config.Exchange)
+	}
+
 	switch config.Exchange {
 	case "binance":
 		logger.Infof("🏦 [%s] Using Binance Futures trading", config.Name)
-		trader = binance.NewFuturesTrader(config.BinanceAPIKey, config.BinanceSecretKey, userID)
+		trader = binance.NewFuturesTraderNet(config.BinanceAPIKey, config.BinanceSecretKey, userID, config.Testnet)
 	case "bybit":
 		logger.Infof("🏦 [%s] Using Bybit Futures trading", config.Name)
-		trader = bybit.NewBybitTrader(config.BybitAPIKey, config.BybitSecretKey)
+		trader = bybit.NewBybitTraderNet(config.BybitAPIKey, config.BybitSecretKey, config.Testnet)
 	case "okx":
 		logger.Infof("🏦 [%s] Using OKX Futures trading", config.Name)
-		trader = okx.NewOKXTrader(config.OKXAPIKey, config.OKXSecretKey, config.OKXPassphrase)
+		trader = okx.NewOKXTraderNet(config.OKXAPIKey, config.OKXSecretKey, config.OKXPassphrase, config.Testnet)
 	case "bitget":
 		logger.Infof("🏦 [%s] Using Bitget Futures trading", config.Name)
 		trader = bitget.NewBitgetTrader(config.BitgetAPIKey, config.BitgetSecretKey, config.BitgetPassphrase)
@@ -368,7 +405,7 @@ func NewAutoTrader(config AutoTraderConfig, st *store.Store, userID string) (*Au
 		logger.Infof("📊 [%s] Initial balance not set, attempting to fetch current balance from exchange...", config.Name)
 		account, err := trader.GetBalance()
 		if err != nil {
-			return nil, fmt.Errorf("initial balance not set and unable to fetch balance from exchange: %w", err)
+			return nil, fmt.Errorf("%w: %v", ErrBalanceUnavailable, err)
 		}
 		// Try multiple balance field names (different exchanges return different formats).
 		foundBalance := extractInitialBalance(account)
@@ -384,7 +421,7 @@ func NewAutoTrader(config AutoTraderConfig, st *store.Store, userID string) (*Au
 				}
 			}
 		} else {
-			return nil, fmt.Errorf("initial balance must be greater than 0, please set InitialBalance in config or ensure exchange account has balance")
+			return nil, ErrNoTradingBalance
 		}
 	}
 

@@ -146,6 +146,7 @@ export interface TraderInfo {
   exchange_id?: string
   is_running?: boolean
   startup_warning?: string
+  startup_error_key?: string
   last_runtime_error?: string
   last_runtime_error_at?: string
   scan_interval?: string
@@ -165,9 +166,8 @@ export interface CompetitionTraderData {
   trader_name: string
   ai_model: string
   exchange: string
-  total_equity: number
-  total_pnl: number
   total_pnl_pct: number
+  score_pct?: number
   position_count: number
   margin_used_pct: number
   is_running: boolean
@@ -186,6 +186,38 @@ export interface CompetitionData {
   count: number
   total_count?: number
   rules?: CompetitionRules
+}
+
+/** Risk knobs a running Autopilot applies without restart (PUT /traders/:id/runtime). */
+export interface TraderRuntimeRisk {
+  btc_eth_leverage?: number
+  altcoin_leverage?: number
+  max_positions?: number
+  max_margin_usage?: number
+  btc_eth_position_ratio?: number
+  altcoin_position_ratio?: number
+  min_confidence?: number
+  min_risk_reward_ratio?: number
+  daily_loss_limit_pct?: number
+  max_drawdown_pct?: number
+}
+
+export interface TraderRuntimePatch extends TraderRuntimeRisk {
+  scan_interval_minutes?: number
+}
+
+export interface TraderRuntimeResult {
+  ok?: boolean
+  applied_live?: boolean
+  is_running?: boolean
+  scan_interval_minutes?: number
+  risk_control?: TraderRuntimeRisk
+  shared_traders?: Array<{
+    trader_id: string
+    trader_name: string
+    is_running: boolean
+    reloaded: boolean
+  }>
 }
 
 // Trader Configuration Data for View Modal / Dashboard strip
@@ -208,13 +240,9 @@ export interface TraderConfigData {
   max_margin_usage?: number
   daily_loss_limit_pct?: number
   max_drawdown_limit_pct?: number
-  risk_control?: {
+  risk_control?: TraderRuntimeRisk & {
     btc_eth_max_leverage?: number
     altcoin_max_leverage?: number
-    max_positions?: number
-    max_margin_usage?: number
-    daily_loss_limit_pct?: number
-    max_drawdown_pct?: number
   }
   trading_symbols?: string
   custom_prompt?: string
@@ -249,6 +277,44 @@ export interface HistoricalPosition {
   close_reason: string
   created_at: string
   updated_at: string
+}
+
+/** GET /positions/replay — one closed (or open) position replayed on its chart. */
+export interface PositionReplayResponse {
+  position: HistoricalPosition
+  exchange: string
+  kline_symbol: string
+  interval: string
+  interval_ms: number
+  window_start: number
+  window_end: number
+  candles: Array<{
+    time: number
+    open: number
+    high: number
+    low: number
+    close: number
+    volume: number
+  }>
+  kline_error?: string
+  excursion: {
+    price_move_pct: number
+    mfe_pct: number
+    mae_pct: number
+    mfe_at: number
+    mae_at: number
+    mfe_on_margin_pct: number
+    mae_on_margin_pct: number
+    captured_pct: number
+  }
+  cycles: Array<{
+    role: 'open' | 'close' | 'hold'
+    unrealized_pnl: number | null
+    record: DecisionRecord
+    timestamp_ms: number
+    within_hold: boolean
+  }>
+  equity: Array<{ time: number; equity: number }>
 }
 
 // Matches Go TraderStats struct exactly

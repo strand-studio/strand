@@ -15,6 +15,7 @@ import (
 	"strand/internal/planning/live"
 	"strand/internal/security"
 	"strand/internal/store"
+	"strand/internal/trader"
 	"strand/internal/trader/aster"
 	"strand/internal/trader/binance"
 	"strand/internal/trader/bitget"
@@ -265,23 +266,26 @@ func buildCredentialExchangeTrader(in exchangeCredentialInput) (types.Trader, er
 	if exType == "" {
 		return nil, fmt.Errorf("exchange_type required")
 	}
+	if err := trader.CheckTestnet(exType, in.Testnet); err != nil {
+		return nil, err
+	}
 
 	switch exType {
 	case "binance":
 		if strings.TrimSpace(in.APIKey) == "" || strings.TrimSpace(in.SecretKey) == "" {
 			return nil, fmt.Errorf("Binance API key and secret key required")
 		}
-		return binance.NewFuturesTrader(in.APIKey, in.SecretKey, in.UserID), nil
+		return binance.NewFuturesTraderNet(in.APIKey, in.SecretKey, in.UserID, in.Testnet), nil
 	case "bybit":
 		if strings.TrimSpace(in.APIKey) == "" || strings.TrimSpace(in.SecretKey) == "" {
 			return nil, fmt.Errorf("Bybit API key and secret key required")
 		}
-		return bybit.NewBybitTrader(in.APIKey, in.SecretKey), nil
+		return bybit.NewBybitTraderNet(in.APIKey, in.SecretKey, in.Testnet), nil
 	case "okx":
 		if strings.TrimSpace(in.APIKey) == "" || strings.TrimSpace(in.SecretKey) == "" || strings.TrimSpace(in.Passphrase) == "" {
 			return nil, fmt.Errorf("OKX API key, secret key and passphrase required")
 		}
-		return okx.NewOKXClient(in.APIKey, in.SecretKey, in.Passphrase), nil
+		return okx.NewOKXClient(in.APIKey, in.SecretKey, in.Passphrase).WithDemo(in.Testnet), nil
 	case "bitget":
 		if strings.TrimSpace(in.APIKey) == "" || strings.TrimSpace(in.SecretKey) == "" || strings.TrimSpace(in.Passphrase) == "" {
 			return nil, fmt.Errorf("Bitget API key, secret key and passphrase required")
@@ -377,7 +381,7 @@ func buildPlanningBroker(st *store.Store, userID, exchangeID string) (live.Broke
 	}
 	// Prefer a clock-calibrated Binance client for signed planning submits.
 	if strings.EqualFold(ex.ExchangeType, "binance") {
-		bt, err := binance.NewAccountTrader(context.Background(), in.APIKey, in.SecretKey, userID)
+		bt, err := binance.NewAccountTraderNet(context.Background(), in.APIKey, in.SecretKey, userID, in.Testnet)
 		if err != nil {
 			return nil, "", err
 		}

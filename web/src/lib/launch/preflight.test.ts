@@ -5,6 +5,7 @@ import {
   primaryFailingExchangeId,
   primarySetupTarget,
   setupQueryForPreflight,
+  setupPathFor,
   setupTargetForCheck,
 } from './preflight'
 
@@ -111,5 +112,25 @@ describe('setupQueryForPreflight', () => {
         ])
       )
     ).toBe('ai-model')
+  })
+})
+
+describe('setupPathFor', () => {
+  it('sends credential fixes to Settings → Resources', () => {
+    expect(setupPathFor('ai-model')).toBe(
+      '/settings?tab=resources&configure=model'
+    )
+    expect(setupPathFor('exchange', 'ex-okx-9')).toBe(
+      '/settings?tab=resources&configure=exchange&id=ex-okx-9'
+    )
+    expect(setupPathFor('hyperliquid')).toBe(
+      '/settings?tab=resources&configure=exchange&type=hyperliquid'
+    )
+  })
+
+  it('keeps Hyperliquid funding on the Autopilot panel', () => {
+    expect(setupPathFor('hyperliquid-funds')).toBe(
+      '/autopilot?view=autopilot&setup=hyperliquid-funds'
+    )
   })
 })

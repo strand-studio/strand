@@ -14,6 +14,7 @@ import type {
 
 interface PositionHistoryProps {
   traderId: string
+  onReplay?: (positionId: number) => void
 }
 
 // Format number with proper decimals (for large numbers)
@@ -238,7 +239,13 @@ function DirectionStatsCard({
 }
 
 // Position Row Component
-function PositionRow({ position }: { position: HistoricalPosition }) {
+function PositionRow({
+  position,
+  onReplay,
+}: {
+  position: HistoricalPosition
+  onReplay?: (positionId: number) => void
+}) {
   const side = position.side || ''
   const isLong = side.toUpperCase() === 'LONG'
   const realizedPnl = position.realized_pnl || 0
@@ -367,11 +374,28 @@ function PositionRow({ position }: { position: HistoricalPosition }) {
       <td className="py-3 px-4 text-right text-xs" style={{ color: 'var(--text-tertiary)' }}>
         {formatDate(position.exit_time)}
       </td>
+      {onReplay ? (
+        <td className="py-3 px-2 text-right">
+          <button
+            type="button"
+            onClick={() => onReplay(position.id)}
+            className="text-xs px-2 py-1 rounded"
+            style={{
+              border: '1px solid var(--panel-border)',
+              color: 'var(--text-secondary)',
+              background: 'transparent',
+              cursor: 'pointer',
+            }}
+          >
+            ▶
+          </button>
+        </td>
+      ) : null}
     </tr>
   )
 }
 
-export function PositionHistory({ traderId }: PositionHistoryProps) {
+export function PositionHistory({ traderId, onReplay }: PositionHistoryProps) {
   const { language } = useLanguage()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -902,11 +926,12 @@ export function PositionHistory({ traderId }: PositionHistoryProps) {
                 >
                   {t('positionHistory.closedAt', language)}
                 </th>
+                {onReplay ? <th className="py-3 px-2" /> : null}
               </tr>
             </thead>
             <tbody>
               {filteredPositions.map((position) => (
-                <PositionRow key={position.id} position={position} />
+                <PositionRow key={position.id} position={position} onReplay={onReplay} />
               ))}
             </tbody>
           </table>

@@ -71,6 +71,13 @@ interface RiskRadarProps {
   liveDrawdownPct?: number | null
   /** Deep-link into Strategy Studio to edit risk_control. */
   strategyEditHref?: string
+  /** Runtime gate state from trader status. */
+  runtime?: {
+    safe_mode?: boolean
+    safe_mode_reason?: string
+    paused?: boolean
+    pause_reason?: string
+  } | null
 }
 
 export function RiskRadar({
@@ -81,6 +88,7 @@ export function RiskRadar({
   dayLossPct,
   liveDrawdownPct,
   strategyEditHref,
+  runtime,
 }: RiskRadarProps) {
   const { language } = useLanguage()
   const zh = language === 'zh'
@@ -516,6 +524,41 @@ export function RiskRadar({
         }
         valueColor={m.liveDd > 0 ? 'var(--tm-dn)' : undefined}
       />
+
+      {/* Safe Mode / hard-gate pause state */}
+      <div style={{ marginBottom: 9 }}>
+        <div style={{ display: 'flex', alignItems: 'center' }}>
+          <Label zh="Safe Mode" en="SAFE MODE" />
+          <Tag
+            verdict={
+              runtime?.paused
+                ? { text: zh ? '已暂停' : 'Paused', tone: 'dn' }
+                : runtime?.safe_mode
+                  ? { text: zh ? '已触发' : 'Active', tone: 'dn' }
+                  : { text: zh ? '待命' : 'Armed', tone: 'up' }
+            }
+          />
+          <span
+            className="tm-sc"
+            style={{
+              marginLeft: 'auto',
+              fontSize: 9,
+              maxWidth: '60%',
+              textAlign: 'right',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+            title={runtime?.pause_reason || runtime?.safe_mode_reason || ''}
+          >
+            {runtime?.pause_reason ||
+              runtime?.safe_mode_reason ||
+              (zh
+                ? 'AI 连续失败 3 次即停开新仓'
+                : 'no new entries after 3 AI failures')}
+          </span>
+        </div>
+      </div>
 
       {/* unrealized PnL footer */}
       <div

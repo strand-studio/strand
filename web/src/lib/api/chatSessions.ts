@@ -6,6 +6,10 @@ export interface ChatSessionRow {
   model_id?: string
   created_at?: string
   updated_at?: string
+  message_count?: number
+  preview?: string
+  context_symbol?: string
+  context_exchange?: string
 }
 
 export interface ChatSessionMessage {
@@ -50,13 +54,20 @@ export async function getChatSession(id: string): Promise<{
   return handleJSONResponse(r)
 }
 
-export async function renameChatSession(id: string, title: string): Promise<void> {
+export async function updateChatSession(
+  id: string,
+  patch: { title?: string; model_id?: string }
+): Promise<void> {
   const r = await fetch(`${API_BASE}/chat/sessions/${id}`, {
     method: 'PUT',
     headers: getAuthHeaders(),
-    body: JSON.stringify({ title }),
+    body: JSON.stringify(patch),
   })
   await handleJSONResponse(r)
+}
+
+export async function renameChatSession(id: string, title: string): Promise<void> {
+  await updateChatSession(id, { title })
 }
 
 export async function deleteChatSession(id: string): Promise<void> {

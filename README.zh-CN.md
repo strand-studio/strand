@@ -91,6 +91,8 @@ strand config init [--dir …]  # 生成配置与 .env
 strand config show            # 脱敏打印配置
 strand start [-d]             # 前台或后台
 strand stop | status
+strand register --email you@example.com --password '…'
+strand reset-password --email you@example.com
 strand daemon logs -n 100
 strand messaging supported
 strand messaging add --type telegram --name tg1 --set token=…
@@ -126,7 +128,7 @@ docker compose up --build
 ## 产品能力（当前）
 
 - **Markets**：多所 USDT 永续实时板；点击进入 `/markets/:exchange/:symbol` 详情（K 线、换算、表现、同所热门）
-- **Trade**：人机共策下单规划
+- **Trade**：人机共策下单规划与复核（实盘执行走 Autopilot）
 - **Autopilot**：策略规则（市场排行或固定标的）+ AI 决策 + Preflight + 硬风控闸门
 - **Portfolio / Strategy / Leaderboard / Chat / Help / Settings**
 - 公开接口示例：`GET /api/symbols`、`GET /api/klines`、`GET /api/competition`（无需登录）

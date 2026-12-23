@@ -11,6 +11,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { ROUTES } from '../../router/paths'
+import { setupPathFor } from '../../lib/launch/preflight'
 
 const setupSteps = [
   {
@@ -28,7 +29,7 @@ const setupSteps = [
     icon: CircleDollarSign,
     action: 'Add API key',
     to: ROUTES.login,
-    returnUrl: `${ROUTES.traders}?setup=ai-model`,
+    returnUrl: setupPathFor('ai-model'),
   },
   {
     title: 'Authorize Hyperliquid',
@@ -37,7 +38,7 @@ const setupSteps = [
     icon: Wallet,
     action: 'Connect exchange',
     to: ROUTES.login,
-    returnUrl: `${ROUTES.traders}?setup=hyperliquid`,
+    returnUrl: setupPathFor('hyperliquid'),
   },
   {
     title: 'Deposit trading USDC',
@@ -77,10 +78,7 @@ export function TraderLaunchGuestPage() {
               <Link
                 to={ROUTES.login}
                 onClick={() =>
-                  sessionStorage.setItem(
-                    'returnUrl',
-                    `${ROUTES.traders}?setup=ai-model`
-                  )
+                  sessionStorage.setItem('returnUrl', setupPathFor('ai-model'))
                 }
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-strand-gold px-5 py-3 text-sm font-bold text-white transition hover:bg-strand-gold/90"
               >

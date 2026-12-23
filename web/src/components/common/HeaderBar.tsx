@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import {
+  Check,
   ChevronDown,
   Settings,
   LogOut,
@@ -19,7 +20,6 @@ import { HyperliquidWalletConnect } from './HyperliquidWalletConnect'
 import { BrandLogo } from './BrandLogo'
 
 interface HeaderBarProps {
-  onLoginClick?: () => void
   isLoggedIn?: boolean
   isHomePage?: boolean
   currentPage?: Page
@@ -37,8 +37,13 @@ type NavTab = {
   auth: boolean
 }
 
+const LANGUAGE_OPTIONS: Array<{ value: Language; label: string }> = [
+  { value: 'en', label: 'English' },
+  { value: 'zh', label: '中文' },
+  { value: 'id', label: 'Bahasa Indonesia' },
+]
+
 export default function HeaderBar({
-  onLoginClick,
   isLoggedIn = false,
   currentPage,
   language = 'en',
@@ -53,8 +58,10 @@ export default function HeaderBar({
   const [menuOpen, setMenuOpen] = useState(false)
   const [userOpen, setUserOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [langOpen, setLangOpen] = useState(false)
   const userRef = useRef<HTMLDivElement>(null)
   const moreRef = useRef<HTMLDivElement>(null)
+  const langRef = useRef<HTMLDivElement>(null)
   const resolvedPage = currentPage ?? getCurrentPageForPath(location.pathname)
 
   // Primary IA: Markets → Trade → Portfolio first; secondary in More.
@@ -120,18 +127,22 @@ export default function HeaderBar({
     },
   ]
 
-  const moreActive = moreTabs.some((tab) => tab.page === resolvedPage)
+  const visiblePrimary = primaryTabs.filter((tab) => isLoggedIn || !tab.auth)
+  const visibleMore = moreTabs.filter((tab) => isLoggedIn || !tab.auth)
+  const moreActive = visibleMore.some((tab) => tab.page === resolvedPage)
 
   useEffect(() => {
     const close = (event: MouseEvent) => {
       const target = event.target as Node
       if (userRef.current && !userRef.current.contains(target)) setUserOpen(false)
       if (moreRef.current && !moreRef.current.contains(target)) setMoreOpen(false)
+      if (langRef.current && !langRef.current.contains(target)) setLangOpen(false)
     }
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setUserOpen(false)
         setMoreOpen(false)
+        setLangOpen(false)
         setMenuOpen(false)
       }
     }
@@ -147,6 +158,7 @@ export default function HeaderBar({
     setMenuOpen(false)
     setUserOpen(false)
     setMoreOpen(false)
+    setLangOpen(false)
   }, [location.pathname])
 
   const open = (tab: NavTab) => {
@@ -181,7 +193,7 @@ export default function HeaderBar({
         </button>
 
         <div className={`strand-nav-links lg:flex ${menuOpen ? 'is-open' : ''}`}>
-          {primaryTabs.map((tab) => (
+          {visiblePrimary.map((tab) => (
             <button
               key={tab.page}
               type="button"
@@ -193,6 +205,7 @@ export default function HeaderBar({
             </button>
           ))}
 
+          {visibleMore.length > 0 && (
           <div className="strand-nav-more" ref={moreRef}>
             <button
               type="button"
@@ -212,7 +225,7 @@ export default function HeaderBar({
                 id="strand-more-menu"
                 role="menu"
               >
-                {moreTabs.map((tab) => (
+                {visibleMore.map((tab) => (
                   <button
                     key={tab.page}
                     type="button"
@@ -226,10 +239,11 @@ export default function HeaderBar({
               </div>
             )}
           </div>
+          )}
 
           {/* Mobile drawer also lists More destinations flat */}
           <div className="strand-nav-more-mobile">
-            {moreTabs.map((tab) => (
+            {visibleMore.map((tab) => (
               <button
                 key={`mobile-${tab.page}`}
                 type="button"
@@ -250,22 +264,52 @@ export default function HeaderBar({
             className="strand-pref-controls"
             aria-label={t('preferences', language)}
           >
-            <label className="sr-only" htmlFor="strand-lang-select">
-              {t('language', language)}
-            </label>
-            <select
-              id="strand-lang-select"
-              className="strand-lang-select"
-              value={language}
-              aria-label={t('language', language)}
-              onChange={(e) =>
-                onLanguageChange?.(e.target.value as Language)
-              }
-            >
-              <option value="en">EN</option>
-              <option value="zh">中文</option>
-              <option value="id">ID</option>
-            </select>
+            <div className="strand-lang-menu" ref={langRef}>
+              <button
+                type="button"
+                id="strand-lang-select"
+                className="strand-lang-select"
+                aria-label={t('language', language)}
+                aria-haspopup="listbox"
+                aria-expanded={langOpen}
+                onClick={() => {
+                  setLangOpen((open) => !open)
+                  setUserOpen(false)
+                  setMoreOpen(false)
+                }}
+              >
+                {LANGUAGE_OPTIONS.find((opt) => opt.value === language)?.label ||
+                  'English'}
+                <ChevronDown size={14} />
+              </button>
+              {langOpen && (
+                <div
+                  className="strand-lang-dropdown"
+                  role="listbox"
+                  aria-label={t('language', language)}
+                >
+                  {LANGUAGE_OPTIONS.map((opt) => {
+                    const selected = opt.value === language
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        className={selected ? 'is-selected' : undefined}
+                        onClick={() => {
+                          onLanguageChange?.(opt.value)
+                          setLangOpen(false)
+                        }}
+                      >
+                        <span>{opt.label}</span>
+                        {selected && <Check size={14} />}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
             <button
               type="button"
               className="strand-theme-toggle"
@@ -375,9 +419,7 @@ export default function HeaderBar({
             resolvedPage !== 'register' && (
               <button
                 className="strand-sign-in"
-                onClick={() =>
-                  onLoginClick ? onLoginClick() : navigate(ROUTES.login)
-                }
+                onClick={() => navigate(ROUTES.login)}
               >
                 {t('signIn', language)}
               </button>

@@ -10,6 +10,7 @@ import (
 
 	"strand/internal/logger"
 	"strand/internal/store"
+	"strand/internal/trader"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -32,12 +33,13 @@ func (s *Service) traderInfoFromStore(tr *store.Trader, st *store.Store) gin.H {
 		}
 	}
 	isRunning := tr.IsRunning
-	var lastErr, lastErrAt, startupWarning string
+	var lastErr, lastErrAt, startupWarning, startupErrorKey string
 	var scanInterval string
 	if tm := s.eng.Traders(); tm != nil {
 		if loadErr := tm.GetLoadError(tr.ID); loadErr != nil {
 			startupWarning = loadErr.Error()
 			lastErr = loadErr.Error()
+			startupErrorKey = traderLoadErrorKey(loadErr)
 		}
 		if at, err := tm.GetTrader(tr.ID); err == nil && at != nil {
 			stMap := at.GetStatus()
@@ -85,7 +87,23 @@ func (s *Service) traderInfoFromStore(tr *store.Trader, st *store.Store) gin.H {
 	if startupWarning != "" {
 		out["startup_warning"] = startupWarning
 	}
+	if startupErrorKey != "" {
+		out["startup_error_key"] = startupErrorKey
+	}
 	return out
+}
+
+func traderLoadErrorKey(err error) string {
+	switch {
+	case errors.Is(err, trader.ErrNoTradingBalance):
+		return "trader.load.no_balance"
+	case errors.Is(err, trader.ErrBalanceUnavailable):
+		return "trader.load.balance_unavailable"
+	case errors.Is(err, trader.ErrTestnetUnsupported):
+		return "trader.load.testnet_unsupported"
+	default:
+		return ""
+	}
 }
 
 func (s *Service) consoleMyTraders(c *gin.Context) {
@@ -315,105 +333,6 @@ func (s *Service) consoleUpdateTrader(c *gin.Context) {
 	writeJSON(c, http.StatusOK, s.traderInfoFromStore(tr, st))
 }
 
-func (s *Service) consoleTraderRuntime(c *gin.Context) {
-	st := s.eng.Store()
-	if st == nil {
-		writeErr(c, http.StatusServiceUnavailable, errStoreUnavailable)
-		return
-	}
-	userID := currentUserID(c)
-	id := c.Param("id")
-	tr, err := st.Trader().GetByID(id)
-	if err != nil || tr == nil || tr.UserID != userID {
-		writeJSON(c, http.StatusNotFound, gin.H{"error": "trader not found", "error_key": "trader.not_found"})
-		return
-	}
-	var body struct {
-		ScanIntervalMinutes *int `json:"scan_interval_minutes"`
-		BTCETHLeverage      *int `json:"btc_eth_leverage"`
-		AltcoinLeverage     *int `json:"altcoin_leverage"`
-	}
-	if err := c.ShouldBindJSON(&body); err != nil {
-		writeErr(c, http.StatusBadRequest, err)
-		return
-	}
-	if body.ScanIntervalMinutes == nil && body.BTCETHLeverage == nil && body.AltcoinLeverage == nil {
-		writeJSON(c, http.StatusBadRequest, gin.H{"error": "runtime fields required", "error_key": "trader.runtime.invalid"})
-		return
-	}
-
-	scanApplied := false
-	levApplied := false
-	if body.ScanIntervalMinutes != nil {
-		scan := *body.ScanIntervalMinutes
-		if scan <= 0 {
-			writeJSON(c, http.StatusBadRequest, gin.H{"error": "scan_interval_minutes required", "error_key": "trader.runtime.invalid"})
-			return
-		}
-		if scan > 24*60 {
-			scan = 24 * 60
-		}
-		tr.ScanIntervalMinutes = scan
-		scanApplied = true
-	}
-	if body.BTCETHLeverage != nil && *body.BTCETHLeverage > 0 {
-		tr.BTCETHLeverage = *body.BTCETHLeverage
-		levApplied = true
-	}
-	if body.AltcoinLeverage != nil && *body.AltcoinLeverage > 0 {
-		tr.AltcoinLeverage = *body.AltcoinLeverage
-		levApplied = true
-	}
-	tr.UpdatedAt = time.Now().UTC()
-	if err := st.Trader().Update(tr); err != nil {
-		writeErr(c, http.StatusInternalServerError, err)
-		return
-	}
-
-	// Hot-patch linked strategy risk_control so the next cycle (and ForceReload) see new leverage.
-	if levApplied && strings.TrimSpace(tr.StrategyID) != "" {
-		if strat, err := st.Strategy().Get(userID, tr.StrategyID); err == nil && strat != nil {
-			cfg, parseErr := strat.ParseConfig()
-			if parseErr == nil && cfg != nil {
-				if body.BTCETHLeverage != nil && *body.BTCETHLeverage > 0 {
-					cfg.RiskControl.BTCETHMaxLeverage = *body.BTCETHLeverage
-				}
-				if body.AltcoinLeverage != nil && *body.AltcoinLeverage > 0 {
-					cfg.RiskControl.AltcoinMaxLeverage = *body.AltcoinLeverage
-				}
-				cfg.ClampLimits()
-				if raw, marshalErr := json.Marshal(cfg); marshalErr == nil {
-					strat.Config = string(raw)
-					strat.UpdatedAt = time.Now().UTC()
-					_ = st.Strategy().Update(strat)
-				}
-			}
-		}
-	}
-
-	appliedLive := false
-	if tm := s.eng.Traders(); tm != nil {
-		if at, err := tm.GetTrader(id); err == nil && at != nil {
-			if scanApplied {
-				at.SetScanInterval(time.Duration(tr.ScanIntervalMinutes) * time.Minute)
-				appliedLive = true
-			}
-			if levApplied {
-				if reloadErr := at.ForceReloadStrategyConfig(); reloadErr == nil {
-					appliedLive = true
-				}
-			}
-		}
-	}
-	writeJSON(c, http.StatusOK, gin.H{
-		"ok":                    true,
-		"scan_interval_minutes": tr.ScanIntervalMinutes,
-		"btc_eth_leverage":      tr.BTCETHLeverage,
-		"altcoin_leverage":      tr.AltcoinLeverage,
-		"applied_live":          appliedLive,
-	})
-}
-
 func (s *Service) consoleDeleteTrader(c *gin.Context) {
 	st := s.eng.Store()
 	if st == nil {
@@ -614,6 +533,54 @@ func (s *Service) consoleResumeTrader(c *gin.Context) {
 	writeJSON(c, http.StatusOK, gin.H{"ok": true, "paused": false})
 }
 
+func (s *Service) consoleTraderClosePosition(c *gin.Context) {
+	st := s.eng.Store()
+	if st == nil {
+		writeErr(c, http.StatusServiceUnavailable, errStoreUnavailable)
+		return
+	}
+	userID := currentUserID(c)
+	id := c.Param("id")
+	cfg, err := st.Trader().GetFullConfig(userID, id)
+	if err != nil || cfg == nil || cfg.Trader == nil {
+		writeJSON(c, http.StatusNotFound, gin.H{
+			"error": "trader not found", "error_key": "trader.not_found",
+		})
+		return
+	}
+	var body struct {
+		Symbol string `json:"symbol"`
+		Side   string `json:"side"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		writeErr(c, http.StatusBadRequest, err)
+		return
+	}
+	symbol := strings.TrimSpace(body.Symbol)
+	side := strings.ToLower(strings.TrimSpace(body.Side))
+	if symbol == "" || (side != "long" && side != "short") {
+		writeJSON(c, http.StatusBadRequest, gin.H{
+			"error": "symbol and side (long|short) are required", "error_key": "position.invalid_close",
+		})
+		return
+	}
+	tm := s.eng.Traders()
+	if tm == nil {
+		writeJSON(c, http.StatusBadRequest, gin.H{"error": "trading disabled", "error_key": "trading.disabled"})
+		return
+	}
+	at, err := tm.GetTrader(id)
+	if err != nil {
+		writeJSON(c, http.StatusBadRequest, gin.H{"error": err.Error(), "error_key": "trader.not_loaded"})
+		return
+	}
+	if err := at.ClosePositionManually(symbol, side); err != nil {
+		writeJSON(c, http.StatusBadGateway, gin.H{"error": err.Error(), "error_key": "position.close_failed"})
+		return
+	}
+	writeJSON(c, http.StatusOK, gin.H{"message": symbol + " " + side + " closed"})
+}
+
 func (s *Service) consoleTraderCompetition(c *gin.Context) {
 	st := s.eng.Store()
 	if st == nil {
@@ -705,14 +672,10 @@ func (s *Service) consoleTraderConfig(c *gin.Context) {
 			out["max_margin_usage"] = rc.MaxMarginUsage
 			out["daily_loss_limit_pct"] = rc.DailyLossLimitPct
 			out["max_drawdown_limit_pct"] = rc.MaxDrawdownPct
-			out["risk_control"] = gin.H{
-				"btc_eth_max_leverage":   rc.BTCETHMaxLeverage,
-				"altcoin_max_leverage":   rc.AltcoinMaxLeverage,
-				"max_positions":          rc.MaxPositions,
-				"max_margin_usage":       rc.MaxMarginUsage,
-				"daily_loss_limit_pct":   rc.DailyLossLimitPct,
-				"max_drawdown_pct":       rc.MaxDrawdownPct,
-			}
+			risk := runtimeRiskJSON(rc)
+			risk["btc_eth_max_leverage"] = rc.BTCETHMaxLeverage
+			risk["altcoin_max_leverage"] = rc.AltcoinMaxLeverage
+			out["risk_control"] = risk
 		}
 	}
 	writeJSON(c, http.StatusOK, out)

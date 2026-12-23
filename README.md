@@ -11,7 +11,7 @@ Open-source, **self-hosted AI trading terminal**. Run the console and API on you
 | You want to… | Go to |
 |--------------|--------|
 | Browse multi-exchange perps / symbol detail | **Markets** (no login) |
-| Compare market / limit / Ladder / TWAP, then confirm | **Trade** |
+| Compare market / limit / Ladder / TWAP plans side by side | **Trade** |
 | Let AI trade automatically within your strategy rules | **Autopilot** |
 | Watch equity, positions, hard gates, decisions | **Portfolio** |
 | Tune leverage / daily-loss hard risk | **Strategy** |
@@ -91,6 +91,8 @@ strand config init [--dir …]  # create config + .env
 strand config show            # masked config dump
 strand start [-d]             # foreground or detach
 strand stop | status
+strand register --email you@example.com --password '…'
+strand reset-password --email you@example.com
 strand daemon logs -n 100
 strand messaging supported
 strand messaging add --type telegram --name tg1 --set token=…
@@ -126,7 +128,7 @@ For outbound proxy, set `HTTPS_PROXY` / `HTTP_PROXY` in compose or the environme
 ## Product surface (current)
 
 - **Markets** — multi-venue USDT-perp board; `/markets/:exchange/:symbol` detail (candles, convert, peers)
-- **Trade** — human-in-the-loop execution planning
+- **Trade** — human-in-the-loop execution planning and review (live execution runs through Autopilot)
 - **Autopilot** — strategy rules (market-ranked or pinned symbols) + AI decisions + Preflight + hard risk gates
 - **Portfolio / Strategy / Leaderboard / Chat / Help / Settings**
 - Public examples: `GET /api/symbols`, `GET /api/klines`, `GET /api/competition` (no login)

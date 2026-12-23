@@ -9,7 +9,6 @@ import {
   Save,
   Shield,
   Sparkles,
-  Target,
   Trash2,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
@@ -27,54 +26,15 @@ import type {
   StrategyConfig,
 } from '../types'
 import { launchAutopilot } from '../lib/launch/launchAutopilot'
-import { setupQueryForPreflight } from '../lib/launch/preflight'
+import {
+  setupPathFor,
+  setupPathForPreflight,
+} from '../lib/launch/preflight'
 import type { MarketSymbol } from '../lib/api/data'
 import { buildDashboardPath, ROUTES } from '../router/paths'
+import { BacktestPanel } from '../components/strategy/BacktestPanel'
 
 const API_BASE = import.meta.env.VITE_API_BASE || ''
-
-function BacktestEquitySpark({
-  points,
-}: {
-  points: Array<{ time?: number; equity?: number }>
-}) {
-  const values = points
-    .map((p) => Number(p.equity))
-    .filter((v) => Number.isFinite(v))
-  if (values.length < 2) return null
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  const span = Math.max(max - min, 1e-9)
-  const w = 560
-  const h = 96
-  const path = values
-    .map((v, i) => {
-      const x = (i / (values.length - 1)) * w
-      const y = h - ((v - min) / span) * (h - 8) - 4
-      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`
-    })
-    .join(' ')
-  const up = values[values.length - 1] >= values[0]
-  return (
-    <div className="rounded-lg border border-strand-border bg-strand-bg p-2">
-      <svg viewBox={`0 0 ${w} ${h}`} className="h-24 w-full" role="img">
-        <path
-          d={path}
-          fill="none"
-          stroke={up ? '#1f7a4d' : '#b42318'}
-          strokeWidth="2.2"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-      </svg>
-      <div className="mt-1 flex justify-between text-[10px] text-strand-text-muted">
-        <span>${min.toFixed(2)}</span>
-        <span>equity curve</span>
-        <span>${max.toFixed(2)}</span>
-      </div>
-    </div>
-  )
-}
 
 type Scope =
   | 'all'
@@ -85,14 +45,19 @@ type Scope =
   | 'forex'
   | 'pre_ipo'
 
-const scopeOptions: Array<{ value: Scope; zh: string; en: string }> = [
-  { value: 'all', zh: '全部', en: 'All' },
-  { value: 'stock', zh: 'US Stocks', en: 'US Stocks' },
-  { value: 'crypto', zh: 'Crypto', en: 'Crypto' },
-  { value: 'commodity', zh: 'Commodities', en: 'Commodities' },
-  { value: 'index', zh: 'Indices', en: 'Indices' },
-  { value: 'forex', zh: 'FX', en: 'FX' },
-  { value: 'pre_ipo', zh: 'Pre-IPO', en: 'Pre-IPO' },
+const scopeOptions: Array<{
+  value: Scope
+  zh: string
+  en: string
+  id: string
+}> = [
+  { value: 'all', zh: '全部', en: 'All', id: 'Semua' },
+  { value: 'stock', zh: '美股', en: 'US Stocks', id: 'Saham AS' },
+  { value: 'crypto', zh: '加密', en: 'Crypto', id: 'Kripto' },
+  { value: 'commodity', zh: '大宗商品', en: 'Commodities', id: 'Komoditas' },
+  { value: 'index', zh: '指数', en: 'Indices', id: 'Indeks' },
+  { value: 'forex', zh: '外汇', en: 'FX', id: 'Valas' },
+  { value: 'pre_ipo', zh: 'Pre-IPO', en: 'Pre-IPO', id: 'Pre-IPO' },
 ]
 
 const timeframeOptions = ['5m', '15m', '30m', '1h', '4h', '1d']
@@ -103,10 +68,11 @@ const rankDirectionOptions: Array<{
   value: NonNullable<CoinSourceConfig['hyper_rank_direction']>
   zh: string
   en: string
+  id: string
 }> = [
-  { value: 'volume', zh: '成交额', en: 'Volume' },
-  { value: 'gainers', zh: '涨幅', en: 'Gainers' },
-  { value: 'losers', zh: '跌幅', en: 'Losers' },
+  { value: 'volume', zh: '成交额', en: 'Volume', id: 'Volume' },
+  { value: 'gainers', zh: '涨幅', en: 'Gainers', id: 'Naik' },
+  { value: 'losers', zh: '跌幅', en: 'Losers', id: 'Turun' },
 ]
 const dynamicSourceTypes = new Set<string>([
   'hyper_rank',
@@ -118,8 +84,8 @@ const dynamicSourceTypes = new Set<string>([
 ])
 const confidenceOptions = [65, 75, 82]
 
-const text = (language: string, zh: string, en: string) =>
-  language === 'zh' ? zh : en
+const text = (language: string, zh: string, en: string, id?: string) =>
+  language === 'zh' ? zh : language === 'id' && id ? id : en
 
 type Profile = 'careful' | 'balanced' | 'active'
 
@@ -127,8 +93,10 @@ const profileOptions: Array<{
   value: Profile
   zh: string
   en: string
+  id: string
   zhNote: string
   enNote: string
+  idNote: string
   maxPositions: number
   leverage: number
   confidence: number
@@ -138,13 +106,16 @@ const profileOptions: Array<{
   margin: number
   promptZh: string
   promptEn: string
+  promptId: string
 }> = [
   {
     value: 'careful',
-    zh: 'Careful',
+    zh: '稳健',
     en: 'Careful',
-    zhNote: 'Fewer trades, only aligned signals',
+    id: 'Hati-hati',
+    zhNote: '交易更少，只在信号一致时入场',
     enNote: 'Fewer trades, only aligned signals',
+    idNote: 'Lebih sedikit trade, hanya saat sinyal selaras',
     maxPositions: 1,
     leverage: 10,
     confidence: 82,
@@ -156,13 +127,17 @@ const profileOptions: Array<{
       '稳健模式：只在趋势与 K 线结构一致时入场，信号冲突时观望。',
     promptEn:
       'Careful mode: enter only when trend and candle structure agree; stand aside when signals conflict.',
+    promptId:
+      'Mode hati-hati: masuk hanya saat tren dan struktur candle selaras; tunggu jika sinyal bertentangan.',
   },
   {
     value: 'balanced',
-    zh: 'Balanced',
+    zh: '均衡',
     en: 'Balanced',
-    zhNote: 'Recommended balance of opportunity and risk',
+    id: 'Seimbang',
+    zhNote: '机会与风险的推荐平衡',
     enNote: 'Recommended balance of opportunity and risk',
+    idNote: 'Keseimbangan peluang dan risiko yang disarankan',
     maxPositions: 2,
     leverage: 10,
     confidence: 75,
@@ -174,13 +149,17 @@ const profileOptions: Array<{
       '均衡模式：优先排行靠前的标的，趋势未变时继续持有。',
     promptEn:
       'Balanced mode: prioritize top-ranked symbols and hold while the trend stays intact.',
+    promptId:
+      'Mode seimbang: utamakan simbol peringkat atas dan tahan selama tren masih utuh.',
   },
   {
     value: 'active',
-    zh: 'Active',
+    zh: '积极',
     en: 'Active',
-    zhNote: 'Faster trend capture with more positions',
+    id: 'Aktif',
+    zhNote: '更快跟随趋势，持仓更多',
     enNote: 'Faster trend capture with more positions',
+    idNote: 'Menangkap tren lebih cepat dengan lebih banyak posisi',
     maxPositions: 3,
     leverage: 10,
     confidence: 68,
@@ -192,6 +171,8 @@ const profileOptions: Array<{
       '积极模式：快速跟随强势趋势变化，直到趋势反转或走弱再离场。',
     promptEn:
       'Active mode: follow strong trend shifts quickly and hold until the trend reverses or fades.',
+    promptId:
+      'Mode aktif: ikuti perubahan tren kuat dengan cepat dan tahan sampai tren berbalik atau melemah.',
   },
 ]
 
@@ -326,7 +307,7 @@ function normalizeSymbol(symbol: string) {
 function categoryLabel(category: string | undefined, language: string) {
   const option = scopeOptions.find((item) => item.value === category)
   if (!option) return category || 'TradeFi'
-  return text(language, option.zh, option.en)
+  return text(language, option.zh, option.en, option.id)
 }
 
 function profileFromRisk(risk: RiskControlConfig | null | undefined): Profile {
@@ -357,12 +338,6 @@ export function StrategyStudioPage() {
   const [symbols, setSymbols] = useState<MarketSymbol[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [backtesting, setBacktesting] = useState(false)
-  const [backtestSymbol, setBacktestSymbol] = useState('BTC')
-  const [backtestResult, setBacktestResult] = useState<Record<
-    string,
-    unknown
-  > | null>(null)
   const [symbolsLoading, setSymbolsLoading] = useState(false)
   const [symbolsError, setSymbolsError] = useState('')
   const [hasChanges, setHasChanges] = useState(false)
@@ -592,10 +567,16 @@ export function StrategyStudioPage() {
           (activateAfter
             ? text(
                 language,
+                '策略已保存并启用',
                 'Strategy saved and activated',
-                'Strategy saved and activated'
+                'Strategi disimpan dan diaktifkan'
               )
-            : text(language, 'Strategy saved', 'Strategy saved'))
+            : text(
+                language,
+                '策略已保存',
+                'Strategy saved',
+                'Strategi disimpan'
+              ))
       )
       await loadStrategies(selectedStrategy.id)
     } catch (err) {
@@ -634,18 +615,16 @@ export function StrategyStudioPage() {
       if (!outcome.ok) {
         notify.error(outcome.message)
         if (outcome.kind === 'preflight') {
-          const q = setupQueryForPreflight(outcome.preflight)
-          if (q) {
-            navigate(`${ROUTES.traders}?${q}`)
+          const path = setupPathForPreflight(outcome.preflight)
+          if (path) {
+            navigate(path)
             return
           }
         }
         const setupTarget =
           outcome.kind === 'error' ? null : outcome.setupTarget
         if (setupTarget) {
-          navigate(
-            `${ROUTES.traders}?${new URLSearchParams({ setup: setupTarget })}`
-          )
+          navigate(setupPathFor(setupTarget))
         }
         return
       }
@@ -666,7 +645,9 @@ export function StrategyStudioPage() {
     if (!selectedStrategy) return
     try {
       await api.activateStrategy(selectedStrategy.id)
-      notify.success(text(language, 'Strategy activated', 'Strategy activated'))
+      notify.success(
+        text(language, '策略已启用', 'Strategy activated', 'Strategi diaktifkan')
+      )
       await loadStrategies(selectedStrategy.id)
     } catch (err) {
       notify.error(
@@ -678,17 +659,24 @@ export function StrategyStudioPage() {
   const deleteStrategy = async () => {
     if (!selectedStrategy || selectedStrategy.is_active) return
     const ok = await confirmToast(
-      text(language, 'Delete this strategy?', 'Delete this strategy?'),
+      text(
+        language,
+        '删除这个策略？',
+        'Delete this strategy?',
+        'Hapus strategi ini?'
+      ),
       {
-        title: text(language, 'Confirm delete', 'Confirm delete'),
-        okText: text(language, 'Delete', 'Delete'),
-        cancelText: text(language, 'Cancel', 'Cancel'),
+        title: text(language, '确认删除', 'Confirm delete', 'Konfirmasi hapus'),
+        okText: text(language, '删除', 'Delete', 'Hapus'),
+        cancelText: text(language, '取消', 'Cancel', 'Batal'),
       }
     )
     if (!ok) return
     try {
       await api.deleteStrategy(selectedStrategy.id)
-      notify.success(text(language, 'Strategy deleted', 'Strategy deleted'))
+      notify.success(
+        text(language, '策略已删除', 'Strategy deleted', 'Strategi dihapus')
+      )
       await loadStrategies()
     } catch (err) {
       notify.error(
@@ -768,7 +756,12 @@ export function StrategyStudioPage() {
             max_margin_usage: profile.margin,
             min_confidence: profile.confidence,
           }),
-          custom_prompt: text(language, profile.promptZh, profile.promptEn),
+          custom_prompt: text(
+            language,
+            profile.promptZh,
+            profile.promptEn,
+            profile.promptId
+          ),
           prompt_sections: undefined,
         },
       }
@@ -836,7 +829,12 @@ export function StrategyStudioPage() {
               ) : (
                 <Bot className="h-4 w-4" />
               )}
-              {text(language, 'Launch Autopilot', 'Launch Autopilot')}
+              {text(
+                language,
+                '启动自动驾驶',
+                'Launch Autopilot',
+                'Jalankan Autopilot'
+              )}
             </button>
           </div>
         </div>
@@ -845,7 +843,7 @@ export function StrategyStudioPage() {
       <div className="grid min-h-[calc(100vh-137px)] grid-cols-1">
         <aside className="hidden border-r border-strand-border bg-strand-bg-deeper p-3">
           <div className="mb-2 px-2 text-xs font-medium uppercase tracking-wide text-strand-text-muted">
-            {text(language, 'My strategies', 'My strategies')}
+            {text(language, '我的策略', 'My strategies', 'Strategi saya')}
           </div>
           <div className="space-y-2">
             {strategies.map((strategy) => (
@@ -869,7 +867,7 @@ export function StrategyStudioPage() {
                   </span>
                   {strategy.is_active ? (
                     <span className="rounded-sm bg-strand-success/15 px-1.5 py-0.5 text-[10px] text-strand-success">
-                      {text(language, 'Active', 'Active')}
+                      {text(language, '使用中', 'Active', 'Aktif')}
                     </span>
                   ) : null}
                 </div>
@@ -911,14 +909,20 @@ export function StrategyStudioPage() {
                       }}
                       placeholder={text(
                         language,
+                        '一句话策略说明',
                         'One-line strategy note',
-                        'One-line strategy note'
+                        'Catatan strategi satu baris'
                       )}
                       className="mt-1 w-full bg-transparent text-sm text-strand-text-muted outline-hidden placeholder:text-strand-text-muted/50"
                     />
                     {hasChanges ? (
                       <div className="mt-2 text-xs text-strand-gold">
-                        {text(language, 'Unsaved changes', 'Unsaved changes')}
+                        {text(
+                          language,
+                          '有未保存更改',
+                          'Unsaved changes',
+                          'Perubahan belum disimpan'
+                        )}
                       </div>
                     ) : null}
                   </div>
@@ -934,7 +938,12 @@ export function StrategyStudioPage() {
                       ) : (
                         <Check className="h-4 w-4" />
                       )}
-                      {text(language, 'Save and use', 'Save and use')}
+                      {text(
+                        language,
+                        '保存并使用',
+                        'Save and use',
+                        'Simpan dan gunakan'
+                      )}
                     </button>
                     <button
                       type="button"
@@ -947,7 +956,7 @@ export function StrategyStudioPage() {
                       ) : (
                         <Save className="h-4 w-4" />
                       )}
-                      {text(language, 'Save', 'Save')}
+                      {text(language, '保存', 'Save', 'Simpan')}
                     </button>
                     {!selectedStrategy.is_active ? (
                       <button
@@ -956,7 +965,12 @@ export function StrategyStudioPage() {
                         className="inline-flex items-center gap-2 rounded-lg border border-strand-success/30 bg-strand-success/10 px-3 py-2 text-sm text-strand-success hover:bg-strand-success/15"
                       >
                         <Check className="h-4 w-4" />
-                        {text(language, 'Activate only', 'Activate only')}
+                        {text(
+                          language,
+                          '仅启用',
+                          'Activate only',
+                          'Aktifkan saja'
+                        )}
                       </button>
                     ) : null}
                     {!selectedStrategy.is_active ? (
@@ -966,7 +980,7 @@ export function StrategyStudioPage() {
                         className="inline-flex items-center gap-2 rounded-lg border border-strand-danger/25 bg-strand-danger/10 px-3 py-2 text-sm text-strand-danger hover:bg-strand-danger/15"
                       >
                         <Trash2 className="h-4 w-4" />
-                        {text(language, 'Delete', 'Delete')}
+                        {text(language, '删除', 'Delete', 'Hapus')}
                       </button>
                     ) : null}
                   </div>
@@ -1126,123 +1140,10 @@ export function StrategyStudioPage() {
                 ) : null}
               </section>
 
-              <section className="rounded-lg border border-strand-border bg-strand-bg-lighter p-4">
-                <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2 text-sm font-semibold text-strand-text">
-                      <Target className="h-4 w-4 text-strand-gold" />
-                      {text(language, '策略回测', 'Backtest')}
-                    </div>
-                    <div className="mt-1 text-xs text-strand-text-muted">
-                      {text(
-                        language,
-                        '使用策略 EMA / RSI 与硬风控闸门的信号回测（非完整 Autopilot 回放）。',
-                        'Strategy-aware EMA/RSI signal backtest with hard gates (not a full Autopilot replay).'
-                      )}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={backtesting || !selectedStrategy}
-                    onClick={() => {
-                      if (!selectedStrategy) return
-                      void (async () => {
-                        setBacktesting(true)
-                        try {
-                          const result = await api.backtestStrategy(
-                            selectedStrategy.id,
-                            {
-                              symbol: backtestSymbol || 'BTC',
-                              exchange: 'hyperliquid',
-                              interval: '1h',
-                              lookback_bars: 180,
-                              initial_balance: 1000,
-                            }
-                          )
-                          setBacktestResult(result)
-                          notify.success(
-                            text(language, '回测完成', 'Backtest finished')
-                          )
-                        } catch (err) {
-                          notify.error(
-                            err instanceof Error ? err.message : String(err)
-                          )
-                        } finally {
-                          setBacktesting(false)
-                        }
-                      })()
-                    }}
-                    className="inline-flex items-center gap-2 rounded-lg bg-strand-gold px-3 py-2 text-sm font-semibold text-strand-bg disabled:opacity-45"
-                  >
-                    {backtesting ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Target className="h-4 w-4" />
-                    )}
-                    {text(language, '运行回测', 'Run backtest')}
-                  </button>
-                </div>
-                <label className="mb-3 block max-w-xs space-y-1.5">
-                  <span className="text-xs text-strand-text-muted">Symbol</span>
-                  <input
-                    value={backtestSymbol}
-                    onChange={(e) => setBacktestSymbol(e.target.value)}
-                    className="w-full rounded-lg border border-strand-border bg-strand-bg px-3 py-2 text-sm text-strand-text"
-                  />
-                </label>
-                {backtestResult ? (
-                  <div className="space-y-3">
-                    <div className="grid gap-2 text-xs text-strand-text-muted sm:grid-cols-5">
-                      <div>
-                        PnL{' '}
-                        <strong className="text-strand-text">
-                          {String(backtestResult.total_pnl_pct ?? '—')}%
-                        </strong>
-                      </div>
-                      <div>
-                        Final{' '}
-                        <strong className="text-strand-text">
-                          ${String(backtestResult.final_equity ?? '—')}
-                        </strong>
-                      </div>
-                      <div>
-                        Trades{' '}
-                        <strong className="text-strand-text">
-                          {String(backtestResult.trades ?? '—')}
-                        </strong>
-                      </div>
-                      <div>
-                        Win{' '}
-                        <strong className="text-strand-text">
-                          {String(backtestResult.win_rate_pct ?? '—')}%
-                        </strong>
-                      </div>
-                      <div>
-                        Max DD{' '}
-                        <strong className="text-strand-text">
-                          {String(backtestResult.max_drawdown_pct ?? '—')}%
-                        </strong>
-                      </div>
-                    </div>
-                    {Array.isArray(backtestResult.equity_curve) &&
-                    (backtestResult.equity_curve as unknown[]).length > 1 ? (
-                      <BacktestEquitySpark
-                        points={
-                          backtestResult.equity_curve as Array<{
-                            time?: number
-                            equity?: number
-                          }>
-                        }
-                      />
-                    ) : null}
-                    {backtestResult.note ? (
-                      <p className="text-[11px] text-strand-text-muted">
-                        {String(backtestResult.note)}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : null}
-              </section>
+              <BacktestPanel
+                strategyId={selectedStrategy?.id}
+                language={language}
+              />
 
               <section className="rounded-lg border border-strand-border bg-strand-bg-lighter p-4">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -1262,7 +1163,12 @@ export function StrategyStudioPage() {
                         to={ROUTES.markets}
                         className="text-strand-gold hover:underline"
                       >
-                        {language === 'zh' ? '打开市场页' : 'Open Markets'}
+                        {text(
+                          language,
+                          '打开市场页',
+                          'Open Markets',
+                          'Buka Pasar'
+                        )}
                       </Link>
                     </div>
                   </div>
@@ -1311,7 +1217,7 @@ export function StrategyStudioPage() {
                             : 'border-strand-border bg-strand-bg-deeper text-strand-text-muted hover:text-strand-text'
                         }`}
                       >
-                        {text(language, option.zh, option.en)}
+                        {text(language, option.zh, option.en, option.id)}
                         {count > 0 ? (
                           <span className="ml-2 opacity-70">{count}</span>
                         ) : null}
@@ -1346,7 +1252,7 @@ export function StrategyStudioPage() {
                       >
                         {rankDirectionOptions.map((option) => (
                           <option key={option.value} value={option.value}>
-                            {text(language, option.zh, option.en)}
+                            {text(language, option.zh, option.en, option.id)}
                           </option>
                         ))}
                       </select>
@@ -1420,11 +1326,16 @@ export function StrategyStudioPage() {
 
               <details className="hidden rounded-lg border border-strand-border bg-strand-bg-deeper p-4">
                 <summary className="cursor-pointer text-sm font-semibold text-strand-text">
-                  {text(language, 'Advanced settings', 'Advanced settings')}
+                  {text(
+                    language,
+                    '高级设置',
+                    'Advanced settings',
+                    'Pengaturan lanjutan'
+                  )}
                 </summary>
                 <div className="mt-4 rounded-lg border border-strand-border bg-strand-bg-lighter p-4">
                   <div className="mb-3 text-sm font-semibold text-strand-text">
-                    {text(language, 'Trading style', 'Trading style')}
+                    {text(language, '交易风格', 'Trading style', 'Gaya trading')}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {profileOptions.map((profile) => (
@@ -1438,7 +1349,7 @@ export function StrategyStudioPage() {
                             : 'border-strand-border text-strand-text-muted hover:text-strand-text'
                         }`}
                       >
-                        {text(language, profile.zh, profile.en)}
+                        {text(language, profile.zh, profile.en, profile.id)}
                       </button>
                     ))}
                   </div>
@@ -1447,12 +1358,12 @@ export function StrategyStudioPage() {
                   <div className="rounded-lg border border-strand-border bg-strand-bg-lighter p-4">
                     <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-strand-text">
                       <Sparkles className="h-4 w-4 text-strand-gold" />
-                      {text(language, 'Raw candles', 'Raw candles')}
+                      {text(language, '原始 K 线', 'Raw candles', 'Candle mentah')}
                     </div>
                     <div className="space-y-4">
                       <div>
                         <div className="mb-2 text-xs text-strand-text-muted">
-                          {text(language, 'Timeframe', 'Timeframe')}
+                          {text(language, '周期', 'Timeframe', 'Timeframe')}
                         </div>
                         <div className="flex flex-wrap gap-2">
                           {timeframeOptions.map((timeframe) => (
@@ -1474,7 +1385,7 @@ export function StrategyStudioPage() {
                       </div>
                       <div>
                         <div className="mb-2 text-xs text-strand-text-muted">
-                          {text(language, 'Bars', 'Bars')}
+                          {text(language, 'K 线数量', 'Bars', 'Jumlah bar')}
                         </div>
                         <div className="flex flex-wrap gap-2">
                           {barCountOptions.map((count) => (
@@ -1501,14 +1412,20 @@ export function StrategyStudioPage() {
                       <Shield className="h-4 w-4 text-strand-success" />
                       {text(
                         language,
+                        '交易参数',
                         'Trading parameters',
-                        'Trading parameters'
+                        'Parameter trading'
                       )}
                     </div>
                     <div className="grid gap-4 sm:grid-cols-3">
                       <label className="space-y-2">
                         <span className="text-xs text-strand-text-muted">
-                          {text(language, 'Max positions', 'Max positions')}
+                          {text(
+                            language,
+                            '最大持仓',
+                            'Max positions',
+                            'Posisi maks'
+                          )}
                         </span>
                         <select
                           value={risk.max_positions}
@@ -1528,7 +1445,7 @@ export function StrategyStudioPage() {
                       </label>
                       <label className="space-y-2">
                         <span className="text-xs text-strand-text-muted">
-                          {text(language, 'Leverage', 'Leverage')}
+                          {text(language, '杠杆', 'Leverage', 'Leverage')}
                         </span>
                         <select
                           value={risk.altcoin_max_leverage}
@@ -1548,8 +1465,9 @@ export function StrategyStudioPage() {
                         <span className="text-xs text-strand-text-muted">
                           {text(
                             language,
+                            '开仓信心度',
                             'Entry confidence',
-                            'Entry confidence'
+                            'Keyakinan masuk'
                           )}
                         </span>
                         <select
@@ -1633,7 +1551,7 @@ export function StrategyStudioPage() {
 
                 <div className="mt-4 rounded-lg border border-strand-border bg-strand-bg-lighter p-4">
                   <div className="mb-2 text-sm font-semibold text-strand-text">
-                    {text(language, 'Strategy note', 'Strategy note')}
+                    {text(language, '策略说明', 'Strategy note', 'Catatan strategi')}
                   </div>
                   <textarea
                     value={aiConfig.custom_prompt || ''}
@@ -1658,7 +1576,12 @@ export function StrategyStudioPage() {
                 className="inline-flex items-center gap-2 rounded-lg bg-strand-gold px-4 py-2 text-sm font-semibold text-strand-bg hover:bg-strand-gold-highlight"
               >
                 <Plus className="h-4 w-4" />
-                {text(language, 'Initialize Autopilot', 'Initialize Autopilot')}
+                {text(
+                  language,
+                  '初始化自动驾驶',
+                  'Initialize Autopilot',
+                  'Inisialisasi Autopilot'
+                )}
               </button>
             </div>
           )}

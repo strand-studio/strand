@@ -4,12 +4,9 @@ import (
 	"context"
 	"math"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
-	"strand/internal/market"
-	"strand/internal/provider/hyperliquid"
 	"strand/internal/store"
 
 	"github.com/gin-gonic/gin"
@@ -18,9 +15,15 @@ import (
 type backtestPoint struct {
 	Time   int64   `json:"time"`
 	Equity float64 `json:"equity"`
-	Close  float64 `json:"close"`
+	Close  float64 `json:"close,omitempty"`
 	Signal string  `json:"signal,omitempty"`
 }
+
+const (
+	backtestMaxSymbols = 5
+	backtestMaxBars    = 1000
+	backtestCurvePts   = 400
+)
 
 func (s *Service) consoleStrategyBacktest(c *gin.Context) {
 	st := s.eng.Store()
@@ -37,276 +40,219 @@ func (s *Service) consoleStrategyBacktest(c *gin.Context) {
 	}
 
 	var body struct {
-		Symbol         string  `json:"symbol"`
-		Exchange       string  `json:"exchange"`
-		Interval       string  `json:"interval"`
-		LookbackBars   int     `json:"lookback_bars"`
-		InitialBalance float64 `json:"initial_balance"`
+		Symbol         string   `json:"symbol"`
+		Symbols        []string `json:"symbols"`
+		Exchange       string   `json:"exchange"`
+		Interval       string   `json:"interval"`
+		LookbackBars   int      `json:"lookback_bars"`
+		InitialBalance float64  `json:"initial_balance"`
+		FeeBps         *float64 `json:"fee_bps"`
+		SlippageBps    *float64 `json:"slippage_bps"`
 	}
 	_ = c.ShouldBindJSON(&body)
-	symbol := strings.TrimSpace(body.Symbol)
-	if symbol == "" {
-		symbol = "BTC"
-	}
-	exchange := strings.ToLower(strings.TrimSpace(body.Exchange))
-	if exchange == "" {
-		exchange = "hyperliquid"
-	}
-	interval := strings.TrimSpace(body.Interval)
+
 	parsed, parseErr := strat.ParseConfig()
 	if parseErr != nil || parsed == nil {
 		parsed = &store.StrategyConfig{}
 	}
 	cfg := *parsed
+	cfg.ClampLimits()
+
+	exchange := normalizeExchangeQuery(firstNonEmptyBT(strings.ToLower(strings.TrimSpace(body.Exchange)), "hyperliquid"))
+	symbols := backtestUniverse(body.Symbols, body.Symbol, cfg.CoinSource, exchange)
+	interval := strings.TrimSpace(body.Interval)
 	if interval == "" {
-		if cfg.Indicators.Klines.PrimaryTimeframe != "" {
-			interval = cfg.Indicators.Klines.PrimaryTimeframe
-		} else {
-			interval = "1h"
-		}
+		interval = firstNonEmptyBT(cfg.Indicators.Klines.PrimaryTimeframe, "1h")
 	}
 	lookback := body.LookbackBars
-	if lookback <= 20 {
-		if cfg.Indicators.Klines.PrimaryCount > 20 {
-			lookback = cfg.Indicators.Klines.PrimaryCount
-		} else {
-			lookback = 180
-		}
-	}
-	if lookback > 500 {
+	if lookback <= 0 {
 		lookback = 500
+	}
+	if lookback < 120 {
+		lookback = 120
+	}
+	if lookback > backtestMaxBars {
+		lookback = backtestMaxBars
 	}
 	initial := body.InitialBalance
 	if initial <= 0 {
 		initial = 1000
 	}
+	feeBps := 5.0
+	if body.FeeBps != nil && *body.FeeBps >= 0 && *body.FeeBps <= 50 {
+		feeBps = *body.FeeBps
+	}
+	slipBps := 2.0
+	if body.SlippageBps != nil && *body.SlippageBps >= 0 && *body.SlippageBps <= 100 {
+		slipBps = *body.SlippageBps
+	}
+	params := replayParamsFromStrategy(cfg, initial, feeBps, slipBps)
 
-	klines, err := s.fetchBacktestKlines(exchange, symbol, interval, lookback)
-	if err != nil || len(klines) < 40 {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 45*time.Second)
+	defer cancel()
+	series := make([]replaySeries, 0, len(symbols))
+	skipped := make([]gin.H, 0)
+	for _, sym := range symbols {
+		bars, ferr := s.fetchOHLC(ctx, exchange, sym, interval, lookback)
+		if ferr != nil || len(bars) < params.EMASlow+20 {
+			skipped = append(skipped, gin.H{"symbol": sym, "reason": firstNonEmptyBT(errString(ferr), "not enough bars")})
+			continue
+		}
+		series = append(series, replaySeries{Symbol: sym, Bars: bars})
+	}
+	if len(series) == 0 {
 		writeJSON(c, http.StatusBadRequest, gin.H{
-			"error": "not enough kline data for backtest",
-			"hint":  errString(err),
+			"error":   "not enough kline data for backtest",
+			"skipped": skipped,
 		})
 		return
 	}
 
-	// Strategy-aware sizing + hard gates (still a signal smoke, not full Autopilot replay).
-	posRatio := cfg.RiskControl.BTCETHMaxPositionValueRatio
-	if !isMajorBacktestSymbol(symbol) {
-		posRatio = cfg.RiskControl.AltcoinMaxPositionValueRatio
+	res := runStrategyReplay(series, params)
+	stats, perSymbol := summarizeReplay(res.Trades, res.Benchmark)
+	start, end := replayWindow(series)
+
+	pnl := res.FinalEq - initial
+	benchAvg := 0.0
+	for _, v := range res.Benchmark {
+		benchAvg += v
 	}
-	if posRatio <= 0 {
-		posRatio = 0.5
+	if len(res.Benchmark) > 0 {
+		benchAvg /= float64(len(res.Benchmark))
 	}
-	if posRatio > 1 {
-		posRatio = 1
+	gateHits := make([]string, 0, len(res.GateEvents))
+	for _, g := range res.GateEvents {
+		gateHits = append(gateHits, g.Gate)
 	}
-	dailyLimit := cfg.RiskControl.DailyLossLimitPct
-	maxDD := cfg.RiskControl.MaxDrawdownPct
-	emaFast, emaSlow := backtestEMAPeriods(cfg.Indicators)
-
-	cash := initial
-	position := 0.0
-	entry := 0.0
-	peak := initial
-	dayStart := initial
-	dayAnchor := int64(0)
-	curve := make([]backtestPoint, 0, len(klines))
-	trades := 0
-	wins := 0
-	gateHits := make([]string, 0)
-	stopped := false
-	method := "ema_cross_long_only"
-	if cfg.Indicators.EnableRSI {
-		method = "ema_cross_rsi_filter_long_only"
-	}
-
-	for i, k := range klines {
-		closePx := k.Close
-		if closePx <= 0 {
-			continue
-		}
-		dayKey := k.Time / 86400000
-		if dayAnchor == 0 || dayKey != dayAnchor {
-			dayAnchor = dayKey
-			dayStart = cash
-			if position > 0 {
-				dayStart += position * closePx
-			}
-		}
-
-		mark := cash
-		if position > 0 {
-			mark += position * closePx
-		}
-		if mark > peak {
-			peak = mark
-		}
-
-		signal := ""
-		if !stopped && i >= emaSlow-1 {
-			fast := smaAt(klines, i, emaFast)
-			slow := smaAt(klines, i, emaSlow)
-			rsiOK := true
-			if cfg.Indicators.EnableRSI {
-				period := 14
-				if len(cfg.Indicators.RSIPeriods) > 0 && cfg.Indicators.RSIPeriods[0] > 1 {
-					period = cfg.Indicators.RSIPeriods[0]
-				}
-				rsi := rsiAt(klines, i, period)
-				rsiOK = rsi > 0 && rsi < 70
-			}
-
-			if position == 0 && fast > slow && rsiOK {
-				notional := mark * posRatio
-				if notional < cfg.RiskControl.MinPositionSize && cfg.RiskControl.MinPositionSize > 0 {
-					notional = math.Min(cfg.RiskControl.MinPositionSize, mark*0.95)
-				}
-				if notional > 0 && notional <= cash {
-					position = notional / closePx
-					entry = closePx
-					cash -= notional
-					trades++
-					signal = "enter_long"
-				}
-			} else if position > 0 && fast < slow {
-				proceeds := position * closePx
-				if proceeds > entry*position {
-					wins++
-				}
-				cash += proceeds
-				position = 0
-				entry = 0
-				signal = "exit_cross"
-			}
-		}
-
-		mark = cash
-		if position > 0 {
-			mark += position * closePx
-		}
-		if mark > peak {
-			peak = mark
-		}
-
-		// Hard gates: flatten and stop new risk (mirrors Autopilot pause semantics).
-		if !stopped {
-			dayPnLPct := 0.0
-			if dayStart > 0 {
-				dayPnLPct = (mark - dayStart) / dayStart * 100
-			}
-			ddPct := 0.0
-			if peak > 0 {
-				ddPct = (peak - mark) / peak * 100
-			}
-			hitDaily := dailyLimit > 0 && dayPnLPct <= -dailyLimit
-			hitDD := maxDD > 0 && ddPct >= maxDD
-			if (hitDaily || hitDD) && position > 0 {
-				cash += position * closePx
-				if position*closePx > entry*position {
-					wins++
-				}
-				position = 0
-				entry = 0
-				signal = "exit_hard_gate"
-			}
-			if hitDaily || hitDD {
-				stopped = true
-				if hitDaily {
-					gateHits = append(gateHits, "daily_loss")
-					signal = firstNonEmptyBT(signal, "halt_daily_loss")
-				}
-				if hitDD {
-					gateHits = append(gateHits, "max_drawdown")
-					signal = firstNonEmptyBT(signal, "halt_max_drawdown")
-				}
-			}
-		}
-
-		mark = cash
-		if position > 0 {
-			mark += position * closePx
-		}
-		curve = append(curve, backtestPoint{
-			Time:   k.Time,
-			Equity: round2(mark),
-			Close:  closePx,
-			Signal: signal,
-		})
-	}
-
-	if position > 0 && len(klines) > 0 {
-		last := klines[len(klines)-1].Close
-		cash += position * last
-		position = 0
-		if len(curve) > 0 {
-			curve[len(curve)-1].Equity = round2(cash)
-			curve[len(curve)-1].Signal = firstNonEmptyBT(curve[len(curve)-1].Signal, "flatten_end")
-		}
-	}
-
-	finalEq := cash
-	if len(curve) > 0 {
-		finalEq = curve[len(curve)-1].Equity
-	}
-	pnl := finalEq - initial
-	pnlPct := 0.0
-	if initial > 0 {
-		pnlPct = pnl / initial * 100
-	}
-	winRate := 0.0
-	if trades > 0 {
-		winRate = float64(wins) / float64(trades) * 100
-	}
-	maxDDSeen := 0.0
-	runPeak := initial
-	for _, p := range curve {
-		if p.Equity > runPeak {
-			runPeak = p.Equity
-		}
-		if runPeak > 0 {
-			dd := (runPeak - p.Equity) / runPeak * 100
-			if dd > maxDDSeen {
-				maxDDSeen = dd
-			}
-		}
+	tradeLog := res.Trades
+	if len(tradeLog) > 300 {
+		tradeLog = tradeLog[len(tradeLog)-300:]
 	}
 
 	writeJSON(c, http.StatusOK, gin.H{
 		"strategy_id":      strat.ID,
 		"strategy_name":    strat.Name,
-		"symbol":           symbol,
+		"symbol":           series[0].Symbol,
+		"symbols":          symbolsOf(series),
+		"skipped":          skipped,
 		"exchange":         exchange,
 		"interval":         interval,
 		"lookback_bars":    lookback,
+		"window_start":     start,
+		"window_end":       end,
 		"initial_balance":  initial,
-		"final_equity":     round2(finalEq),
+		"final_equity":     res.FinalEq,
 		"total_pnl":        round2(pnl),
-		"total_pnl_pct":    round2(pnlPct),
-		"trades":           trades,
-		"win_rate_pct":     round2(winRate),
-		"max_drawdown_pct": round2(maxDDSeen),
-		"position_ratio":   round2(posRatio),
-		"ema_fast":         emaFast,
-		"ema_slow":         emaSlow,
+		"total_pnl_pct":    round2(pnl / initial * 100),
+		"benchmark_pct":    round2(benchAvg),
+		"trades":           stats.Trades,
+		"win_rate_pct":     stats.WinRatePct,
+		"max_drawdown_pct": res.MaxDDPct,
+		"exposure_pct":     res.ExposurePct,
+		"fees_total":       round2(res.FeesTotal),
+		"stats":            stats,
+		"per_symbol":       perSymbol,
+		"trade_log":        tradeLog,
+		"gate_events":      res.GateEvents,
 		"hard_gates": gin.H{
-			"daily_loss_limit_pct": dailyLimit,
-			"max_drawdown_pct":     maxDD,
+			"daily_loss_limit_pct": params.DailyLossPct,
+			"max_drawdown_pct":     params.MaxDrawdownPct,
 			"hits":                 uniqueStrings(gateHits),
-			"stopped":              stopped,
+			"stopped":              res.Halted,
 		},
-		"method":       method,
-		"note":         "Strategy-aware signal backtest using EMA cross (+ optional RSI filter) and RiskControl hard gates. Not a full Autopilot replay.",
-		"equity_curve": curve,
+		"assumptions": gin.H{
+			"fee_bps":          feeBps,
+			"slippage_bps":     slipBps,
+			"ema_fast":         params.EMAFast,
+			"ema_slow":         params.EMASlow,
+			"rsi_period":       params.RSIPeriod,
+			"atr_period":       params.ATRPeriod,
+			"atr_stop_mult":    params.ATRStopMult,
+			"reward_risk":      params.RewardRisk,
+			"max_positions":    params.MaxPositions,
+			"max_margin_usage": params.MaxMarginUsage,
+			"major_leverage":   params.MajorLeverage,
+			"alt_leverage":     params.AltLeverage,
+			"major_ratio":      params.MajorRatio,
+			"alt_ratio":        params.AltRatio,
+			"min_position":     params.MinPosition,
+			"daily_loss_pct":   params.DailyLossPct,
+			"max_drawdown_pct": params.MaxDrawdownPct,
+		},
+		"ema_fast":     params.EMAFast,
+		"ema_slow":     params.EMASlow,
+		"method":       "strategy_rule_replay",
+		"note":         "Bar-by-bar replay of this strategy's execution envelope on one shared account: leverage, position sizing, margin cap, max positions, ATR stops with the strategy reward:risk, fees, slippage and both hard gates. Entries use EMA cross with the RSI filter as a deterministic stand-in for the AI signal.",
+		"equity_curve": downsampleCurve(res.Curve, backtestCurvePts),
 		"ran_at":       time.Now().UTC(),
 	})
+}
+
+// backtestUniverse picks symbols: explicit list, then single symbol, then the
+// strategy's static coins, then a BTC/ETH/SOL default.
+func backtestUniverse(list []string, single string, src store.CoinSourceConfig, exchange string) []string {
+	raw := make([]string, 0, backtestMaxSymbols)
+	for _, s := range list {
+		raw = append(raw, strings.Split(s, ",")...)
+	}
+	if len(raw) == 0 && strings.TrimSpace(single) != "" {
+		raw = strings.Split(single, ",")
+	}
+	if len(raw) == 0 && len(src.StaticCoins) > 0 {
+		raw = append(raw, src.StaticCoins...)
+	}
+	if len(raw) == 0 {
+		raw = []string{"BTC", "ETH", "SOL"}
+	}
+	seen := map[string]bool{}
+	out := make([]string, 0, backtestMaxSymbols)
+	for _, s := range raw {
+		sym := backtestSymbolFor(exchange, s)
+		if sym == "" || seen[sym] {
+			continue
+		}
+		seen[sym] = true
+		out = append(out, sym)
+		if len(out) >= backtestMaxSymbols {
+			break
+		}
+	}
+	return out
+}
+
+// backtestSymbolFor maps strategy coins ("BTCUSDT") to the venue's candle key.
+func backtestSymbolFor(exchange, sym string) string {
+	sym = strings.ToUpper(strings.TrimSpace(sym))
+	if sym == "" {
+		return ""
+	}
+	switch exchange {
+	case "hyperliquid", "lighter", "aster":
+		if strings.HasPrefix(strings.ToLower(sym), "xyz:") {
+			return "xyz:" + sym[4:]
+		}
+		for _, q := range []string{"USDT", "USDC"} {
+			if strings.HasSuffix(sym, q) && len(sym) > len(q) {
+				return strings.TrimSuffix(sym, q)
+			}
+		}
+	}
+	return sym
+}
+
+func symbolsOf(series []replaySeries) []string {
+	out := make([]string, 0, len(series))
+	for _, s := range series {
+		out = append(out, s.Symbol)
+	}
+	return out
 }
 
 func backtestEMAPeriods(ind store.IndicatorConfig) (fast, slow int) {
 	fast, slow = 20, 50
 	if len(ind.EMAPeriods) >= 2 {
 		a, b := ind.EMAPeriods[0], ind.EMAPeriods[1]
-		if a > 0 && b > 0 {
+		if a > 0 && b > 0 && a != b {
 			if a < b {
 				return a, b
 			}
@@ -322,45 +268,16 @@ func backtestEMAPeriods(ind store.IndicatorConfig) (fast, slow int) {
 
 func isMajorBacktestSymbol(symbol string) bool {
 	s := strings.ToUpper(strings.TrimSpace(symbol))
-	s = strings.TrimSuffix(s, "USDT")
 	s = strings.TrimSuffix(s, "-USDT-SWAP")
+	s = strings.TrimSuffix(s, "_USDT")
+	s = strings.TrimSuffix(s, "USDTM")
+	s = strings.TrimSuffix(s, "USDT")
 	switch s {
-	case "BTC", "ETH":
+	case "BTC", "ETH", "XBT":
 		return true
 	default:
 		return false
 	}
-}
-
-func smaAt(klines []btKline, i, period int) float64 {
-	if period <= 0 || i+1 < period {
-		return 0
-	}
-	sum := 0.0
-	for j := i - period + 1; j <= i; j++ {
-		sum += klines[j].Close
-	}
-	return sum / float64(period)
-}
-
-func rsiAt(klines []btKline, i, period int) float64 {
-	if period <= 0 || i < period {
-		return 0
-	}
-	gain, loss := 0.0, 0.0
-	for j := i - period + 1; j <= i; j++ {
-		d := klines[j].Close - klines[j-1].Close
-		if d >= 0 {
-			gain += d
-		} else {
-			loss -= d
-		}
-	}
-	if loss == 0 {
-		return 100
-	}
-	rs := (gain / float64(period)) / (loss / float64(period))
-	return 100 - (100 / (1 + rs))
 }
 
 func uniqueStrings(in []string) []string {
@@ -383,40 +300,6 @@ func firstNonEmptyBT(vals ...string) string {
 		}
 	}
 	return ""
-}
-
-type btKline struct {
-	Time  int64
-	Close float64
-}
-
-func (s *Service) fetchBacktestKlines(exchange, symbol, interval string, limit int) ([]btKline, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
-	defer cancel()
-	exchange = normalizeExchangeQuery(exchange)
-	out := make([]btKline, 0, limit)
-	switch exchange {
-	case "hyperliquid", "lighter", "aster":
-		client := hyperliquid.NewClient()
-		candles, err := client.GetCandles(ctx, symbol, hyperliquid.MapTimeframe(interval), limit)
-		if err != nil {
-			return nil, err
-		}
-		for _, candle := range candles {
-			closePx, _ := strconv.ParseFloat(candle.Close, 64)
-			out = append(out, btKline{Time: candle.OpenTime, Close: closePx})
-		}
-	default:
-		apiClient := market.NewAPIClient()
-		klines, err := apiClient.GetKlines(symbol, interval, limit)
-		if err != nil {
-			return nil, err
-		}
-		for _, k := range klines {
-			out = append(out, btKline{Time: k.OpenTime, Close: k.Close})
-		}
-	}
-	return out, nil
 }
 
 func errString(err error) string {

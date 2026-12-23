@@ -36,7 +36,10 @@
 | # | 功能点 | 证据要点 |
 |---|--------|----------|
 | 1.1 | Setup（管理员/首用户） | `/setup` + 后端 bootstrap |
-| 1.2 | 注册 / 登录 / 登出 / JWT | `/api/register` `/login` `/logout` |
+| 1.2 | 注册 / 登录 / 登出 / JWT | `/api/register` `/login` `/logout`；登录页可注册，CLI `strand register` |
+| 1.3 | 重置密码 | `/reset-password` + `POST /api/password/forgot|reset`；CLI `strand reset-password` |
+| 1.5 | 传输加密 WebCrypto/RSA | `GET /api/crypto/public-key`；`PUT /models`、`POST/PUT /exchanges` 服务端解 RSA-OAEP+AES-GCM 信封；密钥 `~/.strand/transport_rsa.pem`；`api.transport_encryption=false` 可关 |
+| 1.11 | 管理员边界 | 管理员 = API Token / admin 登录 / 最早注册账户；`/admin-login` 只认 token 或管理员密码哈希 |
 | 1.6 | 统一顶栏 + 顶距 | `HeaderBar` + `WEB_TOP_NAV.md` |
 | 1.7 | 落地页 / FAQ→Help / Pricing | `/` `/help` `/pricing` |
 | 1.9 | 全局错误 / 401 不误清登录态 | httpClient 行为 |
@@ -74,6 +77,17 @@
 | 8.1 | 策略 CRUD / 激活 / 复制 / 默认配置 | strategies APIs + Studio |
 | 9.1 | 排行榜数据 | `/api/competition` 公开 |
 
+## A4b. Chat 上下文 / 回测 / Portfolio 可观测（2026-12-24 补齐）
+
+| # | 功能点 | 证据要点 |
+|---|--------|----------|
+| 4.8 | Chat 多会话 | 会话按今天/昨天/更早分组，显示消息数、末条预览、上下文标的；✎ 重命名（Esc 取消）、× 删除（二次确认）；Stop 中断流式回复；切换模型写回会话（`PUT /chat/sessions/:id` 支持 `title` / `model_id`）；用户提问先落库，中断或报错时保留问题与已生成部分 |
+| 4.10 | K 线注入对话 | Markets → Chat 带 `symbol/exchange/interval`；每轮请求携带 `market_context`，后端拉 96 根 K 线算出 EMA20/50、RSI14、ATR14、区间位置、量比等写入提示词，并以 SSE `context` 事件推送上下文卡（指标 + 走势图）；15m/1h/4h/1d 可切换、可解除；同一焦点每会话只存一张卡，恢复会话时一并还原 |
+| 8.3 | 策略规则回放回测 | `POST /strategies/:id/backtest` 改为整账户逐 K 回放：杠杆、单仓比例、保证金上限、最大持仓、ATR 止损 + 策略盈亏比止盈、手续费、滑点、日亏与回撤硬闸；多标的共用账户（最多 5 个），输出收益、基准、超额、胜率、盈亏因子、最大回撤、敞口、逐笔成交、硬闸触发记录；入场信号以 EMA 交叉 + RSI 过滤代替 AI 信号（页面已注明） |
+| 7.5 | 历史仓位回放 | Portfolio「最近平仓」与「完整平仓历史」每行 ▶ 打开回放：持仓期 K 线（自动选 5m–1d）、开/平/止损/止盈价线、MFE/MAE 及利润捕获率、持仓期间权益、相关 AI 决策周期（可展开完整决策卡）；`GET /positions/replay` |
+| 7.6 | 决策详情 | 执行日志每个周期「详情」打开右侧抽屉：账户快照、每个动作的入场/止损/止盈/杠杆/置信度/盈亏比、提示词、思维链、执行日志；←/→ 切换相邻周期，Esc 关闭 |
+| 6.8 | 运行中参数热更新 | Portfolio 风控雷达下「运行参数」面板：扫描间隔、BTC/ETH 与山寨杠杆、最大持仓、保证金上限、单仓比例、最低置信度、最低盈亏比、日亏/回撤闸门；改动高亮 + 确认弹窗，写入绑定策略后共用该策略的 Autopilot 一并在下一周期生效（`PUT /traders/:id/runtime`，返回 `applied_live` / `shared_traders`） |
+
 ## A5. 工程表面（已有、可跟）
 
 | # | 功能点 | 证据要点 |
@@ -96,25 +110,16 @@
 | 2.7 | 自定义 Base URL / Model Name | 部分供应商可配 | 非全供应商默认端点统一 |
 | 3.5 | Aster / Lighter 绑定 | 后端字段与 trader 装配有 | Web 绑定/校验体验弱 |
 | 3.7 | 服务器 IP 白名单引导 | `GET /api/server-ip` 有 | 文案/引导散落，未做成固定 checklist UI |
-| 3.8 | Testnet / Mainnet | UI 与 store 有 `testnet` | CEX 侧是否全链路生效需逐所验；HL/Lighter 部分接了 |
+| 3.8 | Testnet / Mainnet | Binance（合约测试网）/ Bybit（api-testnet）/ OKX（模拟交易）/ Hyperliquid 在凭证测试、Preflight、Autopilot、平仓全链路按账户切换；其余所勾测试网即拒绝 | 待用各所测试网 Key 实测一次；Autopilot 行情源仍取正式网，测试网价格偏差大时可能被拒单 |
 | 4.6 | Telegram Token 保存与引导 | `/api/telegram` + Messaging 通道 | 与「控制台 Bot `/start` 真绑定」未打通 |
-| 6.8 | 运行中参数热更新 | `PUT /traders/:id/runtime` | 暴露字段与 UI 覆盖不全 |
-| 6.9 | 风控硬闸 | 内核日亏/回撤/Safe Mode 有 | Web 暴露与可读性不足 |
+| 6.9 | 风控硬闸 | 内核日亏/回撤/Safe Mode；Autopilot 启动面板「安全护栏」卡；Portfolio 风控雷达含 Safe Mode 行 | Strategy 页内实时触发历史未展示 |
 | 6.10 | 启停失败可读错误 | preflight 失败文案已改善 | 密钥失效/保证金等归因仍不齐 |
-| 7.6 | 决策详情可读 | 列表 + 部分详情 | 工具调用/下单结果展示不完整；`DecisionCard` 未充分接入 |
 | 8.2 | Autopilot ↔ 策略候选标的 | 市场排行 / 固定标的 + 引擎联动 | 选币与出场理由的可解释性不足 |
-| 8.3 | 策略回测 | UI + `POST /strategies/:id/backtest` | **轻量 SMA/RSI smoke**，非完整 Autopilot 回放；文案写 EMA 易误导 |
-| 9.2 | 公开只读展示 | 可匿名浏览 | **暴露 equity / prompt 模板，无匿名化**（见风险） |
+| 9.2 | 公开只读展示 | 可匿名浏览；公开字段白名单（PnL %、仓位数、保证金占比） | 交易员名称仍为用户自填，未做昵称/匿名切换 |
 | 10.1–10.2 | Data / 安全提示 | `/data`→Markets；server-ip 有 | Data 独立页已废弃，文档需统一 |
 | 11.1 | WEB_API 与路由一致 | 有文档 | 易落后于 `router.go` |
 | 11.4–11.6 | 日志可观测 / 备份恢复 / 部署说明 | 有骨架与 OPS 文档 | 归因面板、密钥导出流程、部署说明仍需打磨 |
-| 6.7 | 新手 onboarding | `BeginnerOnboardingPage` + `/onboarding/beginner` | 与主启动路径并行，完成度/留存未验证 |
-
-## B2. Chat 会话
-
-| # | 功能点 | 现状 | 缺口 |
-|---|--------|------|------|
-| 4.8 | Chat 历史 / 多会话 | **后端 sessions CRUD + AIChatPage 已有会话列表**（原 ❌ 过时） | 持久化稳定性、跨端、空态/重命名体验需验 |
+| 6.7 | 新手 onboarding | `BeginnerOnboardingPage` + `/onboarding/beginner`；Preflight/引导修复跳转统一走 `setupPathFor`（凭证 → Settings → Resources） | 完成度/留存未验证 |
 
 ---
 
@@ -122,12 +127,19 @@
 
 | # | 功能点 | 原状态 | 校正 | 问题 |
 |---|--------|--------|------|------|
-| 1.3 | 重置密码 | 🔶 | 🐛/❌ | 页面引导 `strand reset-password`，**CLI 无此命令、无 HTTP 重置路由** |
-| 1.5 | 传输加密 WebCrypto/RSA | ✅ | 🐛 | 前端有能力；`consoleCryptoConfig` **硬编码** `transport_encryption: false` |
-| — | Portfolio 手动平仓 | （未记） | 🐛 | UI 调 `/api/traders/:id/close-position`，**router 未注册**；真实平仓在 `/api/planning/close-position` |
-| 3.8 部分 | CEX Testnet 开关 | 🔶 | 🔶/🐛 | 存了 flag，部分 CEX 执行路径可能忽略 |
-| 9.3 / 规则写 | 竞赛规则 PUT | ❌/未记 | 🐛 安全 | `PUT /competition/rules` **任意登录用户可改全局规则**（缺 admin） |
-| 9.2 隐私 | Leaderboard 字段 | 🔶 | 🐛 | 公开接口带回 `total_equity`、`system_prompt_template` |
+（暂无）
+
+**已修复（2026-12-24）**
+
+| # | 功能点 | 修复 |
+|---|--------|------|
+| 3.8 | CEX Testnet 开关 | 原先 Binance/Bybit/OKX 勾选测试网后 Autopilot 仍走正式网（真钱）。现按账户切到测试环境；Gate/Bitget/KuCoin/Aster/Lighter/Indodax 勾测试网时测试、Preflight、启动一律拒绝（`trader.CheckTestnet`）；`/api/chains` 中 Lighter 改为仅 mainnet；表单只对支持的所显示切换 |
+| 1.5 | 传输加密 | 服务端真正启用并解密（见 A1） |
+| — | Portfolio 手动平仓 | 新增 `POST /api/traders/:id/close-position`：校验归属 → 市价全平 → 确认已平 + 清理止盈止损 |
+| 9.3 | 竞赛规则 PUT | 仅管理员（`403 auth.admin_only`） |
+| 9.2 | Leaderboard 字段 | 公开接口去掉 `total_equity`、`total_pnl`、`system_prompt_template`、窗口权益 |
+| — | `/admin-login` | 原先管理员无密码时任意非空密码可登录；现只认 API Token 或管理员密码哈希 |
+| 4.3 | Gemini 工具调用 | Gemini（OpenAI 兼容接口）第二轮工具调用报 `missing thought_signature`；`mcp.ToolCall` 现原样回传 `extra_content`，Chat 工具链可完整跑通 |
 
 ---
 
@@ -138,22 +150,19 @@
 | 2.8 | BYOK 服务商配额/余额展示 | ❌ | 未做 |
 | 3.9 | 交易所权限探测（只读/交易/提现风险） | ❌ | account-state 有错误码推断，无正式权限矩阵 |
 | 4.7 | Telegram `/start` 真绑定 + 双向消息（控制台 Bot） | ❌ | Messaging 另线；控制台 Bot 双向未闭环 |
-| 4.9 | Chat 工具写下单 | ❌ | **刻意只读**；下单走 Trade |
-| 4.10 | 引用行情/图表进对话 | ❌ | Markets `?q=` 等深链未完全消费 |
+| 4.9 | Chat 工具写下单 | ❌ | **刻意只读**；实盘下单走 Autopilot |
 | 5.5 | 图表一键到 Trader/计划 | ❌ | Chart-to-order / 进 Trade 未闭环 |
 | 5.6 | 自选列表 / 布局记忆 | ❌ | 未做 |
 | 7.7 | Dashboard 级告警中心（爆仓/API/停机） | ❌ | 有 Notify/Messaging 推送，无 Portfolio 内告警中心 |
 | 9.3 | 公平性规则（初始资金、时间窗） | ❌ | 规则读写弱且缺公平性产品化 |
-| 11.2 | 关键路径集成测试 | ❌ | 缺 e2e：注册→绑 AI→绑所→启 trader |
-| 11.3 | 实盘 checklist 执行闭环 | 🔶 文档有 | `LAUNCH_CHECKLIST.md` 在，**CI/人工签收未产品化** |
+| 11.2 | 关键路径集成测试 | ✅ | `go test ./internal/api -run E2E`：注册 → 加密保存模型 → 交易所 → trader → preflight → 平仓路由 → 规则权限 → 管理员登录 |
+| 11.3 | 实盘 checklist 执行闭环 | 🔶 | `LAUNCH_CHECKLIST.md` 新增安全项与签收记录表；**待用真实账户签收** |
 
 ### Portfolio 历史（原标软桩，校正）
 
 | # | 功能点 | 校正 | 说明 |
 |---|--------|------|------|
 | 7.4 | 权益曲线 | ✅→🔶 | `EquityChart` + `/equity-history` **已接**；数据密度/空仓表现待验 |
-| 7.5 | 历史仓位 / 成交回放 | 🔶 | `/positions/history` 有；回放 UI 弱 |
-
 ---
 
 # E. 清单遗漏的大块（建议立刻纳入管理）
@@ -164,11 +173,12 @@
 
 | # | 功能点 | 状态 |
 |---|--------|------|
-| E1.1 | 人机共策：compile / approve / execute / stop / reconcile | ✅ 主路径 |
+| E1.1 | 人机共策：compile / 对比 / 复核 | ✅ 主路径 |
+| E1.1b | Trade 页实盘提交（approve + execute） | 🔒 **刻意关闭**（2026-12-24 决定）：页面文案为「仅规划，实盘走 Autopilot」；后端 `/planning/approve`、`/execute` 路由保留 |
 | E1.2 | 市价 / 限价 / Ladder / TWAP 计划对比 | ✅/🔶 |
 | E1.3 | Planning chat（SSE）与会话偏好 | ✅/🔶 |
 | E1.4 | 账户/行情/插件（entry/data plugins、AI500） | ✅/🔶 |
-| E1.5 | Live 平仓 `/planning/close-position` | ✅（Portfolio 误调另一路由见 C） |
+| E1.5 | Live 平仓 `/planning/close-position` | ✅（Portfolio 走 `/traders/:id/close-position`） |
 | E1.6 | Setup wallet（规划侧钱包） | 🔶 |
 
 ## E2. Markets — `/markets`
@@ -177,7 +187,7 @@
 |---|--------|------|
 | E2.1 | 多所 USDT 永续板（公开） | ✅ |
 | E2.2 | 标的详情页 K 线 / 表现 / 同所热门 | ✅ |
-| E2.3 | 跳转 Trade / Chat 深链 | 🔶 |
+| E2.3 | 跳转 Trade / Chat 深链 | ✅ `buildTradePath` / `buildChatPath` |
 
 ## E3. Messaging & 通知
 
@@ -200,7 +210,7 @@
 | # | 功能点 | 状态 |
 |---|--------|------|
 | E5.1 | Pause / Resume | ✅ |
-| E5.2 | Safe Mode（挡新开、留仓） | ✅/🔶 |
+| E5.2 | Safe Mode（挡新开、留仓） | ✅ 启动前护栏卡 + 风控雷达状态行 + 触发横幅 |
 | E5.3 | Failure attribution 面板 | 🔶 |
 
 ## E6. 其他产品/工程面
@@ -230,23 +240,21 @@ E 遗漏大块   → 先补进本表，再标 A/B/C/D
 
 ### 建议 P0（先修再宣传）
 
-1. 重置密码：实现 CLI 或改文案为「管理员改密 / Settings 改密」  
-2. 打开或删除传输加密承诺（不要硬编码 false 却宣传 WebCrypto）  
-3. Portfolio `closePosition` 改走已有 planning 路由或补 traders 路由  
-4. 竞赛规则 PUT 加 admin；公开排行榜脱敏  
+1. ~~传输加密~~ ✅ · ~~Portfolio 平仓~~ ✅ · ~~规则 admin + 排行榜脱敏~~ ✅  
+2. 按 `LAUNCH_CHECKLIST` 用 HL 或 Binance + BYOK 模型做一次实盘签收（需真实账户）  
+3. ~~逐所验证 CEX testnet 开关（3.8）~~ ✅ 代码链路已通；可先用 Binance 合约测试网预演签收  
 
 ### 建议 P1（0→1 体验）
 
-1. Preflight / Onboarding 与 Settings Resources 深链统一  
-2. 风控硬闸与 Safe Mode 在 Portfolio/Strategy 完整暴露  
-3. Chat 多会话打磨；Markets→Chat/Trade 深链  
-4. 关键路径 e2e + 按 `LAUNCH_CHECKLIST` 做一次 HL/Binance + BYOK 模型实盘签收  
+1. ~~Preflight / Onboarding 深链统一~~ ✅ · ~~风控硬闸 / Safe Mode 暴露~~ ✅ · ~~Markets→Chat/Trade~~ ✅  
+2. ~~Chat 多会话打磨 / K 线注入对话~~ ✅  
+3. 模拟盘（Paper）账户：无需第三方账户体验完整流程  
 
 ### 建议 P2（差异化）
 
 1. Trade 执行类型与 Chart-to-order  
 2. Messaging 告警一致性 + 控制台 TG 真绑定（若仍要）  
-3. 真·策略回放 / 竞赛公平性  
+3. ~~策略规则回放~~ ✅（入场信号用 EMA/RSI 代替 AI；AI 信号历史回放待做）· 竞赛公平性  
 4. BYOK 服务商配额展示、权限探测矩阵  
 
 ---
@@ -258,8 +266,8 @@ E 遗漏大块   → 先补进本表，再标 A/B/C/D
 | ❌ 软桩 | ✅ 已实现 | 3.6 account-state；6.5/6.6 preflight |
 | ❌ | 🔶/✅ 已有 UI+API | 4.8 chat sessions；7.4 equity；8.3 backtest（轻量） |
 | ❌ 软桩 | 🔶 有页+API | 6.7 beginner onboarding |
-| ✅ | 🐛 无效 | 1.5 传输加密服务端关闭 |
-| 🔶 | ❌/🐛 | 1.3 重置密码命令不存在 |
+| ✅ | 🐛 → ✅ | 1.5 传输加密（服务端已启用） |
+| 🔶 | ✅ | 1.3 重置密码（网页重置码 + CLI） |
 | 未记录 | 整块遗漏 | **Trade `/trade`、Messaging、Resources、Markets 详情、Safe Mode、Pricing、CLI/Docker** |
 | 路由名 | 已更名 | frontier→trade，traders→autopilot，dashboard→portfolio，competition→leaderboard，data→markets |
 
@@ -269,10 +277,10 @@ E 遗漏大块   → 先补进本表，再标 A/B/C/D
 
 | 桶 | 约计 |
 |----|------|
-| A 已完成 | ~40 |
-| B 部分完成 | ~30 |
-| C 实质坏 / 安全 | ~5 |
-| D 未做（含刻意） | ~12 |
+| A 已完成 | ~49 |
+| B 部分完成 | ~23 |
+| C 实质坏 / 安全 | 0 |
+| D 未做（含刻意） | ~10 |
 | E 原清单未覆盖的能力面 | ~20+ 子项 |
 
 > 加密与杠杆交易有本金损失风险；本清单描述软件能力，不构成收益承诺。

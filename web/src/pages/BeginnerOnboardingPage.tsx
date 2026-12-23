@@ -5,7 +5,7 @@ import { api } from '../lib/api'
 import type { AIModel } from '../types'
 import { markBeginnerOnboardingCompleted } from '../lib/onboarding'
 import { pickTradingModel } from '../lib/launch/resolve'
-import { buildResourcesConfigurePath } from '../router/paths'
+import { buildResourcesConfigurePath, ROUTES } from '../router/paths'
 import { AI_PROVIDER_CONFIG } from '../components/trader/model-constants'
 import { useNavigate } from 'react-router'
 
@@ -36,7 +36,7 @@ export function BeginnerOnboardingPage() {
 
   const handleContinue = () => {
     markBeginnerOnboardingCompleted()
-    navigate('/autopilot')
+    navigate(ROUTES.autopilot)
   }
 
   const handleAddKey = (provider?: string) => {

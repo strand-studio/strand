@@ -720,8 +720,10 @@ func (tm *TraderManager) LoadTradersFromStore(st *store.Store) error {
 		err = tm.addTraderFromStore(traderCfg, aiModelCfg, exchangeCfg, st)
 		if err != nil {
 			logger.Warnf("%s failed to add trader: %v", traderLogTag(traderCfg.ID, traderCfg.Name), err)
+			tm.loadErrors[traderCfg.ID] = err
 			continue
 		}
+		delete(tm.loadErrors, traderCfg.ID)
 	}
 
 	logger.Infof("✓ Successfully loaded %d traders to memory", len(tm.traders))
@@ -772,6 +774,7 @@ func (tm *TraderManager) addTraderFromStore(traderCfg *store.Trader, aiModelCfg 
 		BinanceAPIKey:         "",
 		BinanceSecretKey:      "",
 		HyperliquidPrivateKey: "",
+		Testnet:               exchangeCfg.Testnet,
 		HyperliquidTestnet:    exchangeCfg.Testnet,
 		UseQwen:               aiModelCfg.Provider == "qwen",
 		DeepSeekKey:           "",

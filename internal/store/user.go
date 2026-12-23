@@ -22,6 +22,18 @@ func (User) TableName() string {
 	return "users"
 }
 
+// PasswordReset is a one-time recovery code for a local account.
+type PasswordReset struct {
+	Email     string    `gorm:"primaryKey" json:"email"`
+	CodeHash  string    `gorm:"column:code_hash;not null" json:"-"`
+	ExpiresAt time.Time `json:"expires_at"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (PasswordReset) TableName() string {
+	return "password_resets"
+}
+
 func NewUserStore(db *gorm.DB) *UserStore {
 	return &UserStore{db: db}
 }
@@ -44,10 +56,11 @@ func (s *UserStore) initTables() error {
 				s.db.Exec(`CREATE UNIQUE INDEX idx_users_email ON users (email)`)
 			}
 
+			_ = s.db.AutoMigrate(&PasswordReset{})
 			return nil
 		}
 	}
-	return s.db.AutoMigrate(&User{})
+	return s.db.AutoMigrate(&User{}, &PasswordReset{})
 }
 
 func (s *UserStore) Create(user *User) error {
@@ -95,6 +108,23 @@ func (s *UserStore) UpdatePassword(userID, passwordHash string) error {
 		"password_hash": passwordHash,
 		"updated_at":    time.Now().UTC(),
 	}).Error
+}
+
+func (s *UserStore) SavePasswordReset(reset *PasswordReset) error {
+	return s.db.Save(reset).Error
+}
+
+func (s *UserStore) GetPasswordReset(email string) (*PasswordReset, error) {
+	var reset PasswordReset
+	err := s.db.Where("email = ?", email).First(&reset).Error
+	if err != nil {
+		return nil, err
+	}
+	return &reset, nil
+}
+
+func (s *UserStore) DeletePasswordReset(email string) error {
+	return s.db.Where("email = ?", email).Delete(&PasswordReset{}).Error
 }
 
 func (s *UserStore) DeleteAll() error {

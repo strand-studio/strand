@@ -13,8 +13,10 @@ import (
 var errTraderAlreadyRunning = errors.New("trader already running")
 
 type Service struct {
-	eng     *engine.Engine
-	version string
+	eng      *engine.Engine
+	version  string
+	apiToken  string
+	transport *transportCrypto
 }
 
 // NewService binds a running engine to the API.

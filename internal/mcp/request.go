@@ -1,6 +1,9 @@
 package mcp
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+)
 
 // Message represents a conversation message.
 type Message struct {
@@ -16,6 +19,10 @@ type ToolCall struct {
 	ID       string           `json:"id"`       // Unique call ID (e.g. "call_abc123")
 	Type     string           `json:"type"`     // Always "function"
 	Function ToolCallFunction `json:"function"` // Function name and JSON-serialised arguments
+	// ExtraContent is provider-specific metadata that must be echoed back
+	// verbatim (Gemini's OpenAI-compatible API puts thought_signature here and
+	// rejects the follow-up turn without it).
+	ExtraContent json.RawMessage `json:"extra_content,omitempty"`
 }
 
 // ToolCallFunction holds the function name and raw JSON arguments string.

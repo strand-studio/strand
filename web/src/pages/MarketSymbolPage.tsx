@@ -16,7 +16,9 @@ import { t } from '../i18n/translations'
 import { api } from '../lib/api'
 import type { Kline, MarketSymbol } from '../lib/api/data'
 import {
+  buildChatPath,
   buildMarketSymbolPath,
+  buildTradePath,
   ROUTES,
 } from '../router/paths'
 import {
@@ -193,8 +195,8 @@ export function MarketSymbolPage() {
   const changeClass =
     change == null ? '' : change > 0 ? 'up' : change < 0 ? 'down' : ''
 
-  const tradeHref = `${ROUTES.planning}?symbol=${encodeURIComponent(symbol)}&venue=${encodeURIComponent(exchange)}`
-  const chatHref = `${ROUTES.chat}?q=${encodeURIComponent(display)}`
+  const tradeHref = buildTradePath({ symbol, venue: exchange })
+  const chatHref = buildChatPath({ symbol, exchange, interval })
 
   const syncFromQuote = (q: string) => {
     setQuoteAmount(q)
@@ -304,21 +306,7 @@ export function MarketSymbolPage() {
                   {t('chatNav', language)}
                 </Link>
               </>
-            ) : (
-              <Link
-                className="msd-btn primary"
-                to={ROUTES.login}
-                onClick={() => {
-                  try {
-                    sessionStorage.setItem('returnUrl', tradeHref)
-                  } catch {
-                    /* ignore */
-                  }
-                }}
-              >
-                {text(language, '登录后交易', 'Sign in to trade', 'Masuk untuk trade')}
-              </Link>
-            )}
+            ) : null}
             <button type="button" className="msd-btn" onClick={copyLink}>
               <Copy size={16} />
               {copied
@@ -542,9 +530,9 @@ export function MarketSymbolPage() {
                 <Link to={ROUTES.markets}>
                   {t('marketsNav', language)}
                 </Link>
-                <Link to={isLoggedIn ? tradeHref : ROUTES.login}>
-                  {t('tradeNav', language)}
-                </Link>
+                {isLoggedIn ? (
+                  <Link to={tradeHref}>{t('tradeNav', language)}</Link>
+                ) : null}
                 <a
                   href={`https://www.coingecko.com/en/search?query=${encodeURIComponent(display)}`}
                   target="_blank"

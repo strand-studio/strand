@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ArrowRight, Crosshair } from 'lucide-react'
-import { ROUTES, buildDashboardPath } from '../../router/paths'
+import {
+  ROUTES,
+  buildDashboardPath,
+  buildTradePath,
+} from '../../router/paths'
 
 /**
  * Chart → order bridge.
@@ -81,7 +85,7 @@ export function ChartToOrderPanel({
               chart_order: '1',
             })
             if (traderId) {
-              navigate(`${buildDashboardPath(traderId)}?${q.toString()}`)
+              navigate(`${buildDashboardPath(traderId)}&${q.toString()}`)
             } else {
               navigate(`${ROUTES.traders}?view=autopilot&${q.toString()}`)
             }
@@ -93,17 +97,18 @@ export function ChartToOrderPanel({
         </button>
         <button
           type="button"
-          onClick={() => {
-            const q = new URLSearchParams({
-              symbol: cleanSymbol,
-              side,
-              notional,
-              venue: exchange,
-              compile: '1',
-              chart_order: '1',
-            })
-            navigate(`${ROUTES.planning}?${q.toString()}`)
-          }}
+          onClick={() =>
+            navigate(
+              buildTradePath({
+                symbol: cleanSymbol,
+                venue: exchange,
+                side,
+                notional,
+                compile: true,
+                chartOrder: true,
+              })
+            )
+          }
           className="inline-flex items-center gap-1.5 rounded-lg border border-strand-gold/25 px-3 py-2 text-xs font-semibold text-strand-gold"
         >
           {isZh ? '编译到交易页' : 'Compile in Trade'}

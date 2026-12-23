@@ -26,6 +26,8 @@ type chatRequestBody struct {
 	Stream       *bool           `json:"stream"`
 	TraderID     string          `json:"trader_id"`
 	SessionID    string          `json:"session_id"`
+	// MarketContext attaches live klines for the symbol the user came from.
+	MarketContext *chatMarketContextIn `json:"market_context"`
 }
 
 func (s *Service) resolveChatModel(userID, modelID string) (*store.AIModel, error) {
@@ -90,13 +92,18 @@ func (s *Service) buildChatClient(model *store.AIModel) (mcp.AIClient, error) {
 	return client, nil
 }
 
-func buildChatMessages(in []chatMessageIn, traderID string) []mcp.Message {
-	msgs := make([]mcp.Message, 0, len(in)+2)
+func buildChatMessages(in []chatMessageIn, traderID string, contextNotes ...string) []mcp.Message {
+	msgs := make([]mcp.Message, 0, len(in)+2+len(contextNotes))
 	sys := chatSystemPrompt
 	if traderID != "" {
 		sys += "\nPreferred trader_id for account tools: " + traderID
 	}
 	msgs = append(msgs, mcp.NewSystemMessage(sys))
+	for _, note := range contextNotes {
+		if strings.TrimSpace(note) != "" {
+			msgs = append(msgs, mcp.NewSystemMessage(note))
+		}
+	}
 	for _, m := range in {
 		role := strings.ToLower(strings.TrimSpace(m.Role))
 		content := strings.TrimSpace(m.Content)
@@ -188,12 +195,13 @@ func (s *Service) consoleChatCompletions(c *gin.Context) {
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 120*time.Second)
 	defer cancel()
-	content, toolTrace, err := s.runChatWithTools(ctx, client, userID, body.TraderID, body.Messages, toolsOn)
+	note, mctx, ctxErr := s.chatContextNote(ctx, body.MarketContext)
+	content, toolTrace, err := s.runChatWithTools(ctx, client, userID, body.TraderID, body.Messages, toolsOn, note)
 	if err != nil {
 		writeErr(c, http.StatusBadGateway, err)
 		return
 	}
-	writeJSON(c, http.StatusOK, gin.H{
+	out := gin.H{
 		"content": content,
 		"model": gin.H{
 			"id":       model.ID,
@@ -201,7 +209,52 @@ func (s *Service) consoleChatCompletions(c *gin.Context) {
 			"provider": model.Provider,
 		},
 		"tool_trace": toolTrace,
-	})
+	}
+	if mctx != nil {
+		out["market_context"] = mctx.chartPayload()
+	} else if ctxErr != nil {
+		out["market_context_error"] = ctxErr.Error()
+	}
+	writeJSON(c, http.StatusOK, out)
+}
+
+// chatContextNote fetches the attached market context. A failed fetch still
+// yields a note so the model knows the attachment is missing.
+func (s *Service) chatContextNote(ctx context.Context, in *chatMarketContextIn) (string, *chatMarketContext, error) {
+	if !in.valid() {
+		return "", nil, nil
+	}
+	mctx, err := s.buildChatMarketContext(ctx, in)
+	if err != nil {
+		return fmt.Sprintf("The user attached market context for %s on %s, and the kline fetch failed (%s). Use get_klines if live data is needed.",
+			strings.TrimSpace(in.Symbol), firstNonEmptyBT(in.Exchange, "hyperliquid"), err.Error()), nil, err
+	}
+	return mctx.promptText(), mctx, nil
+}
+
+// shouldPersistChatContext reports whether the session's latest stored
+// market context differs from this one, so a thread keeps one chart per focus.
+func (s *Service) shouldPersistChatContext(userID, sessionID string, m *chatMarketContext) bool {
+	st := s.eng.Store()
+	if st == nil || sessionID == "" || m == nil {
+		return false
+	}
+	msgs, err := st.ChatSessions().ListMessages(userID, sessionID, 500)
+	if err != nil {
+		return false
+	}
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if msgs[i].ToolName != chatMarketContextTool {
+			continue
+		}
+		var prev chatMarketContext
+		if json.Unmarshal([]byte(msgs[i].Content), &prev) != nil {
+			return true
+		}
+		return !strings.EqualFold(prev.Symbol, m.Symbol) ||
+			prev.Exchange != m.Exchange || prev.Interval != m.Interval
+	}
+	return true
 }
 
 func (s *Service) consoleChatStream(c *gin.Context) {
@@ -238,8 +291,10 @@ func (s *Service) consoleChatStream(c *gin.Context) {
 	sessionID := strings.TrimSpace(body.SessionID)
 	if sessionID != "" {
 		if st := s.eng.Store(); st != nil {
-			if _, err := st.ChatSessions().Get(userID, sessionID); err != nil {
+			if sess, err := st.ChatSessions().Get(userID, sessionID); err != nil {
 				sessionID = ""
+			} else if sess.ModelID != model.ID {
+				_ = st.ChatSessions().SetModel(userID, sessionID, model.ID)
 			}
 		}
 	}
@@ -252,24 +307,41 @@ func (s *Service) consoleChatStream(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 120*time.Second)
 	defer cancel()
 
-	persistChatTurn := func(assistantText string) {
-		if sessionID == "" || s.eng.Store() == nil {
-			return
-		}
-		st := s.eng.Store()
-		// Persist only the latest user message in this request.
+	// The user turn is stored before any context or tool rows so a stopped or
+	// failed stream still leaves the question (and any partial answer) in the session.
+	if sessionID != "" && s.eng.Store() != nil {
 		for i := len(body.Messages) - 1; i >= 0; i-- {
 			if strings.EqualFold(strings.TrimSpace(body.Messages[i].Role), "user") {
-				_, _ = st.ChatSessions().AppendMessage(userID, sessionID, "user", body.Messages[i].Content)
+				_, _ = s.eng.Store().ChatSessions().AppendMessage(userID, sessionID, "user", body.Messages[i].Content)
 				break
 			}
 		}
-		if strings.TrimSpace(assistantText) != "" {
-			_, _ = st.ChatSessions().AppendMessage(userID, sessionID, "assistant", assistantText)
+	}
+	persistChatTurn := func(assistantText string) {
+		if sessionID == "" || s.eng.Store() == nil || strings.TrimSpace(assistantText) == "" {
+			return
 		}
+		_, _ = s.eng.Store().ChatSessions().AppendMessage(userID, sessionID, "assistant", assistantText)
 	}
 
-	msgs := buildChatMessages(body.Messages, body.TraderID)
+	note, mctx, ctxErr := s.chatContextNote(ctx, body.MarketContext)
+	if mctx != nil {
+		announce := sessionID == "" || s.shouldPersistChatContext(userID, sessionID, mctx)
+		payload := mctx.chartPayload()
+		payload["announce"] = announce
+		writeSSE(c, "context", payload)
+		if announce && sessionID != "" {
+			if raw, err := json.Marshal(mctx); err == nil {
+				_, _ = s.eng.Store().ChatSessions().AppendToolMessage(
+					userID, sessionID, "tool", string(raw), chatMarketContextTool, "",
+				)
+			}
+		}
+	} else if ctxErr != nil {
+		writeSSE(c, "context_error", gin.H{"message": ctxErr.Error()})
+	}
+
+	msgs := buildChatMessages(body.Messages, body.TraderID, note)
 	if toolsOn {
 		for round := 0; round < 4; round++ {
 			req := &mcp.Request{
@@ -325,17 +397,17 @@ func (s *Service) consoleChatStream(c *gin.Context) {
 		builder.WriteString(chunk)
 		writeSSE(c, "delta", gin.H{"content": chunk})
 	})
+	persistChatTurn(builder.String())
 	if err != nil {
 		writeSSE(c, "error", gin.H{"message": err.Error()})
 		writeSSE(c, "done", gin.H{"ok": false})
 		return
 	}
-	persistChatTurn(builder.String())
 	writeSSE(c, "done", gin.H{"ok": true, "content": builder.String(), "session_id": sessionID})
 }
 
-func (s *Service) runChatWithTools(ctx context.Context, client mcp.AIClient, userID, traderID string, in []chatMessageIn, toolsOn bool) (string, []gin.H, error) {
-	msgs := buildChatMessages(in, traderID)
+func (s *Service) runChatWithTools(ctx context.Context, client mcp.AIClient, userID, traderID string, in []chatMessageIn, toolsOn bool, contextNotes ...string) (string, []gin.H, error) {
+	msgs := buildChatMessages(in, traderID, contextNotes...)
 	trace := make([]gin.H, 0)
 	if toolsOn {
 		for round := 0; round < 4; round++ {

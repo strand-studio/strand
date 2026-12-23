@@ -133,7 +133,7 @@ func (s *Service) consoleChains(c *gin.Context) {
 				"id":          "lighter",
 				"name":        "Lighter",
 				"kind":        "perp_dex",
-				"networks":    []string{"mainnet", "testnet"},
+				"networks":    []string{"mainnet"},
 				"assets":      []string{"USDC"},
 				"categories":  []string{"crypto"},
 				"description": "zkLighter perps with EVM wallet auth",

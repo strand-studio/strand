@@ -1,4 +1,5 @@
 import { API_BASE, httpClient } from '../api/helpers'
+import { buildResourcesConfigurePath, ROUTES } from '../../router/paths'
 import type { LaunchCheck, LaunchPreflightResult, SetupTarget } from './types'
 
 export interface LaunchPreflightRequest {
@@ -130,6 +131,39 @@ export function primaryFailingExchangeId(
     }
   }
   return null
+}
+
+/**
+ * Canonical page that fixes a setup target. Credentials always live in
+ * Settings → Resources; only Hyperliquid funding stays on the Autopilot panel.
+ */
+export function setupPathFor(
+  target: SetupTarget,
+  exchangeId?: string | null
+): string {
+  switch (target) {
+    case 'ai-model':
+      return buildResourcesConfigurePath({ kind: 'model' })
+    case 'exchange':
+      return buildResourcesConfigurePath({ kind: 'exchange', id: exchangeId })
+    case 'hyperliquid':
+      return buildResourcesConfigurePath({
+        kind: 'exchange',
+        id: exchangeId,
+        type: exchangeId ? null : 'hyperliquid',
+      })
+    case 'hyperliquid-funds':
+      return `${ROUTES.autopilot}?view=autopilot&setup=hyperliquid-funds`
+  }
+}
+
+/** Page that fixes the highest-priority failing preflight check. */
+export function setupPathForPreflight(
+  result: LaunchPreflightResult
+): string | null {
+  const target = primarySetupTarget(result)
+  if (!target) return null
+  return setupPathFor(target, primaryFailingExchangeId(result))
 }
 
 /** Build `?setup=…&exchange_id=…` query fragment for traders-page deep links. */

@@ -1,3 +1,5 @@
+import { ROUTES } from '../router/paths'
+
 export type UserMode = 'beginner' | 'advanced'
 
 const USER_MODE_KEY = 'strand_user_mode'
@@ -16,7 +18,7 @@ export function setUserMode(mode: UserMode) {
 }
 
 export function getPostAuthPath(mode: UserMode | null | undefined): string {
-  return mode === 'beginner' ? '/welcome' : '/autopilot'
+  return mode === 'beginner' ? ROUTES.welcome : ROUTES.autopilot
 }
 
 export function hasCompletedBeginnerOnboarding(): boolean {

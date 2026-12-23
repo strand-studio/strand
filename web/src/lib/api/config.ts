@@ -7,6 +7,21 @@ import type {
   CreateExchangeRequest,
 } from '../../types'
 import { API_BASE, httpClient, CryptoService } from './helpers'
+import { diagnoseWebCryptoEnvironment } from '../crypto'
+
+/** Wraps secrets in the server's transport envelope when the server enables
+ *  it and the page runs in a WebCrypto-capable (secure) context. */
+async function sealPayload(request: unknown): Promise<unknown> {
+  const config = await CryptoService.fetchCryptoConfig()
+  if (!config.transport_encryption) return request
+  if (!diagnoseWebCryptoEnvironment().hasSubtleCrypto) return request
+  await CryptoService.initialize(await CryptoService.fetchPublicKey())
+  return CryptoService.encryptSensitiveData(
+    JSON.stringify(request),
+    localStorage.getItem('user_id') || '',
+    sessionStorage.getItem('session_id') || ''
+  )
+}
 
 export type StrandBackup = {
   format: string
@@ -128,51 +143,9 @@ export const configApi = {
   },
 
   async updateModelConfigs(request: UpdateModelConfigRequest): Promise<void> {
-    // Check if transport encryption is enabled
-    const config = await CryptoService.fetchCryptoConfig()
-
-    if (!config.transport_encryption) {
-      // Transport encryption disabled, send plaintext
-      const result = await httpClient.put<{ ok?: boolean; error?: string }>(
-        `${API_BASE}/models`,
-        request
-      )
-      if (
-        !result.success ||
-        result.data?.ok === false ||
-        result.errorData?.ok === false
-      ) {
-        throw new Error(
-          result.data?.error ||
-            (result.errorData as { error?: string } | undefined)?.error ||
-            result.message ||
-            'Failed to update model configs'
-        )
-      }
-      return
-    }
-
-    // Fetch RSA public key
-    const publicKey = await CryptoService.fetchPublicKey()
-
-    // Initialize crypto service
-    await CryptoService.initialize(publicKey)
-
-    // Get user info from localStorage
-    const userId = localStorage.getItem('user_id') || ''
-    const sessionId = sessionStorage.getItem('session_id') || ''
-
-    // Encrypt sensitive data
-    const encryptedPayload = await CryptoService.encryptSensitiveData(
-      JSON.stringify(request),
-      userId,
-      sessionId
-    )
-
-    // Send encrypted data
     const result = await httpClient.put<{ ok?: boolean; error?: string }>(
       `${API_BASE}/models`,
-      encryptedPayload
+      await sealPayload(request)
     )
     if (
       !result.success ||
@@ -235,41 +208,9 @@ export const configApi = {
   async createExchangeEncrypted(
     request: CreateExchangeRequest
   ): Promise<{ id: string }> {
-    // Check if transport encryption is enabled
-    const config = await CryptoService.fetchCryptoConfig()
-
-    if (!config.transport_encryption) {
-      // Transport encryption disabled, send plaintext
-      const result = await httpClient.post<{ id: string }>(
-        `${API_BASE}/exchanges`,
-        request
-      )
-      if (!result.success)
-        throw new Error(result.message || 'Failed to create exchange account')
-      return result.data!
-    }
-
-    // Fetch RSA public key
-    const publicKey = await CryptoService.fetchPublicKey()
-
-    // Initialize crypto service
-    await CryptoService.initialize(publicKey)
-
-    // Get user info
-    const userId = localStorage.getItem('user_id') || ''
-    const sessionId = sessionStorage.getItem('session_id') || ''
-
-    // Encrypt sensitive data
-    const encryptedPayload = await CryptoService.encryptSensitiveData(
-      JSON.stringify(request),
-      userId,
-      sessionId
-    )
-
-    // Send encrypted data
     const result = await httpClient.post<{ id: string }>(
       `${API_BASE}/exchanges`,
-      encryptedPayload
+      await sealPayload(request)
     )
     if (!result.success)
       throw new Error(result.message || 'Failed to create exchange account')
@@ -291,38 +232,9 @@ export const configApi = {
   async updateExchangeConfigsEncrypted(
     request: UpdateExchangeConfigRequest
   ): Promise<void> {
-    // Check if transport encryption is enabled
-    const config = await CryptoService.fetchCryptoConfig()
-
-    if (!config.transport_encryption) {
-      // Transport encryption disabled, send plaintext
-      const result = await httpClient.put(`${API_BASE}/exchanges`, request)
-      if (!result.success)
-        throw new Error(result.message || 'Failed to update exchange configs')
-      return
-    }
-
-    // Fetch RSA public key
-    const publicKey = await CryptoService.fetchPublicKey()
-
-    // Initialize crypto service
-    await CryptoService.initialize(publicKey)
-
-    // Get user info from localStorage
-    const userId = localStorage.getItem('user_id') || ''
-    const sessionId = sessionStorage.getItem('session_id') || ''
-
-    // Encrypt sensitive data
-    const encryptedPayload = await CryptoService.encryptSensitiveData(
-      JSON.stringify(request),
-      userId,
-      sessionId
-    )
-
-    // Send encrypted data
     const result = await httpClient.put(
       `${API_BASE}/exchanges`,
-      encryptedPayload
+      await sealPayload(request)
     )
     if (!result.success)
       throw new Error(result.message || 'Failed to update exchange configs')

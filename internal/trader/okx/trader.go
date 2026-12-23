@@ -40,6 +40,8 @@ const (
 // OKXTrader OKX futures trader
 type OKXTrader struct {
 	accountOnly bool
+	// demo routes every request to OKX demo trading (x-simulated-trading: 1); demo keys only work there.
+	demo        bool
 	apiKey      string
 	secretKey   string
 	passphrase  string
@@ -113,6 +115,11 @@ func genOkxClOrdID() string {
 
 // NewOKXTrader creates OKX trader
 func NewOKXTrader(apiKey, secretKey, passphrase string) *OKXTrader {
+	return NewOKXTraderNet(apiKey, secretKey, passphrase, false)
+}
+
+// NewOKXTraderNet creates an OKX trader on live trading or demo trading.
+func NewOKXTraderNet(apiKey, secretKey, passphrase string, demo bool) *OKXTrader {
 	// Use default transport which respects system proxy settings
 	// OKX requires proxy in China due to DNS pollution
 	httpClient := &http.Client{
@@ -121,6 +128,7 @@ func NewOKXTrader(apiKey, secretKey, passphrase string) *OKXTrader {
 	}
 
 	trader := &OKXTrader{
+		demo:             demo,
 		apiKey:           apiKey,
 		secretKey:        secretKey,
 		passphrase:       passphrase,
@@ -235,8 +243,11 @@ func (t *OKXTrader) doRequestContext(ctx context.Context, method, path string, b
 	req.Header.Set("OK-ACCESS-TIMESTAMP", timestamp)
 	req.Header.Set("OK-ACCESS-PASSPHRASE", t.passphrase)
 	req.Header.Set("Content-Type", "application/json")
-	// Set request header
-	req.Header.Set("x-simulated-trading", "0")
+	if t.demo {
+		req.Header.Set("x-simulated-trading", "1")
+	} else {
+		req.Header.Set("x-simulated-trading", "0")
+	}
 
 	// Signed credentials must never be forwarded to a redirect destination.
 	client := *t.httpClient
@@ -377,6 +388,12 @@ func NewOKXClient(apiKey, secretKey, passphrase string) *OKXTrader {
 		cacheDuration:    15 * time.Second,
 		instrumentsCache: make(map[string]*OKXInstrument),
 	}
+}
+
+// WithDemo switches the client to OKX demo trading before first use.
+func (t *OKXTrader) WithDemo(demo bool) *OKXTrader {
+	t.demo = demo
+	return t
 }
 
 // LoadPositionMode reads posMode and keeps the account as it is.

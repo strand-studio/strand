@@ -30,8 +30,7 @@ import { confirmToast } from '../../lib/notify'
 import { toast } from 'sonner'
 import {
   describeLaunchFailures,
-  primaryFailingExchangeId,
-  primarySetupTarget,
+  setupPathForPreflight,
 } from '../../lib/launch/preflight'
 import type { LaunchPreflightResult } from '../../lib/launch/types'
 import { selectableResources } from '../../lib/preferredModel'
@@ -352,19 +351,8 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
             t('trader.start.preflight_failed', language)
           toast.error(detail)
           if (preflight) {
-            const target = primarySetupTarget(preflight)
-            if (target === 'ai-model') {
-              goConfigureModel()
-            } else if (target === 'hyperliquid') {
-              goConfigureExchange(null, 'hyperliquid')
-            } else if (target === 'exchange') {
-              goConfigureExchange(primaryFailingExchangeId(preflight))
-            } else if (target === 'hyperliquid-funds') {
-              const next = new URLSearchParams(searchParams)
-              next.set('setup', 'hyperliquid-funds')
-              next.set('view', 'autopilot')
-              setSearchParams(next)
-            }
+            const path = setupPathForPreflight(preflight)
+            if (path) navigate(path)
           }
           return
         }

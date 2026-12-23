@@ -30,7 +30,28 @@ func (s *Service) consoleChatSessionsList(c *gin.Context) {
 		writeErr(c, http.StatusInternalServerError, err)
 		return
 	}
-	writeJSON(c, http.StatusOK, gin.H{"sessions": rows})
+	ids := make([]string, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.ID)
+	}
+	meta, _ := st.ChatSessions().Meta(currentUserID(c), ids)
+	out := make([]gin.H, 0, len(rows))
+	for _, r := range rows {
+		m := meta[r.ID]
+		out = append(out, gin.H{
+			"id":               r.ID,
+			"user_id":          r.UserID,
+			"title":            r.Title,
+			"model_id":         r.ModelID,
+			"created_at":       r.CreatedAt,
+			"updated_at":       r.UpdatedAt,
+			"message_count":    m.MessageCount,
+			"preview":          m.Preview,
+			"context_symbol":   m.ContextSymbol,
+			"context_exchange": m.ContextExchange,
+		})
+	}
+	writeJSON(c, http.StatusOK, gin.H{"sessions": out})
 }
 
 func (s *Service) consoleChatSessionCreate(c *gin.Context) {
@@ -83,15 +104,34 @@ func (s *Service) consoleChatSessionRename(c *gin.Context) {
 		return
 	}
 	var body struct {
-		Title string `json:"title"`
+		Title   *string `json:"title"`
+		ModelID *string `json:"model_id"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		writeErr(c, http.StatusBadRequest, err)
 		return
 	}
-	if err := st.ChatSessions().Rename(currentUserID(c), c.Param("id"), body.Title); err != nil {
-		writeErr(c, http.StatusBadRequest, err)
+	if body.Title == nil && body.ModelID == nil {
+		writeJSON(c, http.StatusBadRequest, gin.H{"error": "title or model_id required"})
 		return
+	}
+	userID := currentUserID(c)
+	id := c.Param("id")
+	if _, err := st.ChatSessions().Get(userID, id); err != nil {
+		writeJSON(c, http.StatusNotFound, gin.H{"error": "session not found"})
+		return
+	}
+	if body.Title != nil {
+		if err := st.ChatSessions().Rename(userID, id, *body.Title); err != nil {
+			writeErr(c, http.StatusBadRequest, err)
+			return
+		}
+	}
+	if body.ModelID != nil {
+		if err := st.ChatSessions().SetModel(userID, id, *body.ModelID); err != nil {
+			writeErr(c, http.StatusInternalServerError, err)
+			return
+		}
 	}
 	writeJSON(c, http.StatusOK, gin.H{"ok": true})
 }

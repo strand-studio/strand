@@ -200,10 +200,10 @@ export function CompetitionPage() {
             <div
               className="text-sm font-semibold"
               style={{
-                color: (leader?.total_pnl ?? 0) >= 0 ? '#2E8B57' : '#D6433A',
+                color: (leader?.total_pnl_pct ?? 0) >= 0 ? '#2E8B57' : '#D6433A',
               }}
             >
-              {(leader?.total_pnl ?? 0) >= 0 ? '+' : ''}
+              {(leader?.total_pnl_pct ?? 0) >= 0 ? '+' : ''}
               {leader?.total_pnl_pct?.toFixed(2) || '0.00'}%
             </div>
           </div>
@@ -318,19 +318,6 @@ export function CompetitionPage() {
 
                       {/* Stats */}
                       <div className="flex items-center gap-2 md:gap-3 flex-wrap md:flex-nowrap">
-                        {/* Total Equity */}
-                        <div className="text-right">
-                          <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                            {t('equity', language)}
-                          </div>
-                          <div
-                            className="text-xs md:text-sm font-bold mono"
-                            style={{ color: 'var(--text-primary)' }}
-                          >
-                            {trader.total_equity?.toFixed(2) || '0.00'}
-                          </div>
-                        </div>
-
                         {/* P&L */}
                         <div className="text-right min-w-[70px] md:min-w-[90px]">
                           <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
@@ -340,20 +327,13 @@ export function CompetitionPage() {
                             className="text-base md:text-lg font-bold mono"
                             style={{
                               color:
-                                (trader.total_pnl ?? 0) >= 0
+                                (trader.total_pnl_pct ?? 0) >= 0
                                   ? '#2E8B57'
                                   : '#D6433A',
                             }}
                           >
-                            {(trader.total_pnl ?? 0) >= 0 ? '+' : ''}
+                            {(trader.total_pnl_pct ?? 0) >= 0 ? '+' : ''}
                             {trader.total_pnl_pct?.toFixed(2) || '0.00'}%
-                          </div>
-                          <div
-                            className="text-xs mono"
-                            style={{ color: 'var(--text-tertiary)' }}
-                          >
-                            {(trader.total_pnl ?? 0) >= 0 ? '+' : ''}
-                            {trader.total_pnl?.toFixed(2) || '0.00'}
                           </div>
                         </div>
 
@@ -471,7 +451,7 @@ export function CompetitionPage() {
                         className="text-lg md:text-2xl font-bold mono mb-1"
                         style={{
                           color:
-                            (trader.total_pnl ?? 0) >= 0
+                            (trader.total_pnl_pct ?? 0) >= 0
                               ? '#2E8B57'
                               : '#D6433A',
                         }}

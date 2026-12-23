@@ -201,11 +201,20 @@ func (s *Service) consoleCompetition(c *gin.Context) {
 		return
 	}
 	rules := s.competitionRulesJSON()
-	data["rules"] = rules
 	scoring, _ := rules["scoring"].(string)
-	traders, _ := data["traders"].([]map[string]interface{})
+	cached, _ := data["traders"].([]map[string]interface{})
+	traders := make([]map[string]interface{}, 0, len(cached))
+	for _, t := range cached {
+		traders = append(traders, publicCompetitionEntry(t))
+	}
+	out := gin.H{
+		"traders":     traders,
+		"count":       data["count"],
+		"total_count": data["total_count"],
+		"rules":       rules,
+	}
 	if len(traders) == 0 {
-		writeJSON(c, http.StatusOK, data)
+		writeJSON(c, http.StatusOK, out)
 		return
 	}
 
@@ -215,8 +224,8 @@ func (s *Service) consoleCompetition(c *gin.Context) {
 		if ref <= 0 {
 			ref = 1000
 		}
-		for _, t := range traders {
-			pnl, _ := toFloat(t["total_pnl"])
+		for i, t := range traders {
+			pnl, _ := toFloat(cached[i]["total_pnl"])
 			t["score_pct"] = round2(pnl / ref * 100)
 			t["scoring"] = "normalized_initial"
 		}
@@ -224,7 +233,7 @@ func (s *Service) consoleCompetition(c *gin.Context) {
 		s.applyWindowEquityScores(traders, rules)
 	default:
 		// Keep default total_pnl_pct ranking from GetCompetitionData.
-		writeJSON(c, http.StatusOK, data)
+		writeJSON(c, http.StatusOK, out)
 		return
 	}
 
@@ -233,8 +242,24 @@ func (s *Service) consoleCompetition(c *gin.Context) {
 		b, _ := toFloat(traders[j]["score_pct"])
 		return a > b
 	})
-	data["traders"] = traders
-	writeJSON(c, http.StatusOK, data)
+	writeJSON(c, http.StatusOK, out)
+}
+
+// publicCompetitionFields are the only leaderboard fields served without auth:
+// relative performance only, never balances, absolute PnL or prompts.
+var publicCompetitionFields = []string{
+	"trader_id", "trader_name", "ai_model", "exchange",
+	"total_pnl_pct", "position_count", "margin_used_pct", "is_running", "error",
+}
+
+func publicCompetitionEntry(t map[string]interface{}) map[string]interface{} {
+	out := make(map[string]interface{}, len(publicCompetitionFields)+4)
+	for _, k := range publicCompetitionFields {
+		if v, ok := t[k]; ok {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 // applyWindowEquityScores ranks traders by equity change inside [start_at, end_at]
@@ -293,8 +318,6 @@ func (s *Service) applyWindowEquityScores(traders []map[string]interface{}, rule
 			continue
 		}
 		t["score_pct"] = round2((last - first) / first * 100)
-		t["window_start_equity"] = round2(first)
-		t["window_end_equity"] = round2(last)
 		t["score_source"] = "equity_snapshots"
 	}
 }

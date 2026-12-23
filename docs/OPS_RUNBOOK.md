@@ -7,7 +7,10 @@ Short ops guide for self-hosted Strand (API + web console).
 1. Build / run the Go API (`cmd` / docker as you ship).
 2. Serve `web` dist behind the same origin (or set `VITE_API_BASE`).
 3. Set secrets: JWT / API token, DB path, encryption key for stored credentials.
-4. Confirm `GET /api/config` and `GET /api/crypto/config` respond.
+4. Confirm `GET /api/config` and `GET /api/crypto/config` respond (`transport_encryption: true` by default; the server key is created at `<data.dir>/transport_rsa.pem` on first start; back it up with the database).
+   - Admin: the API token (`STRAND_API_TOKEN`), `/admin-login` with that token, or the first registered account. Only admins can `PUT /api/competition/rules`.
+5. Create the first account from `/login` → Sign up, or `strand register --email … --password …`.
+6. Forgot password: request a code on `/reset-password` (printed in the Strand log / `strand daemon logs`), or run `strand reset-password --email … [--password …]` on the host.
 
 ### OpenAI / overseas AI endpoints
 

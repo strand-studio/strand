@@ -156,10 +156,33 @@ func mapCEXInterval(exchange, interval string) string {
 	}
 }
 
+// CEXVenueSymbol expands a bare base ticker ("BTC") into the venue's USDT
+// perpetual symbol. Symbols that already carry a quote pass through unchanged.
+func CEXVenueSymbol(exchange, symbol string) string {
+	s := strings.ToUpper(strings.TrimSpace(symbol))
+	if s == "" || strings.Contains(s, "USDT") || strings.Contains(s, "USDC") ||
+		strings.ContainsAny(s, "-_:") || strings.HasSuffix(s, "USD") {
+		return strings.TrimSpace(symbol)
+	}
+	switch strings.ToLower(strings.TrimSpace(exchange)) {
+	case "okx":
+		return s + "-USDT-SWAP"
+	case "gate":
+		return s + "_USDT"
+	case "kucoin":
+		if s == "BTC" {
+			s = "XBT"
+		}
+		return s + "USDTM"
+	default:
+		return s + "USDT"
+	}
+}
+
 // FetchCEXKlines loads public perpetual klines for supported CEX venues.
 func FetchCEXKlines(ctx context.Context, exchange, symbol, interval string, limit int) ([]Candle, error) {
 	exchange = strings.ToLower(strings.TrimSpace(exchange))
-	symbol = strings.TrimSpace(symbol)
+	symbol = CEXVenueSymbol(exchange, symbol)
 	if symbol == "" {
 		return nil, fmt.Errorf("symbol required")
 	}

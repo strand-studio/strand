@@ -23,6 +23,8 @@ Quick start:
   strand start                Run API (default http://127.0.0.1:8080)
   strand start -d             Detach to background (pid + log under data dir)
   strand status               Check whether the service is running
+  strand register --email …   Create a local account
+  strand reset-password --email …  Recover a forgotten password
   strand messaging supported  List chat / alert platform types
 
 Web console (separate process):

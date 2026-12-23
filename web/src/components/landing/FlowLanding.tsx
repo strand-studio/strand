@@ -68,9 +68,9 @@ export default function FlowLanding() {
       ),
       body: copy(
         language,
-        'Trade 对比市价 / 限价 / Ladder / TWAP，看清入场与退出再确认；Markets / Portfolio 可 Chart-to-order。',
-        'Trade compares market / limit / Ladder / TWAP before you confirm. Chart-to-order from Markets or Portfolio when you want the final say.',
-        'Trade membandingkan market / limit / Ladder / TWAP sebelum konfirmasi. Chart-to-order dari Markets atau Portfolio.'
+        'Trade 对比市价 / 限价 / Ladder / TWAP，看清入场与退出；Markets / Portfolio 可用 Chart-to-order 把思路交给 Autopilot。',
+        'Trade compares market / limit / Ladder / TWAP entries and exits side by side. Chart-to-order from Markets or Portfolio hands your bias to Autopilot.',
+        'Trade membandingkan entry dan exit market / limit / Ladder / TWAP. Chart-to-order dari Markets atau Portfolio meneruskan bias Anda ke Autopilot.'
       ),
       label: t('tradeNav', language),
       to: ROUTES.planning,
@@ -161,9 +161,9 @@ export default function FlowLanding() {
       title: copy(language, '选路径', 'Choose a path', 'Pilih jalur'),
       body: copy(
         language,
-        'Trade 人工确认，或 Autopilot 按策略规则自动执行。',
-        'Trade with human approval, or Autopilot on your strategy rules.',
-        'Trade dengan persetujuan manusia, atau Autopilot mengikuti aturan strategi.'
+        'Trade 规划复核，Autopilot 按策略规则自动执行。',
+        'Plan and review in Trade; Autopilot executes on your strategy rules.',
+        'Rencanakan dan tinjau di Trade; Autopilot mengeksekusi sesuai aturan strategi.'
       ),
     },
     {
@@ -214,9 +214,9 @@ export default function FlowLanding() {
           <p>
             {copy(
               language,
-              'Strand 是跑在你机器上的 AI 交易终端：Autopilot 按策略规则与行情信号由 AI 决策，Trade 让你先规划再下单；硬风控在模型之外，告警可跟到 Telegram / 飞书 / 钉钉等——密钥与资金不离开本机。',
-              'Strand is the AI trading terminal on your machine: Autopilot lets AI trade within your strategy rules and market signals, Trade lets you plan before you send. Hard gates sit outside the model; alerts can meet you in Telegram, Feishu, DingTalk and more — keys and funds never leave your server.',
-              'Strand adalah terminal trading AI di mesin Anda: Autopilot membiarkan AI trading sesuai aturan strategi dan sinyal pasar, Trade meninjau rencana sebelum kirim. Hard gate di luar model; peringatan bisa ke Telegram/Feishu — kunci tidak meninggalkan server Anda.'
+              'Strand 是跑在你机器上的 AI 交易终端：Autopilot 按策略规则与行情信号由 AI 决策并下单，Trade 让你并排对比交易计划；硬风控在模型之外，告警可跟到 Telegram / 飞书 / 钉钉等——密钥与资金不离开本机。',
+              'Strand is the AI trading terminal on your machine: Autopilot lets AI trade within your strategy rules and market signals, Trade lets you compare plans side by side. Hard gates sit outside the model; alerts can meet you in Telegram, Feishu, DingTalk and more — keys and funds never leave your server.',
+              'Strand adalah terminal trading AI di mesin Anda: Autopilot membiarkan AI trading sesuai aturan strategi dan sinyal pasar, Trade membandingkan rencana berdampingan. Hard gate di luar model; peringatan bisa ke Telegram/Feishu — kunci tidak meninggalkan server Anda.'
             )}
           </p>
           <div className="flow-hero-actions">

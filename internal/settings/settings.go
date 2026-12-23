@@ -33,6 +33,13 @@ type APIConfig struct {
 	Port    int    `toml:"port"`
 	Token   string `toml:"token"` // prefer STRAND_API_TOKEN / env expansion
 	Mode    string `toml:"mode"`  // gin mode: debug | release | test
+	// TransportEncryption wraps exchange/model secrets in RSA-OAEP + AES-GCM
+	// on top of TLS. nil means enabled.
+	TransportEncryption *bool `toml:"transport_encryption"`
+}
+
+func (a APIConfig) TransportEncryptionEnabled() bool {
+	return a.TransportEncryption == nil || *a.TransportEncryption
 }
 
 type DatabaseConfig struct {

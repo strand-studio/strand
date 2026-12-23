@@ -277,6 +277,48 @@ html {
 .strand-lang-select {
   padding: 0 10px;
   min-width: 72px;
+  max-width: 168px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.strand-lang-menu {
+  position: relative;
+}
+.strand-lang-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  min-width: 188px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+.strand-lang-dropdown button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.strand-lang-dropdown button:hover,
+.strand-lang-dropdown button.is-selected {
+  background: var(--brand-soft);
+  color: var(--brand);
 }
 .strand-theme-toggle {
   width: 34px;
@@ -1201,27 +1243,54 @@ html {
   margin-top: 48px;
 }
 .strand-site-footer-inner {
-  max-width: 1664px;
-  padding: 28px;
+  max-width: 1440px;
+  padding: 20px 28px 14px;
   margin: auto;
   display: flex;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 16px 24px;
   justify-content: space-between;
   align-items: center;
 }
-.strand-site-footer p {
+.strand-site-footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.strand-site-footer-note {
   color: var(--muted);
-  font-size: 11px;
-  margin: 5px 0;
+  font-size: 12px;
 }
 .strand-site-footer-links {
   display: flex;
-  gap: 22px;
+  flex-wrap: wrap;
+  gap: 18px;
   align-items: center;
 }
 .strand-site-footer-links a {
   font-size: 12px;
   color: var(--muted);
+  transition: color 0.15s ease;
+}
+.strand-site-footer-links a:hover {
+  color: var(--ink);
+}
+.strand-site-footer-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--line);
+}
+.strand-site-footer-disclaimer {
+  max-width: 1440px;
+  padding: 0 28px 18px;
+  margin: auto;
+}
+.strand-site-footer-disclaimer p {
+  color: var(--muted);
+  opacity: 0.72;
+  font-size: 11px;
+  margin: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   *,

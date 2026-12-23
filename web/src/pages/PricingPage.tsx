@@ -9,13 +9,11 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router'
 import HeaderBar from '../components/common/HeaderBar'
-import FooterSection from '../components/landing/FooterSection'
-import LoginModal from '../components/landing/LoginModal'
+import { SiteFooter } from '../components/common/SiteFooter'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import { OFFICIAL_LINKS } from '../constants/branding'
 import { ROUTES } from '../router/paths'
-import { useState } from 'react'
 
 function copy(lang: string, zh: string, en: string, id?: string) {
   if (lang === 'zh') return zh
@@ -41,7 +39,6 @@ interface Tier {
 }
 
 export function PricingPage() {
-  const [showLoginModal, setShowLoginModal] = useState(false)
   const { user, token, logout } = useAuth()
   const { language, setLanguage } = useLanguage()
   const isLoggedIn = Boolean(user && token)
@@ -231,7 +228,6 @@ export function PricingPage() {
   return (
     <>
       <HeaderBar
-        onLoginClick={() => setShowLoginModal(true)}
         isLoggedIn={isLoggedIn}
         language={language}
         onLanguageChange={setLanguage}
@@ -422,14 +418,7 @@ export function PricingPage() {
           </section>
         </main>
 
-        <FooterSection language={language} />
-
-        {showLoginModal && (
-          <LoginModal
-            onClose={() => setShowLoginModal(false)}
-            language={language}
-          />
-        )}
+        <SiteFooter language={language} />
       </div>
     </>
   )

@@ -19,6 +19,9 @@ import { OrchestrationTopology } from './OrchestrationTopology'
 import { OrderBook } from './OrderBook'
 import { KlineChart } from './KlineChart'
 import { ExecutionLog } from './ExecutionLog'
+import { DecisionDetailDrawer } from './DecisionDetailDrawer'
+import { PositionReplayModal } from './PositionReplayModal'
+import { RuntimeTuner } from './RuntimeTuner'
 import { FailureAttributionPanel } from './FailureAttributionPanel'
 import { EquityChart } from '../charts/EquityChart'
 import { ChartToOrderPanel } from '../charts/ChartToOrderPanel'
@@ -27,7 +30,11 @@ import { EdgeProfile } from './EdgeProfile'
 import { GridRiskPanel } from '../strategy/GridRiskPanel'
 import { PositionHistory } from '../trader/PositionHistory'
 import { useDemoEngine } from '../../lib/demo/useDemoEngine'
-import { ROUTES, buildResourcesConfigurePath } from '../../router/paths'
+import {
+  ROUTES,
+  buildResourcesConfigurePath,
+  buildStrategyPath,
+} from '../../router/paths'
 
 // crypto majors trade on the Hyperliquid main dex; everything else in the
 // universe is an xyz-dex synthetic market.
@@ -402,6 +409,17 @@ export function TerminalDashboard({
 
   const recentTrades = (history?.positions ?? []).slice(0, 8)
   const [replayTradeId, setReplayTradeId] = useState<number | null>(null)
+  const [replayPositionId, setReplayPositionId] = useState<number | null>(null)
+  const [detailIndex, setDetailIndex] = useState<number | null>(null)
+  const detailRecords = useMemo(
+    () =>
+      [...(decisions ?? [])].sort(
+        (a, b) =>
+          new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime() ||
+          b.cycle_number - a.cycle_number
+      ),
+    [decisions]
+  )
   const [showFullHistory, setShowFullHistory] = useState(false)
   const decisionByTrade = useMemo(() => {
     const list = decisions ?? []
@@ -1044,7 +1062,7 @@ export function TerminalDashboard({
           </span>
           {config?.strategy_id ? (
             <Link
-              to={`${ROUTES.strategy}?id=${encodeURIComponent(config.strategy_id)}&focus=risk`}
+              to={buildStrategyPath({ id: config.strategy_id, focus: 'risk' })}
               className="tm-mono"
               style={{
                 color: 'var(--tm-ink-2)',
@@ -1388,7 +1406,18 @@ export function TerminalDashboard({
           }}
         >
           <div style={{ ...sc, borderRight: cellBorder }}>
-            <ExecutionLog decisions={decisions} height={432} />
+            <ExecutionLog
+              decisions={decisions}
+              height={432}
+              onOpenDetail={
+                on || !decisions?.length
+                  ? undefined
+                  : (rec) => {
+                      const i = detailRecords.indexOf(rec)
+                      setDetailIndex(i >= 0 ? i : null)
+                    }
+              }
+            />
           </div>
           <div style={{ ...sc, borderRight: cellBorder }}>
             <RiskRadar
@@ -1407,12 +1436,24 @@ export function TerminalDashboard({
               fullStats={fullStats}
               dayLossPct={dayLossPct}
               liveDrawdownPct={liveDrawdownPct}
+              runtime={status}
               strategyEditHref={
                 config?.strategy_id
-                  ? `${ROUTES.strategy}?id=${encodeURIComponent(config.strategy_id)}&focus=risk`
+                  ? buildStrategyPath({ id: config.strategy_id, focus: 'risk' })
                   : undefined
               }
             />
+            {!on && traderId ? (
+              <RuntimeTuner
+                traderId={traderId}
+                config={realConfig}
+                running={Boolean(status?.is_running)}
+                onApplied={() => {
+                  void mutate(['trader-config', traderId])
+                  void mutate(`status-${traderId}`)
+                }}
+              />
+            ) : null}
           </div>
           <div style={sc}>
             {/* live open positions (the book right now) */}
@@ -1683,6 +1724,7 @@ export function TerminalDashboard({
                       <td style={{ padding: '0 0 3px', textAlign: 'right' }}>
                         PnL
                       </td>
+                      {!on ? <td style={{ padding: '0 0 3px', width: 18 }} /> : null}
                     </tr>
                   </thead>
                   <tbody>
@@ -1755,6 +1797,30 @@ export function TerminalDashboard({
                           >
                             {fmtUsd(p.realized_pnl, true)}
                           </td>
+                          {!on ? (
+                            <td style={{ padding: '5px 0 5px 6px', textAlign: 'right' }}>
+                              <button
+                                type="button"
+                                aria-label={language === 'zh' ? '仓位回放' : 'Replay position'}
+                                title={language === 'zh' ? '仓位回放：K 线 · MFE/MAE · 决策' : 'Replay: candles · MFE/MAE · decisions'}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setReplayPositionId(p.id)
+                                }}
+                                className="tm-mono"
+                                style={{
+                                  fontSize: 9,
+                                  padding: '0 4px',
+                                  border: '1px solid var(--tm-hair)',
+                                  background: 'transparent',
+                                  color: 'var(--tm-ink-2)',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                ▶
+                              </button>
+                            </td>
+                          ) : null}
                         </tr>
                       )
                     })}
@@ -1805,7 +1871,7 @@ export function TerminalDashboard({
                     : 'filter · page · stats'}
                 </span>
               </div>
-              <PositionHistory traderId={traderId} />
+              <PositionHistory traderId={traderId} onReplay={setReplayPositionId} />
             </div>
           </>
         ) : null}
@@ -1889,6 +1955,21 @@ export function TerminalDashboard({
           </div>
         </div>
       </div>
+      {replayPositionId != null && traderId ? (
+        <PositionReplayModal
+          traderId={traderId}
+          positionId={replayPositionId}
+          onClose={() => setReplayPositionId(null)}
+        />
+      ) : null}
+      {detailIndex != null && detailRecords[detailIndex] ? (
+        <DecisionDetailDrawer
+          records={detailRecords}
+          index={detailIndex}
+          onIndex={setDetailIndex}
+          onClose={() => setDetailIndex(null)}
+        />
+      ) : null}
     </div>
   )
 }

@@ -44,6 +44,16 @@ func (at *AutoTrader) closeUnprotectedPosition(symbol, side string, quantity flo
 	return fmt.Errorf("%w; opened position was emergency-closed", protectionErr)
 }
 
+// ClosePositionManually market-closes the whole symbol/side position, then
+// verifies it is flat and its protection orders are gone.
+func (at *AutoTrader) ClosePositionManually(symbol, side string) error {
+	side = strings.ToLower(strings.TrimSpace(side))
+	if side != "long" && side != "short" {
+		return fmt.Errorf("side must be long or short")
+	}
+	return at.emergencyClosePositionAndVerify(strings.TrimSpace(symbol), side, 0)
+}
+
 func (at *AutoTrader) emergencyClosePositionAndVerify(symbol, side string, quantity float64) error {
 	var lastErr error
 	for attempt := 1; attempt <= 3; attempt++ {

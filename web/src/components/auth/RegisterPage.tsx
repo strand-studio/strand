@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
-import { useNavigate } from 'react-router'
+import { ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react'
+import { Link, useNavigate } from 'react-router'
 import PasswordChecklist from 'react-password-checklist'
 import { toast } from 'sonner'
 import { useAuth } from '../../contexts/AuthContext'
@@ -9,8 +9,23 @@ import { t } from '../../i18n/translations'
 import { getSystemConfig } from '../../lib/config'
 import { BrandLogo } from '../common/BrandLogo'
 import { DeepVoidBackground } from '../common/DeepVoidBackground'
-import { RegistrationDisabled } from './RegistrationDisabled'
 import { WhitelistFullPage } from '../common/WhitelistFullPage'
+import { AuthBrandPanel } from './AuthBrandPanel'
+
+const LABEL_CLASS =
+  'block text-[10.5px] font-medium uppercase tracking-[0.14em] text-strand-text-muted mb-2'
+const INPUT_CLASS =
+  'w-full bg-strand-bg-lighter border border-strand-border rounded-lg px-4 py-[11px] text-[14px] text-strand-text placeholder-strand-text-muted focus:outline-hidden focus:border-strand-gold/50 focus:ring-2 focus:ring-strand-gold/20 transition-all'
+
+function isWhitelistError(msg: string) {
+  const lowerMsg = msg.toLowerCase()
+  return (
+    lowerMsg.includes('whitelist') ||
+    lowerMsg.includes('capacity') ||
+    lowerMsg.includes('limit') ||
+    lowerMsg.includes('permission denied')
+  )
+}
 
 export function RegisterPage() {
   const { language } = useLanguage()
@@ -22,7 +37,6 @@ export function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [betaCode, setBetaCode] = useState('')
   const [betaMode, setBetaMode] = useState(false)
-  const [registrationEnabled, setRegistrationEnabled] = useState(true)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [passwordValid, setPasswordValid] = useState(false)
@@ -33,16 +47,11 @@ export function RegisterPage() {
     getSystemConfig()
       .then((config) => {
         setBetaMode(config.beta_mode || false)
-        setRegistrationEnabled(config.initialized === false)
       })
       .catch((err) => {
         console.error('Failed to fetch system config:', err)
       })
   }, [])
-
-  if (!registrationEnabled) {
-    return <RegistrationDisabled />
-  }
 
   if (view === 'whitelist-full') {
     return <WhitelistFullPage onBack={() => setView('register')} />
@@ -58,7 +67,7 @@ export function RegisterPage() {
     }
 
     if (betaMode && !betaCode.trim()) {
-      setError('A beta code is required to register during the closed beta')
+      setError(t('betaCodeRequired', language))
       return
     }
 
@@ -69,18 +78,6 @@ export function RegisterPage() {
         password,
         betaCode.trim() || undefined
       )
-
-      const isWhitelistError = (msg: string) => {
-        const lowerMsg = msg.toLowerCase()
-        return (
-          lowerMsg.includes('whitelist') ||
-          lowerMsg.includes('capacity') ||
-          lowerMsg.includes('limit') ||
-          lowerMsg.includes('permission denied') ||
-          lowerMsg.includes('not on whitelist')
-        )
-      }
-
       if (!result.success) {
         const msg = result.message || t('registrationFailed', language)
         if (isWhitelistError(msg)) {
@@ -92,136 +89,123 @@ export function RegisterPage() {
       }
       // success path is handled in AuthContext (auto login + navigation)
     } catch (e) {
-      console.error('Registration error:', e)
-      const errorMsg =
-        e instanceof Error
-          ? e.message
-          : 'Registration failed due to server error'
-      const lowerMsg = errorMsg.toLowerCase()
-      if (
-        lowerMsg.includes('whitelist') ||
-        lowerMsg.includes('capacity') ||
-        lowerMsg.includes('limit') ||
-        lowerMsg.includes('permission denied') ||
-        lowerMsg.includes('not on whitelist')
-      ) {
+      const msg =
+        e instanceof Error ? e.message : t('registrationFailed', language)
+      if (isWhitelistError(msg)) {
         setView('whitelist-full')
         return
       }
-      setError(errorMsg)
-      toast.error(errorMsg)
+      setError(msg)
+      toast.error(msg)
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <DeepVoidBackground
-      className="min-h-screen flex items-center justify-center py-12 font-sans strand-auth"
-      disableAnimation
-    >
-      <div className="w-full max-w-lg relative z-10 px-6">
-        <div className="flex justify-between items-center mb-8">
-          <button
-            onClick={() => navigate('/')}
-            className="flex items-center gap-2 text-strand-text-muted hover:text-strand-text transition-colors group px-3 py-1.5 rounded-lg border border-transparent hover:border-strand-border bg-strand-bg-deeper backdrop-blur-xs"
-          >
-            <span className="text-xs font-sans tracking-normal">
-              Back to home
-            </span>
-          </button>
-        </div>
+    <DeepVoidBackground className="strand-auth" disableAnimation>
+      <main className="flex-1 grid lg:grid-cols-2">
+        <AuthBrandPanel language={language} />
 
-        <div className="mb-8 text-center">
-          <div className="flex justify-center mb-6">
-            <BrandLogo />
-          </div>
-          <h1 className="text-3xl font-bold tracking-tighter text-strand-text mb-2">
-            Create your account
-          </h1>
-          <p className="text-strand-text-muted text-sm">
-            Set up your local Strand workspace. Add your AI API key and trading
-            accounts when you are ready.
-          </p>
-        </div>
+        <section className="flex items-center justify-center p-6 sm:p-12 relative">
+          <div className="w-full max-w-sm">
+            <div className="lg:hidden flex flex-col items-center gap-3 mb-10">
+              <Link
+                to="/"
+                className="inline-flex items-center transition-opacity hover:opacity-85"
+                aria-label="Strand home"
+              >
+                <BrandLogo />
+              </Link>
+            </div>
 
-        <div className="bg-strand-bg-lighter backdrop-blur-md border border-strand-border rounded-lg overflow-hidden shadow-lg relative group">
-          <div className="p-6 md:p-8 relative">
-            <form onSubmit={handleRegister} className="space-y-5">
+            <div className="mb-7">
+              <h1 className="text-[26px] sm:text-3xl font-bold tracking-tight text-strand-text">
+                {t('registerTitle', language)}
+              </h1>
+              <p className="mt-1.5 text-sm text-strand-text-muted">
+                {t('registerSubtitle', language)}
+              </p>
+            </div>
+
+            <form onSubmit={handleRegister} className="space-y-4">
               <div>
-                <label className="block text-xs tracking-normal text-strand-text-muted mb-1.5 ml-1 font-bold">
-                  {t('email', language)}
-                </label>
+                <label className={LABEL_CLASS}>{t('email', language)}</label>
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-strand-bg border border-strand-border rounded-lg px-4 py-3 text-sm focus:border-strand-gold focus:ring-1 focus:ring-strand-gold/50 outline-hidden transition-all placeholder-strand-text-muted text-strand-text font-sans"
+                  className={INPUT_CLASS}
                   placeholder="you@example.com"
                   required
+                  autoFocus
+                  autoComplete="email"
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs tracking-normal text-strand-text-muted mb-1.5 ml-1 font-bold">
-                    {t('password', language)}
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-strand-bg border border-strand-border rounded-lg px-4 py-3 text-sm focus:border-strand-gold focus:ring-1 focus:ring-strand-gold/50 outline-hidden transition-all placeholder-strand-text-muted text-strand-text font-sans pr-10"
-                      placeholder="••••••••"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-strand-text-muted hover:text-strand-text transition-colors"
-                    >
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs tracking-normal text-strand-text-muted mb-1.5 ml-1 font-bold">
-                    {t('confirmPassword', language)}
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showConfirmPassword ? 'text' : 'password'}
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="w-full bg-strand-bg border border-strand-border rounded-lg px-4 py-3 text-sm focus:border-strand-gold focus:ring-1 focus:ring-strand-gold/50 outline-hidden transition-all placeholder-strand-text-muted text-strand-text font-sans pr-10"
-                      placeholder="••••••••"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setShowConfirmPassword(!showConfirmPassword)
-                      }
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-strand-text-muted hover:text-strand-text transition-colors"
-                    >
-                      {showConfirmPassword ? (
-                        <EyeOff size={16} />
-                      ) : (
-                        <Eye size={16} />
-                      )}
-                    </button>
-                  </div>
+              <div>
+                <label className={LABEL_CLASS}>
+                  {t('password', language)}
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className={`${INPUT_CLASS} pr-11`}
+                    placeholder="••••••••"
+                    required
+                    autoComplete="new-password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-strand-text-muted hover:text-strand-text transition-colors"
+                    aria-label={
+                      showPassword ? 'Hide password' : 'Show password'
+                    }
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                 </div>
               </div>
 
-              <div className="bg-strand-bg-deeper p-3 rounded-lg border border-strand-border">
-                <div className="text-[10px] tracking-normal text-strand-text-muted mb-2 font-bold flex items-center gap-2">
-                  <div className="w-1 h-1 rounded-full bg-strand-text-muted"></div>
-                  Password requirements
+              <div>
+                <label className={LABEL_CLASS}>
+                  {t('confirmPassword', language)}
+                </label>
+                <div className="relative">
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className={`${INPUT_CLASS} pr-11`}
+                    placeholder="••••••••"
+                    required
+                    autoComplete="new-password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-strand-text-muted hover:text-strand-text transition-colors"
+                    aria-label={
+                      showConfirmPassword ? 'Hide password' : 'Show password'
+                    }
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff size={16} />
+                    ) : (
+                      <Eye size={16} />
+                    )}
+                  </button>
                 </div>
-                <div className="text-xs font-sans text-strand-text-muted">
+              </div>
+
+              <div className="rounded-lg border border-strand-border bg-strand-bg-lighter px-3 py-2.5">
+                <div className="mb-2 text-[10.5px] font-medium uppercase tracking-[0.14em] text-strand-text-muted">
+                  {t('passwordRequirements', language)}
+                </div>
+                <div className="text-xs text-strand-text-muted">
                   <PasswordChecklist
                     rules={[
                       'minLength',
@@ -242,7 +226,7 @@ export function RegisterPage() {
                       specialChar: t('passwordRuleSpecial', language),
                       match: t('passwordRuleMatch', language),
                     }}
-                    className="grid grid-cols-2 gap-x-4 gap-y-1"
+                    className="grid grid-cols-1 gap-y-1 sm:grid-cols-2 sm:gap-x-4"
                     onChange={(isValid: boolean) => setPasswordValid(isValid)}
                     iconSize={10}
                   />
@@ -251,8 +235,8 @@ export function RegisterPage() {
 
               {betaMode && (
                 <div>
-                  <label className="block text-xs tracking-normal text-strand-gold mb-1.5 ml-1 font-bold">
-                    Priority Access Code
+                  <label className={LABEL_CLASS}>
+                    {t('betaCodeLabel', language)}
                   </label>
                   <input
                     type="text"
@@ -262,20 +246,21 @@ export function RegisterPage() {
                         e.target.value.replace(/[^a-z0-9]/gi, '').toLowerCase()
                       )
                     }
-                    className="w-full bg-strand-bg border border-strand-border rounded-lg px-4 py-3 text-sm focus:border-strand-gold focus:ring-1 focus:ring-strand-gold/50 outline-hidden transition-all placeholder-strand-text-muted text-strand-text font-sans tracking-widest"
+                    className={`${INPUT_CLASS} tracking-widest`}
                     placeholder="XXXXXX"
                     maxLength={6}
-                    required={betaMode}
+                    required
                   />
-                  <p className="text-[10px] text-strand-text-muted font-sans mt-1 ml-1">
-                    Enter your six-character access code.
+                  <p className="mt-1.5 text-xs text-strand-text-muted">
+                    {t('betaCodeHint', language)}
                   </p>
                 </div>
               )}
 
               {error && (
-                <div className="text-xs bg-strand-danger/10 border border-strand-danger/30 text-strand-danger px-3 py-2 rounded-lg font-sans">
-                  {error}
+                <div className="flex items-start gap-2 rounded-lg border border-strand-danger/25 bg-strand-danger/8 px-3 py-2.5 text-xs text-strand-danger">
+                  <span className="text-strand-danger font-bold mt-px">!</span>
+                  <span className="leading-relaxed">{error}</span>
                 </div>
               )}
 
@@ -284,41 +269,49 @@ export function RegisterPage() {
                 disabled={
                   loading || (betaMode && !betaCode.trim()) || !passwordValid
                 }
-                className="w-full bg-strand-gold text-strand-bg font-bold py-3 px-4 rounded-lg text-sm tracking-normal hover:bg-strand-gold-highlight transition-all transform active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed font-sans flex items-center justify-center gap-2 group mt-4"
+                className="group mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-strand-gold py-[11px] text-sm font-semibold text-strand-bg transition-all hover:bg-strand-gold-highlight active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading ? (
-                  <span className="animate-pulse">Creating account…</span>
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    {t('creatingAccount', language)}
+                  </>
                 ) : (
                   <>
-                    <span>Create account</span>
-                    <span className="group-hover:translate-x-1 transition-transform">
-                      -&gt;
-                    </span>
+                    {t('createAccount', language)}
+                    <ArrowRight
+                      size={16}
+                      className="transition-transform group-hover:translate-x-0.5"
+                    />
                   </>
                 )}
               </button>
             </form>
-          </div>
-        </div>
 
-        <div className="text-center mt-8 space-y-4">
-          <p className="text-xs font-sans text-strand-text-muted">
-            Already have an account?{' '}
-            <button
-              onClick={() => navigate('/login')}
-              className="text-strand-gold hover:underline hover:text-strand-gold-highlight transition-colors ml-1"
-            >
-              Sign in
-            </button>
-          </p>
-          <button
-            onClick={() => navigate('/')}
-            className="text-[10px] text-strand-text-muted hover:text-strand-danger transition-colors tracking-normal hover:underline decoration-strand-danger/30 font-sans"
-          >
-            Back to home
-          </button>
-        </div>
-      </div>
+            <p className="mt-5 text-center text-sm text-strand-text-muted">
+              {t('hasAccount', language)}{' '}
+              <button
+                type="button"
+                onClick={() => navigate('/login')}
+                className="text-strand-gold hover:text-strand-gold-highlight transition-colors"
+              >
+                {t('loginNow', language)}
+              </button>
+            </p>
+
+            <div className="mt-8 pt-5 border-t border-strand-border flex items-center justify-between text-[11px]">
+              <span className="text-strand-text-muted">Local workspace</span>
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="text-strand-text-muted transition-colors hover:text-strand-gold"
+              >
+                {t('backToHome', language)}
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
     </DeepVoidBackground>
   )
 }

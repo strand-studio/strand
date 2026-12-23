@@ -13,7 +13,7 @@ export function FAQSidebar({
 }: FAQSidebarProps) {
   return (
     <nav
-      className="sticky top-[104px] h-[calc(100vh-120px)] overflow-y-auto pr-2"
+      className="sticky top-[96px] max-h-[calc(100vh-112px)] overflow-y-auto pr-2"
       style={{
         scrollbarWidth: 'thin',
         scrollbarColor: 'var(--color-strand-bg-deeper) transparent',

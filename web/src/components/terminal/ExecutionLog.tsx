@@ -128,9 +128,14 @@ function isFaultCycle(record: DecisionRecord): boolean {
 interface ExecutionLogProps {
   decisions?: DecisionRecord[]
   height?: number
+  onOpenDetail?: (record: DecisionRecord) => void
 }
 
-export function ExecutionLog({ decisions, height = 440 }: ExecutionLogProps) {
+export function ExecutionLog({
+  decisions,
+  height = 440,
+  onOpenDetail,
+}: ExecutionLogProps) {
   const { language } = useLanguage()
   const [failuresOnly, setFailuresOnly] = useState(false)
 
@@ -257,6 +262,7 @@ export function ExecutionLog({ decisions, height = 440 }: ExecutionLogProps) {
               key={`${c.cycle_number}-${c.timestamp}`}
               record={c}
               language={language}
+              onOpenDetail={onOpenDetail}
             />
           ))}
         </div>
@@ -285,9 +291,10 @@ function Legend({
 interface CycleProps {
   record: DecisionRecord
   language: 'en' | 'zh' | 'id'
+  onOpenDetail?: (record: DecisionRecord) => void
 }
 
-function Cycle({ record, language }: CycleProps) {
+function Cycle({ record, language, onOpenDetail }: CycleProps) {
   const [openDetail, setOpenDetail] = useState(false)
   const time = fmtTime(record.timestamp)
   const actions = record.decisions ?? []
@@ -317,8 +324,9 @@ function Cycle({ record, language }: CycleProps) {
         className="tm-sc"
         style={{
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
-          gap: 7,
+          gap: '3px 7px',
           fontSize: 9,
           padding: '2px 6px',
           marginBottom:
@@ -377,6 +385,23 @@ function Cycle({ record, language }: CycleProps) {
               : language === 'zh'
                 ? '原因'
                 : 'why'}
+          </button>
+        ) : null}
+        {onOpenDetail ? (
+          <button
+            type="button"
+            className="tm-mono"
+            onClick={() => onOpenDetail(record)}
+            style={{
+              fontSize: 9,
+              padding: '0 5px',
+              border: '1px solid var(--tm-hair)',
+              color: 'var(--tm-ink-2)',
+              background: 'transparent',
+              cursor: 'pointer',
+            }}
+          >
+            {language === 'zh' ? '详情' : 'detail'}
           </button>
         ) : null}
       </div>

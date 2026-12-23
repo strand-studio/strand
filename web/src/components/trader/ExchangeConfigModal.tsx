@@ -45,6 +45,22 @@ const SUPPORTED_EXCHANGE_TEMPLATES = [
   { exchange_type: 'indodax', name: 'Indodax', type: 'cex' as const },
 ]
 
+// Mirrors trader.TestnetSupported on the server (Hyperliquid testnet is set by its wallet flow).
+const TESTNET_EXCHANGES = new Set(['binance', 'bybit', 'okx'])
+
+function testnetVenueLabel(exchangeType: string, lang: 'zh' | 'en'): string {
+  switch (exchangeType) {
+    case 'binance':
+      return lang === 'zh' ? ' Binance 合约测试网（testnet.binancefuture.com）' : 'Binance futures testnet (testnet.binancefuture.com)'
+    case 'bybit':
+      return lang === 'zh' ? ' Bybit 测试网（testnet.bybit.com）' : 'Bybit testnet (testnet.bybit.com)'
+    case 'okx':
+      return lang === 'zh' ? ' OKX 模拟交易（Demo Trading）' : 'OKX demo trading'
+    default:
+      return exchangeType
+  }
+}
+
 interface ExchangeConfigModalProps {
   allExchanges: Exchange[]
   editingExchangeId: string | null
@@ -828,10 +844,9 @@ export function ExchangeConfigModal({
                 />
               </div>
 
-              {/* Network: Mainnet / Testnet — shown for venues that support it */}
+              {/* Network: Mainnet / Testnet — Binance / Bybit / OKX route to test envs; others must stay on Mainnet */}
               {currentExchangeType &&
-                currentExchangeType !== 'aster' &&
-                currentExchangeType !== 'hyperliquid' && (
+                (TESTNET_EXCHANGES.has(currentExchangeType) || testnet) && (
                   <div
                     className="p-4 rounded-xl space-y-3"
                     style={{
@@ -858,13 +873,17 @@ export function ExchangeConfigModal({
                               : 'Network'}
                         </div>
                         <div className="text-xs mt-1" style={{ color: 'var(--text-tertiary)' }}>
-                          {testnet
+                          {!TESTNET_EXCHANGES.has(currentExchangeType)
                             ? language === 'zh'
-                              ? 'Testnet：连接测试会打到测试网端点；余额与实盘不同。'
-                              : 'Testnet: credential checks hit test endpoints — balances differ from mainnet.'
-                            : language === 'zh'
-                              ? 'Mainnet：校验与交易均走正式环境。'
-                              : 'Mainnet: verification and trading use production endpoints.'}
+                              ? '该交易所暂不支持测试网，请切回 Mainnet 后保存。'
+                              : 'This exchange has no testnet in Strand — switch to Mainnet before saving.'
+                            : testnet
+                              ? language === 'zh'
+                                ? `Testnet：校验、Autopilot 与平仓全部走${testnetVenueLabel(currentExchangeType, 'zh')}，需使用该环境单独申请的 API Key，不动真钱。`
+                                : `Testnet: checks, Autopilot and closes all use ${testnetVenueLabel(currentExchangeType, 'en')} — use API keys created there; no real funds.`
+                              : language === 'zh'
+                                ? 'Mainnet：校验与交易均走正式环境，使用真实资金。'
+                                : 'Mainnet: verification and trading use production endpoints with real funds.'}
                         </div>
                       </div>
                       <div className="flex rounded-lg overflow-hidden border border-[var(--panel-border)]">
@@ -925,40 +944,9 @@ export function ExchangeConfigModal({
                     color: 'var(--text-tertiary)',
                   }}
                 >
-                  <div className="flex items-center justify-between gap-3 mb-2">
-                    <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
-                      {language === 'zh'
-                        ? 'Lighter 网络'
-                        : 'Lighter network'}
-                    </span>
-                    <div className="flex rounded-lg overflow-hidden border border-[var(--panel-border)]">
-                      <button
-                        type="button"
-                        onClick={() => setTestnet(false)}
-                        className="px-3 py-1.5 text-xs font-semibold"
-                        style={{
-                          background: !testnet ? 'var(--binance-green)' : 'var(--background)',
-                          color: !testnet ? '#fff' : 'var(--text-tertiary)',
-                        }}
-                      >
-                        Mainnet
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTestnet(true)}
-                        className="px-3 py-1.5 text-xs font-semibold"
-                        style={{
-                          background: testnet ? 'var(--binance-red)' : 'var(--background)',
-                          color: testnet ? '#fff' : 'var(--text-tertiary)',
-                        }}
-                      >
-                        Testnet
-                      </button>
-                    </div>
-                  </div>
                   {language === 'zh'
-                    ? '需要钱包地址 + API Key 私钥 + Index。Testnet/Mainnet 选错会导致连通性校验失败。'
-                    : 'Needs wallet address + API key private key + index. Wrong Testnet/Mainnet selection fails the connection test.'}
+                    ? '需要钱包地址 + API Key 私钥 + Index（Lighter 走 Mainnet）。'
+                    : 'Needs wallet address + API key private key + index (Lighter runs on Mainnet).'}
                 </div>
               )}
 

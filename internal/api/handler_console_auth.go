@@ -1,15 +1,17 @@
 package api
 
 import (
+	"crypto/subtle"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
 
+	"strand/internal/account"
 	"strand/internal/auth"
-	"strand/internal/store"
+	"strand/internal/logger"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 )
 
 func (s *Service) consoleConfig(c *gin.Context) {
@@ -28,7 +30,7 @@ func (s *Service) consoleConfig(c *gin.Context) {
 
 func (s *Service) consoleCryptoConfig(c *gin.Context) {
 	writeJSON(c, http.StatusOK, gin.H{
-		"transport_encryption": false,
+		"transport_encryption": s.transport != nil,
 	})
 }
 
@@ -50,33 +52,18 @@ func (s *Service) consoleRegister(c *gin.Context) {
 		writeErr(c, http.StatusBadRequest, err)
 		return
 	}
-	email := strings.TrimSpace(strings.ToLower(body.Email))
-	password := body.Password
-	if email == "" || len(password) < 6 {
-		writeJSON(c, http.StatusBadRequest, gin.H{"error": "邮箱或密码无效（密码至少 6 位）"})
-		return
-	}
-	if existing, _ := st.User().GetByEmail(email); existing != nil {
-		writeJSON(c, http.StatusConflict, gin.H{"error": "该邮箱已注册"})
-		return
-	}
-	hash, err := auth.HashPassword(password)
+	user, err := account.Register(st, body.Email, body.Password)
 	if err != nil {
-		writeErr(c, http.StatusInternalServerError, err)
+		switch {
+		case errors.Is(err, account.ErrInvalidEmail), errors.Is(err, account.ErrInvalidPassword):
+			writeJSON(c, http.StatusBadRequest, gin.H{"error": "邮箱或密码无效（密码至少 6 位）"})
+		case errors.Is(err, account.ErrEmailTaken):
+			writeJSON(c, http.StatusConflict, gin.H{"error": "该邮箱已注册"})
+		default:
+			writeErr(c, http.StatusInternalServerError, err)
+		}
 		return
 	}
-	user := &store.User{
-		ID:           uuid.NewString(),
-		Email:        email,
-		PasswordHash: hash,
-		CreatedAt:    time.Now().UTC(),
-		UpdatedAt:    time.Now().UTC(),
-	}
-	if err := st.User().Create(user); err != nil {
-		writeErr(c, http.StatusInternalServerError, err)
-		return
-	}
-	_ = st.SetSystemConfig("initialized", "true")
 
 	token, err := auth.GenerateJWT(user.ID, user.Email)
 	if err != nil {
@@ -144,12 +131,14 @@ func (s *Service) consoleAdminLogin(c *gin.Context) {
 		writeJSON(c, http.StatusUnauthorized, gin.H{"error": "管理员不可用"})
 		return
 	}
-	// Prefer configured API token as admin password when set; otherwise accept any non-empty when hash empty (dev).
+	// Admin password: its own hash when set, otherwise the configured API token.
+	// Without either, admin login stays closed.
 	ok := false
-	if admin.PasswordHash != "" {
+	switch {
+	case admin.PasswordHash != "":
 		ok = auth.CheckPassword(body.Password, admin.PasswordHash)
-	} else if strings.TrimSpace(body.Password) != "" {
-		ok = true
+	case strings.TrimSpace(s.apiToken) != "":
+		ok = subtle.ConstantTimeCompare([]byte(body.Password), []byte(s.apiToken)) == 1
 	}
 	if !ok {
 		writeJSON(c, http.StatusUnauthorized, gin.H{"error": "管理员密码错误"})
@@ -165,6 +154,64 @@ func (s *Service) consoleAdminLogin(c *gin.Context) {
 		"user_id": admin.ID,
 		"email":   admin.Email,
 	})
+}
+
+func (s *Service) consoleForgotPassword(c *gin.Context) {
+	st := s.eng.Store()
+	if st == nil {
+		writeErr(c, http.StatusServiceUnavailable, errStoreUnavailable)
+		return
+	}
+	var body struct {
+		Email string `json:"email"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		writeErr(c, http.StatusBadRequest, err)
+		return
+	}
+	email := account.NormalizeEmail(body.Email)
+	if err := account.ValidateEmail(email); err != nil {
+		writeJSON(c, http.StatusBadRequest, gin.H{"error": "邮箱无效"})
+		return
+	}
+	code, issued, err := account.IssueReset(st, email)
+	if err != nil {
+		writeErr(c, http.StatusInternalServerError, err)
+		return
+	}
+	if issued {
+		logger.Infof("password reset code for %s: %s (valid 15 minutes)", email, code)
+	}
+	writeJSON(c, http.StatusOK, gin.H{
+		"ok":      true,
+		"message": "If the account exists, a reset code was written to the Strand server log.",
+	})
+}
+
+func (s *Service) consoleResetPassword(c *gin.Context) {
+	st := s.eng.Store()
+	if st == nil {
+		writeErr(c, http.StatusServiceUnavailable, errStoreUnavailable)
+		return
+	}
+	var body struct {
+		Email       string `json:"email"`
+		Code        string `json:"code"`
+		NewPassword string `json:"new_password"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		writeErr(c, http.StatusBadRequest, err)
+		return
+	}
+	if err := account.CompleteReset(st, body.Email, body.Code, body.NewPassword); err != nil {
+		if errors.Is(err, account.ErrInvalidPassword) {
+			writeJSON(c, http.StatusBadRequest, gin.H{"error": "密码至少 6 位"})
+			return
+		}
+		writeJSON(c, http.StatusBadRequest, gin.H{"error": "重置码无效或已过期"})
+		return
+	}
+	writeJSON(c, http.StatusOK, gin.H{"ok": true, "message": "password reset"})
 }
 
 func (s *Service) consoleLogout(c *gin.Context) {

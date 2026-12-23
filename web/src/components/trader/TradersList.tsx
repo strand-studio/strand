@@ -13,6 +13,8 @@ import type { TraderInfo, Exchange } from '../../types'
 import type { Language } from '../../i18n/translations'
 import { t } from '../../i18n/translations'
 import { PunkAvatar, getTraderAvatar } from '../common/PunkAvatar'
+import { buildDashboardPath } from '../../router/paths'
+import { setupPathFor } from '../../lib/launch/preflight'
 import {
   getModelDisplayName,
   getExchangeDisplayName,
@@ -208,6 +210,14 @@ function TraderRow({
   const isPerpDex = isPerpDexExchange(exchange?.exchange_type)
   const isVisible = visibleTraderAddresses.has(trader.trader_id)
   const isCopied = copiedId === trader.trader_id
+  const startupHint =
+    trader.startup_error_key === 'trader.load.no_balance'
+      ? t('traderLoadNoBalance', language)
+      : trader.startup_error_key === 'trader.load.balance_unavailable'
+        ? t('traderLoadBalanceUnavailable', language)
+        : trader.startup_error_key === 'trader.load.testnet_unsupported'
+          ? t('traderLoadTestnetUnsupported', language)
+          : ''
 
   return (
     <div
@@ -247,7 +257,24 @@ function TraderRow({
             )}{' '}
             Model • {getExchangeDisplayName(trader.exchange_id, allExchanges)}
           </div>
-          {(trader.last_runtime_error || trader.startup_warning) && (
+          {startupHint ? (
+            <div
+              className="mt-1 text-[11px] leading-snug"
+              style={{ color: '#D6433A' }}
+              title={trader.startup_warning}
+            >
+              {startupHint}{' '}
+              <button
+                type="button"
+                className="underline font-medium"
+                onClick={() =>
+                  onNavigate(setupPathFor('exchange', trader.exchange_id))
+                }
+              >
+                {t('traderLoadCheckExchange', language)}
+              </button>
+            </div>
+          ) : (trader.last_runtime_error || trader.startup_warning) && (
             <div
               className="mt-1 text-[11px] leading-snug line-clamp-2"
               style={{ color: '#D6433A' }}
@@ -346,7 +373,7 @@ function TraderRow({
                 onTraderSelect(trader.trader_id)
               } else {
                 const slug = `${trader.trader_name}-${trader.trader_id.slice(0, 4)}`
-                onNavigate(`/portfolio?trader=${encodeURIComponent(slug)}`)
+                onNavigate(buildDashboardPath(slug))
               }
             }}
             className="px-2 md:px-3 py-1.5 md:py-2 rounded-sm text-xs md:text-sm font-semibold transition-all hover:scale-105 flex items-center gap-1 whitespace-nowrap"

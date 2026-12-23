@@ -44,10 +44,18 @@ func (b *FuturesTrader) Venue() string {
 
 // NewExecutionTrader initializes STRAND without changing exchange account settings.
 func NewExecutionTrader(key, secret, userID string) *FuturesTrader {
+	return NewExecutionTraderNet(key, secret, userID, false)
+}
+
+// NewExecutionTraderNet is NewExecutionTrader on mainnet or the USDⓈ-M futures testnet.
+func NewExecutionTraderNet(key, secret, userID string, testnet bool) *FuturesTrader {
 	c := futures.NewClient(key, secret)
 	c.HTTPClient = &http.Client{Timeout: 30 * time.Second}
 	if result := hook.HookExec[hook.NewBinanceTraderResult](hook.NEW_BINANCE_TRADER, userID, c); result != nil && result.GetResult() != nil {
 		c = result.GetResult()
+	}
+	if testnet {
+		c.BaseURL = futures.BaseApiTestnetUrl
 	}
 	return &FuturesTrader{client: c, cacheDuration: 15 * time.Second}
 }
@@ -55,7 +63,12 @@ func NewExecutionTrader(key, secret, userID string) *FuturesTrader {
 // NewAccountTrader calibrates signed reads without changing position mode,
 // leverage, margin mode, or orders. Callers replace long-lived cached clients.
 func NewAccountTrader(ctx context.Context, key, secret, userID string) (*FuturesTrader, error) {
-	b := NewExecutionTrader(key, secret, userID)
+	return NewAccountTraderNet(ctx, key, secret, userID, false)
+}
+
+// NewAccountTraderNet is NewAccountTrader on mainnet or the futures testnet.
+func NewAccountTraderNet(ctx context.Context, key, secret, userID string, testnet bool) (*FuturesTrader, error) {
+	b := NewExecutionTraderNet(key, secret, userID, testnet)
 	if err := b.calibrateClock(ctx); err != nil {
 		return nil, err
 	}

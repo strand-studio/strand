@@ -7,6 +7,7 @@ import type {
   TraderFullStats,
   CompetitionData,
   PositionHistoryResponse,
+  PositionReplayResponse,
 } from '../../types'
 import { API_BASE, httpClient } from './helpers'
 
@@ -239,6 +240,18 @@ export const dataApi = {
       { silent }
     )
     if (!result.success) throw new Error('Failed to fetch position history')
+    return result.data!
+  },
+
+  async getPositionReplay(
+    traderId: string,
+    positionId: number
+  ): Promise<PositionReplayResponse> {
+    const result = await httpClient.request<PositionReplayResponse>(
+      `${API_BASE}/positions/replay?trader_id=${traderId}&position_id=${positionId}`,
+      { silent: true }
+    )
+    if (!result.success) throw new Error('Failed to load position replay')
     return result.data!
   },
 }

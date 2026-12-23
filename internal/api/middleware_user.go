@@ -50,6 +50,41 @@ func requireUserAuth(apiToken string) gin.HandlerFunc {
 	}
 }
 
+// isAdmin: the operator identity (API token, admin login, dev mode) or the
+// setup owner, i.e. the earliest registered account.
+func (s *Service) isAdmin(userID string) bool {
+	if userID == "" {
+		return false
+	}
+	if userID == "admin" {
+		return true
+	}
+	st := s.eng.Store()
+	if st == nil {
+		return false
+	}
+	users, err := st.User().GetAll()
+	if err != nil {
+		return false
+	}
+	for _, u := range users {
+		if u.ID == "admin" {
+			continue
+		}
+		return u.ID == userID
+	}
+	return false
+}
+
+func (s *Service) requireAdmin(c *gin.Context) {
+	if !s.isAdmin(currentUserID(c)) {
+		writeJSON(c, http.StatusForbidden, gin.H{"error": "admin only", "error_key": "auth.admin_only"})
+		c.Abort()
+		return
+	}
+	c.Next()
+}
+
 func currentUserID(c *gin.Context) string {
 	if v, ok := c.Get(ctxUserIDKey); ok {
 		if s, ok := v.(string); ok && s != "" {

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -104,6 +105,72 @@ func (s *ChatSessionStore) Rename(userID, id, title string) error {
 			"title":      title,
 			"updated_at": time.Now().UTC(),
 		}).Error
+}
+
+// SetModel records the model last used in a session so reopening restores it.
+func (s *ChatSessionStore) SetModel(userID, id, modelID string) error {
+	return s.db.Model(&ChatSession{}).
+		Where("id = ? AND user_id = ?", id, userID).
+		Update("model_id", strings.TrimSpace(modelID)).Error
+}
+
+// ChatSessionMeta is per-session list metadata derived from its messages.
+type ChatSessionMeta struct {
+	SessionID       string `json:"session_id"`
+	MessageCount    int    `json:"message_count"`
+	Preview         string `json:"preview"`
+	ContextSymbol   string `json:"context_symbol,omitempty"`
+	ContextExchange string `json:"context_exchange,omitempty"`
+}
+
+// Meta returns message counts and the latest user/assistant snippet per session.
+var markdownPreviewStrip = strings.NewReplacer("**", "", "__", "", "`", "", "### ", "", "## ", "", "# ", "", "\n* ", "\n", "\n- ", "\n", "> ", "")
+
+func (s *ChatSessionStore) Meta(userID string, ids []string) (map[string]ChatSessionMeta, error) {
+	out := make(map[string]ChatSessionMeta, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	type countRow struct {
+		SessionID string
+		N         int
+	}
+	var counts []countRow
+	if err := s.db.Model(&ChatMessage{}).
+		Select("session_id, COUNT(*) AS n").
+		Where("user_id = ? AND session_id IN ? AND role IN ?", userID, ids, []string{"user", "assistant"}).
+		Group("session_id").
+		Scan(&counts).Error; err != nil {
+		return nil, err
+	}
+	for _, r := range counts {
+		out[r.SessionID] = ChatSessionMeta{SessionID: r.SessionID, MessageCount: r.N}
+	}
+	for _, id := range ids {
+		var last ChatMessage
+		err := s.db.Where("user_id = ? AND session_id = ? AND role IN ?", userID, id, []string{"user", "assistant"}).
+			Order("created_at DESC").Limit(1).Find(&last).Error
+		if err != nil || last.ID == "" {
+			continue
+		}
+		m := out[id]
+		m.SessionID = id
+		m.Preview = truncateRunes(strings.Join(strings.Fields(markdownPreviewStrip.Replace(last.Content)), " "), 80)
+		var ctxMsg ChatMessage
+		if err := s.db.Where("user_id = ? AND session_id = ? AND tool_name = ?", userID, id, "market_context").
+			Order("created_at DESC").Limit(1).Find(&ctxMsg).Error; err == nil && ctxMsg.ID != "" {
+			var head struct {
+				Symbol   string `json:"symbol"`
+				Exchange string `json:"exchange"`
+			}
+			if json.Unmarshal([]byte(ctxMsg.Content), &head) == nil && head.Symbol != "" {
+				m.ContextSymbol = head.Symbol
+				m.ContextExchange = head.Exchange
+			}
+		}
+		out[id] = m
+	}
+	return out, nil
 }
 
 func (s *ChatSessionStore) Delete(userID, id string) error {

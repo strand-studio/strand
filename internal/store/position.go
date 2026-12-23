@@ -401,6 +401,15 @@ func (s *PositionStore) GetOpenPositionBySymbol(traderID, symbol, side string) (
 	return nil, err
 }
 
+// GetTraderPosition loads one position row scoped to its trader.
+func (s *PositionStore) GetTraderPosition(traderID string, id int64) (*TraderPosition, error) {
+	var pos TraderPosition
+	if err := s.db.Where("id = ? AND trader_id = ?", id, traderID).First(&pos).Error; err != nil {
+		return nil, err
+	}
+	return &pos, nil
+}
+
 // GetClosedPositions gets closed positions
 func (s *PositionStore) GetClosedPositions(traderID string, limit int) ([]*TraderPosition, error) {
 	return s.GetClosedPositionsByTraderFilters([]string{traderID}, nil, limit)

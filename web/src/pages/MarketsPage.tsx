@@ -6,7 +6,12 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { t } from '../i18n/translations'
 import { api } from '../lib/api'
 import type { MarketSymbol } from '../lib/api/data'
-import { buildMarketSymbolPath, ROUTES } from '../router/paths'
+import {
+  buildChatPath,
+  buildMarketSymbolPath,
+  buildTradePath,
+  ROUTES,
+} from '../router/paths'
 import './MarketsPage.css'
 
 type SortKey = 'volume' | 'change' | 'symbol' | 'price'
@@ -34,6 +39,25 @@ function text(lang: string, zh: string, en: string, id?: string) {
   if (lang === 'zh') return zh
   if (lang === 'id' && id) return id
   return en
+}
+
+function categoryLabel(lang: string, cat: string) {
+  switch (cat) {
+    case 'all':
+      return text(lang, '全部', 'All', 'Semua')
+    case 'crypto':
+      return text(lang, '加密', 'Crypto', 'Kripto')
+    case 'stock':
+      return text(lang, '美股', 'Stocks', 'Saham')
+    case 'forex':
+      return text(lang, '外汇', 'Forex', 'Valas')
+    case 'commodity':
+      return text(lang, '大宗商品', 'Commodities', 'Komoditas')
+    case 'index':
+      return text(lang, '指数', 'Indices', 'Indeks')
+    default:
+      return cat
+  }
 }
 
 function formatPrice(value?: number) {
@@ -164,9 +188,9 @@ export function MarketsPage() {
     sortKey === key ? (sortDir === 'desc' ? ' ↓' : ' ↑') : ''
 
   const frontierHref = (symbol: string) =>
-    `${ROUTES.planning}?symbol=${encodeURIComponent(symbol)}&venue=${encodeURIComponent(exchange)}`
+    buildTradePath({ symbol, venue: exchange })
   const chatHref = (symbol: string) =>
-    `${ROUTES.chat}?q=${encodeURIComponent(symbol)}`
+    buildChatPath({ symbol, exchange })
 
   return (
     <div className="markets-page">
@@ -177,7 +201,16 @@ export function MarketsPage() {
               {t('pageMarketsEyebrow', language)}
             </span>
             <h1>{t('pageMarketsTitle', language)}</h1>
-            <p>{t('pageMarketsDesc', language)}</p>
+            <p>
+              {isLoggedIn
+                ? t('pageMarketsDesc', language)
+                : text(
+                    language,
+                    '查看最新价、24h 涨跌与成交量。',
+                    'Scan mark price, 24h change and volume.',
+                    'Lihat harga, perubahan 24j, dan volume.'
+                  )}
+            </p>
           </div>
           <div className="markets-header-actions">
             {isLoggedIn ? (
@@ -248,7 +281,11 @@ export function MarketsPage() {
           </div>
 
           <div className="markets-filters">
-            <div className="markets-categories" role="group" aria-label="Category">
+            <div
+              className="markets-categories"
+              role="group"
+              aria-label={text(language, '类别', 'Category', 'Kategori')}
+            >
               {(exchange === 'hyperliquid'
                 ? CATEGORIES
                 : (['all', 'crypto'] as CategoryFilter[])
@@ -259,9 +296,7 @@ export function MarketsPage() {
                   aria-pressed={category === cat}
                   onClick={() => setCategory(cat)}
                 >
-                  {cat === 'all'
-                    ? text(language, '全部', 'All', 'Semua')
-                    : cat}
+                  {categoryLabel(language, cat)}
                 </button>
               ))}
             </div>
@@ -388,7 +423,7 @@ export function MarketsPage() {
                           <td>{formatVolume(row.volume_24h)}</td>
                           <td>
                             <span className="markets-chip">
-                              {row.category || 'crypto'}
+                              {categoryLabel(language, row.category || 'crypto')}
                             </span>
                           </td>
                           <td>
@@ -411,11 +446,7 @@ export function MarketsPage() {
                                     {t('chatNav', language)}
                                   </Link>
                                 </>
-                              ) : (
-                                <Link to={ROUTES.login}>
-                                  {text(language, '登录后交易', 'Sign in', 'Masuk')}
-                                </Link>
-                              )}
+                              ) : null}
                             </div>
                           </td>
                         </tr>

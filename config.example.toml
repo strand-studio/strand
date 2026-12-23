@@ -13,6 +13,7 @@ host = "127.0.0.1"
 port = 8080
 mode = "release"          # debug | release | test（也可用 GIN_MODE / STRAND_GIN_MODE）
 token = "${STRAND_API_TOKEN}"
+# transport_encryption = true  # 在 TLS 之上再用 RSA-OAEP + AES-GCM 加密密钥提交；密钥 ~/.strand/transport_rsa.pem
 
 [database]
 type = "sqlite"

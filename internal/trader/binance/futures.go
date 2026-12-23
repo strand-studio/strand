@@ -60,7 +60,12 @@ type FuturesTrader struct {
 
 // NewFuturesTrader creates futures trader
 func NewFuturesTrader(apiKey, secretKey string, userId string) *FuturesTrader {
-	trader := NewExecutionTrader(apiKey, secretKey, userId)
+	return NewFuturesTraderNet(apiKey, secretKey, userId, false)
+}
+
+// NewFuturesTraderNet creates a futures trader on mainnet or the USDⓈ-M futures testnet.
+func NewFuturesTraderNet(apiKey, secretKey string, userId string, testnet bool) *FuturesTrader {
+	trader := NewExecutionTraderNet(apiKey, secretKey, userId, testnet)
 	syncBinanceServerTime(trader.client)
 
 	// Set dual-side position mode (Hedge Mode)

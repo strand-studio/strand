@@ -17,7 +17,9 @@ import { api } from '../../lib/api'
 import {
   buildDashboardPath,
   buildResourcesConfigurePath,
+  buildStrategyPath,
 } from '../../router/paths'
+import type { RiskControlConfig } from '../../types/strategy'
 import {
   ensureAutopilotStrategy,
   launchAutopilot,
@@ -79,6 +81,86 @@ function formatUSDC(value: number) {
   }).format(value)
 }
 
+function RiskGatesCard({
+  risk,
+  editHref,
+  isZh,
+  onEdit,
+}: {
+  risk: RiskControlConfig
+  editHref: string
+  isZh: boolean
+  onEdit: (href: string) => void
+}) {
+  const pctOrOff = (v?: number) =>
+    v != null && v > 0 ? `${v.toFixed(0)}%` : isZh ? '关闭' : 'off'
+  const marginPct =
+    risk.max_margin_usage > 0
+      ? risk.max_margin_usage <= 1.5
+        ? risk.max_margin_usage * 100
+        : risk.max_margin_usage
+      : 0
+  const rows: { label: string; value: string; hint: string }[] = [
+    {
+      label: isZh ? '日亏闸' : 'Daily loss gate',
+      value: pctOrOff(risk.daily_loss_limit_pct),
+      hint: isZh ? '较当日起始权益，触发即暂停' : 'vs day-start equity · pauses',
+    },
+    {
+      label: isZh ? '回撤闸' : 'Drawdown gate',
+      value: pctOrOff(risk.max_drawdown_pct),
+      hint: isZh ? '较峰值权益，触发即暂停' : 'vs peak equity · pauses',
+    },
+    {
+      label: isZh ? '杠杆上限' : 'Leverage cap',
+      value: `${risk.btc_eth_max_leverage || '—'}× / ${risk.altcoin_max_leverage || '—'}×`,
+      hint: 'BTC·ETH / alts',
+    },
+    {
+      label: isZh ? '持仓 / 保证金' : 'Positions / margin',
+      value: `${risk.max_positions || '—'} / ${marginPct > 0 ? `${marginPct.toFixed(0)}%` : '—'}`,
+      hint: isZh ? '最多持仓数 / 保证金占用' : 'max open / margin use',
+    },
+    {
+      label: 'Safe Mode',
+      value: isZh ? '已启用' : 'armed',
+      hint: isZh
+        ? 'AI 连续失败 3 次：停止开新仓，保留现有止损'
+        : '3 AI failures in a row: no new entries, stops kept',
+    },
+  ]
+  return (
+    <div className="mt-4 rounded-lg border border-strand-gold/20 bg-strand-bg-deeper p-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-sm font-semibold text-strand-text">
+          <ShieldCheck className="h-4 w-4 text-strand-success" />
+          {isZh ? '安全护栏（代码强制）' : 'Safety rails (code-enforced)'}
+        </div>
+        <button
+          type="button"
+          onClick={() => onEdit(editHref)}
+          className="text-xs font-semibold text-strand-gold hover:text-strand-accent"
+        >
+          {isZh ? '编辑' : 'Edit'}
+        </button>
+      </div>
+      <dl className="space-y-2">
+        {rows.map((r) => (
+          <div key={r.label} className="flex items-baseline gap-2 text-xs">
+            <dt className="min-w-0 flex-1">
+              <span className="font-semibold text-strand-text">{r.label}</span>
+              <span className="ml-2 text-strand-text-muted">{r.hint}</span>
+            </dt>
+            <dd className="shrink-0 font-mono text-strand-gold/90">
+              {r.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
 export function AutopilotLaunchPanel({
   models,
   exchanges,
@@ -130,6 +212,42 @@ export function AutopilotLaunchPanel({
       null,
     [exchanges, hyperliquidExchange, launchExchange]
   )
+
+  // Hard gates the launch will run under: active strategy, else the default
+  // config that ensureAutopilotStrategy would create.
+  const [riskGates, setRiskGates] = useState<{
+    strategyId?: string
+    risk?: RiskControlConfig
+  } | null>(null)
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setRiskGates(null)
+      return
+    }
+    let cancelled = false
+    void (async () => {
+      try {
+        const strategies = await api.getStrategies()
+        const s = strategies.find((x) => x.is_active) || strategies[0]
+        if (s) {
+          const risk =
+            s.config?.risk_control ?? s.config?.ai_config?.risk_control
+          if (!cancelled) setRiskGates({ strategyId: s.id, risk })
+          return
+        }
+        const def = await api.getDefaultStrategyConfig()
+        if (!cancelled)
+          setRiskGates({
+            risk: def.risk_control ?? def.ai_config?.risk_control,
+          })
+      } catch {
+        if (!cancelled) setRiskGates(null)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [isLoggedIn])
 
   // Server-side preflight is the source of truth for balances: it queries the
   // chain / exchange live (30s server cache) instead of trusting the balance
@@ -808,6 +926,17 @@ export function AutopilotLaunchPanel({
                 {isZh ? '打开交易所配置' : 'Open exchange settings'}
               </button>
             </div>
+          )}
+          {riskGates?.risk && (
+            <RiskGatesCard
+              risk={riskGates.risk}
+              editHref={buildStrategyPath({
+                id: riskGates.strategyId,
+                focus: 'risk',
+              })}
+              isZh={isZh}
+              onEdit={(href) => navigate(href)}
+            />
           )}
         </aside>
       </div>

@@ -263,25 +263,46 @@ func (s *Service) fetchKlines(ctx context.Context, exchange, symbol, interval st
 	if limit > 200 {
 		limit = 200
 	}
-	client := hyperliquid.NewClient()
-	hlInterval := hyperliquid.MapTimeframe(interval)
-	candles, err := client.GetCandles(ctx, symbol, hlInterval, limit)
+	bars, err := s.fetchOHLC(ctx, exchange, symbol, interval, limit)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]map[string]any, 0, len(candles))
+	out := make([]map[string]any, 0, len(bars))
+	for _, b := range bars {
+		out = append(out, map[string]any{
+			"openTime": b.OpenTime, "open": b.Open, "high": b.High, "low": b.Low,
+			"close": b.Close, "volume": b.Volume, "closeTime": b.CloseTime,
+		})
+	}
+	return out, nil
+}
+
+// fetchOHLC loads normalized candles from the venue the user is looking at.
+// Hyperliquid-family venues share the HL candle feed; CEX venues use their
+// own public kline endpoints so prices match the Markets page.
+func (s *Service) fetchOHLC(ctx context.Context, exchange, symbol, interval string, limit int) ([]market.Candle, error) {
+	exchange = normalizeExchangeQuery(exchange)
+	switch exchange {
+	case "binance", "bybit", "okx", "gate", "bitget", "kucoin":
+		return market.FetchCEXKlines(ctx, exchange, symbol, interval, limit)
+	}
+	client := hyperliquid.NewClient()
+	candles, err := client.GetCandles(ctx, symbol, hyperliquid.MapTimeframe(interval), limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]market.Candle, 0, len(candles))
 	for _, candle := range candles {
 		open, _ := strconv.ParseFloat(candle.Open, 64)
 		high, _ := strconv.ParseFloat(candle.High, 64)
 		low, _ := strconv.ParseFloat(candle.Low, 64)
 		closePx, _ := strconv.ParseFloat(candle.Close, 64)
 		vol, _ := strconv.ParseFloat(candle.Volume, 64)
-		out = append(out, map[string]any{
-			"openTime": candle.OpenTime, "open": open, "high": high, "low": low,
-			"close": closePx, "volume": vol, "closeTime": candle.CloseTime,
+		out = append(out, market.Candle{
+			OpenTime: candle.OpenTime, Open: open, High: high, Low: low,
+			Close: closePx, Volume: vol, CloseTime: candle.CloseTime,
 		})
 	}
-	_ = exchange
 	return out, nil
 }
 

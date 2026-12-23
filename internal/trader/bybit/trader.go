@@ -20,6 +20,7 @@ type BybitTrader struct {
 	client    *bybit.Client
 	apiKey    string
 	secretKey string
+	baseURL   string
 
 	// Balance cache
 	cachedBalance     map[string]interface{}
@@ -41,9 +42,18 @@ type BybitTrader struct {
 
 // NewBybitTrader creates a Bybit trader
 func NewBybitTrader(apiKey, secretKey string) *BybitTrader {
+	return NewBybitTraderNet(apiKey, secretKey, false)
+}
+
+// NewBybitTraderNet creates a Bybit trader on mainnet or api-testnet.bybit.com.
+func NewBybitTraderNet(apiKey, secretKey string, testnet bool) *BybitTrader {
 	const src = "Up000938"
 
-	client := bybit.NewBybitHttpClient(apiKey, secretKey, bybit.WithBaseURL(bybit.MAINNET))
+	baseURL := bybit.MAINNET
+	if testnet {
+		baseURL = bybit.TESTNET
+	}
+	client := bybit.NewBybitHttpClient(apiKey, secretKey, bybit.WithBaseURL(baseURL))
 
 	// Set HTTP transport. Use a dedicated client instead of mutating the
 	// SDK default (http.DefaultClient): mutating it would leak the referer
@@ -68,13 +78,21 @@ func NewBybitTrader(apiKey, secretKey string) *BybitTrader {
 		client:        client,
 		apiKey:        apiKey,
 		secretKey:     secretKey,
+		baseURL:       baseURL,
 		cacheDuration: 15 * time.Second,
 		qtyStepCache:  make(map[string]float64),
 	}
 
-	logger.Infof("🔵 [Bybit] Trader initialized")
+	logger.Infof("🔵 [Bybit] Trader initialized (%s)", baseURL)
 
 	return trader
+}
+
+func (t *BybitTrader) apiBase() string {
+	if t.baseURL == "" {
+		return bybit.MAINNET
+	}
+	return t.baseURL
 }
 
 // headerRoundTripper HTTP RoundTripper for adding custom headers
@@ -99,7 +117,7 @@ func (t *BybitTrader) getQtyStep(symbol string) float64 {
 	t.qtyStepCacheMutex.RUnlock()
 
 	// Call public API directly to get contract information
-	url := fmt.Sprintf("https://api.bybit.com/v5/market/instruments-info?category=linear&symbol=%s", symbol)
+	url := fmt.Sprintf("%s/v5/market/instruments-info?category=linear&symbol=%s", t.apiBase(), symbol)
 	resp, err := http.Get(url)
 	if err != nil {
 		logger.Infof("⚠️ [Bybit] Failed to get precision info for %s: %v", symbol, err)

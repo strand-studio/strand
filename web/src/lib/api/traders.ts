@@ -2,6 +2,8 @@ import type {
   TraderInfo,
   TraderConfigData,
   CreateTraderRequest,
+  TraderRuntimePatch,
+  TraderRuntimeResult,
 } from '../../types'
 import { API_BASE, httpClient } from './helpers'
 import { ApiError } from '../httpClient'
@@ -134,8 +136,8 @@ export const traderApi = {
     traderId: string,
     scanIntervalMinutes?: number,
     leverage?: { btcEth?: number; altcoin?: number }
-  ): Promise<{ applied_live?: boolean }> {
-    const body: Record<string, number> = {}
+  ): Promise<TraderRuntimeResult> {
+    const body: TraderRuntimePatch = {}
     if (scanIntervalMinutes != null && scanIntervalMinutes > 0) {
       body.scan_interval_minutes = scanIntervalMinutes
     }
@@ -145,7 +147,14 @@ export const traderApi = {
     if (leverage?.altcoin != null && leverage.altcoin > 0) {
       body.altcoin_leverage = leverage.altcoin
     }
-    const result = await httpClient.put<{ applied_live?: boolean }>(
+    return traderApi.patchTraderRuntime(traderId, body)
+  },
+
+  async patchTraderRuntime(
+    traderId: string,
+    body: TraderRuntimePatch
+  ): Promise<TraderRuntimeResult> {
+    const result = await httpClient.put<TraderRuntimeResult>(
       `${API_BASE}/traders/${traderId}/runtime`,
       body
     )
@@ -182,7 +191,8 @@ export const traderApi = {
       `${API_BASE}/traders/${traderId}/close-position`,
       { symbol, side }
     )
-    if (!result.success) throw new Error('Failed to close position')
+    if (!result.success)
+      throw new Error(result.message || 'Failed to close position')
     return result.data!
   },
 

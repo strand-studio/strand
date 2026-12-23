@@ -30,6 +30,7 @@ export const api = {
   createChatSession: chatSessionsApi.createChatSession,
   getChatSession: chatSessionsApi.getChatSession,
   renameChatSession: chatSessionsApi.renameChatSession,
+  updateChatSession: chatSessionsApi.updateChatSession,
   deleteChatSession: chatSessionsApi.deleteChatSession,
   getNotifyChannel: notifyChannelsApi.getNotifyChannel,
   saveNotifyChannel: notifyChannelsApi.saveNotifyChannel,

@@ -54,6 +54,23 @@ export async function chatCompletions(body: {
   return handleJSONResponse(r)
 }
 
+export interface ChatMarketContextRef {
+  symbol: string
+  exchange: string
+  interval?: string
+}
+
+/** Kline snapshot the server attached to a turn (SSE `context` event). */
+export interface ChatMarketContextPayload {
+  symbol: string
+  exchange: string
+  interval: string
+  as_of?: string
+  summary?: Record<string, number | string>
+  candles?: Array<{ openTime?: number; close?: number }>
+  announce?: boolean
+}
+
 export async function streamChat(
   body: {
     messages: ChatMessage[]
@@ -61,6 +78,7 @@ export async function streamChat(
     tools_enabled?: boolean
     trader_id?: string
     session_id?: string
+    market_context?: ChatMarketContextRef
   },
   signal: AbortSignal,
   onEvent: (event: ChatEvent) => void

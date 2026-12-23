@@ -918,39 +918,6 @@ export function TradingPlanningPage() {
       setBusy(false)
     }
   }
-  async function approveAndExecute() {
-    if (!review || busy) return
-    const locked = review
-    setBusy(true)
-    setError('')
-    setOrderNotice('')
-    try {
-      const approved = await planningAPI<LiveRun>('approve', {
-        plan_id: locked.id,
-        hash: locked.hash,
-        confirmed: true,
-        exchange_id: exchangeID,
-        ...(reviewReplacement
-          ? {
-              replace_approval_id: reviewReplacement.id,
-              replace_approval_hash: reviewReplacement.approval_hash,
-            }
-          : {}),
-      })
-      setReview(null)
-      await planningAPI('execute', {
-        id: approved.id,
-        hash: approved.approval_hash,
-      })
-      await reload()
-    } catch (e) {
-      setReview(null)
-      setError(e instanceof Error ? e.message : String(e))
-      await reload().catch(() => {})
-    } finally {
-      setBusy(false)
-    }
-  }
   async function checkPreviousTrade(r: LiveRun) {
     setBusy(true)
     setError('')
@@ -1874,8 +1841,8 @@ export function TradingPlanningPage() {
               </>
             ) : (
               <p className="frontier-no-orders">
-                <span aria-hidden="true">○</span> Plans are drafts. You approve
-                every trade.
+                <span aria-hidden="true">○</span> Plans are drafts for review.
+                Live orders run through Autopilot.
               </p>
             )}
           </div>
@@ -2059,7 +2026,7 @@ export function TradingPlanningPage() {
                 disabled
                 title={t('pageTradeLiveNotice', language)}
               >
-                Live submit unavailable
+                {t('pageTradeSubmitOff', language)}
               </button>
             </div>
           </section>

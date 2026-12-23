@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"strand/internal/config"
+	"strand/internal/logger"
 	"strand/internal/settings"
 
 	"github.com/gin-gonic/gin"
@@ -41,15 +42,27 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 	if concrete == nil {
 		return r
 	}
+	concrete.apiToken = cfg.API.Token
+	if cfg.API.TransportEncryptionEnabled() {
+		tc, err := loadTransportCrypto(cfg.Data.Dir)
+		if err != nil {
+			logger.Warnf("transport encryption disabled: %v", err)
+		} else {
+			concrete.transport = tc
+		}
+	}
 
 	// --- web console API under /api ---
 	web := r.Group("/api")
 	web.GET("/config", concrete.consoleConfig)
 	web.GET("/crypto/config", concrete.consoleCryptoConfig)
+	web.GET("/crypto/public-key", concrete.consoleCryptoPublicKey)
 	web.POST("/register", concrete.consoleRegister)
 	web.POST("/login", concrete.consoleLogin)
 	web.POST("/admin-login", concrete.consoleAdminLogin)
 	web.POST("/logout", concrete.consoleLogout)
+	web.POST("/password/forgot", concrete.consoleForgotPassword)
+	web.POST("/password/reset", concrete.consoleResetPassword)
 
 	// Public market catalog (no secrets) — powers Markets page without login.
 	web.GET("/chains", concrete.consoleChains)
@@ -76,6 +89,7 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 		authed.POST("/traders/:id/stop", concrete.consoleStopTrader)
 		authed.POST("/traders/:id/pause", concrete.consolePauseTrader)
 		authed.POST("/traders/:id/resume", concrete.consoleResumeTrader)
+		authed.POST("/traders/:id/close-position", concrete.consoleTraderClosePosition)
 		authed.PUT("/traders/:id/competition", concrete.consoleTraderCompetition)
 		authed.PUT("/traders/:id/prompt", concrete.consoleTraderPrompt)
 		authed.GET("/traders/:id/config", concrete.consoleTraderConfig)
@@ -91,13 +105,13 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 		authed.GET("/statistics/full", concrete.consoleStatisticsFull)
 		// models / exchanges
 		authed.GET("/models", concrete.consoleModels)
-		authed.PUT("/models", concrete.consoleUpdateModels)
+		authed.PUT("/models", concrete.transportDecryptMiddleware, concrete.consoleUpdateModels)
 		authed.POST("/models/test", concrete.consoleTestModel)
 		authed.DELETE("/models/:id", concrete.consoleDeleteModel)
 		authed.GET("/supported-models", concrete.consoleSupportedModels)
 		authed.GET("/exchanges", concrete.consoleExchanges)
-		authed.POST("/exchanges", concrete.consoleCreateExchange)
-		authed.PUT("/exchanges", concrete.consoleUpdateExchanges)
+		authed.POST("/exchanges", concrete.transportDecryptMiddleware, concrete.consoleCreateExchange)
+		authed.PUT("/exchanges", concrete.transportDecryptMiddleware, concrete.consoleUpdateExchanges)
 		authed.POST("/exchanges/test", concrete.consoleTestExchange)
 		authed.DELETE("/exchanges/:id", concrete.consoleDeleteExchange)
 		authed.GET("/exchanges/account-state", concrete.consoleExchangeAccountState)
@@ -123,6 +137,7 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 		authed.GET("/equity-history", concrete.consoleEquityHistory)
 		authed.POST("/equity-history-batch", concrete.consoleEquityHistoryBatch)
 		authed.GET("/positions/history", concrete.consolePositionsHistory)
+		authed.GET("/positions/replay", concrete.consolePositionReplay)
 
 		// AI market chat
 		authed.GET("/chat/tools", concrete.consoleChatTools)
@@ -160,12 +175,12 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 		authed.GET("/resources", concrete.consoleResourcesOverview)
 		authed.GET("/resources/defaults", concrete.consoleResourcesDefaultsGet)
 		authed.PUT("/resources/defaults", concrete.consoleResourcesDefaultsPut)
-	authed.POST("/resources/:kind/:id/test", concrete.consoleResourceTest)
-	authed.GET("/resources/:kind/:id/detail", concrete.consoleResourceDetail)
-	authed.POST("/resources/:kind/:id/reveal", concrete.consoleResourceReveal)
-	authed.PUT("/resources/agent/:id/enabled", concrete.consoleAgentSetEnabled)
+		authed.POST("/resources/:kind/:id/test", concrete.consoleResourceTest)
+		authed.GET("/resources/:kind/:id/detail", concrete.consoleResourceDetail)
+		authed.POST("/resources/:kind/:id/reveal", concrete.consoleResourceReveal)
+		authed.PUT("/resources/agent/:id/enabled", concrete.consoleAgentSetEnabled)
 
-		authed.PUT("/competition/rules", concrete.consoleCompetitionRulesPut)
+		authed.PUT("/competition/rules", concrete.requireAdmin, concrete.consoleCompetitionRulesPut)
 
 		// Frontier Trade planning (compile + live approve/execute)
 		authed.GET("/planning/state", concrete.consolePlanningState)

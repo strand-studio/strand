@@ -103,6 +103,54 @@ export function buildResourcesConfigurePath(opts: {
   return `${ROUTES.settings}?${q.toString()}`
 }
 
+/** Trade with a symbol/venue preselected; `compile` asks the AI for a plan. */
+export function buildTradePath(opts: {
+  symbol?: string | null
+  venue?: string | null
+  side?: 'long' | 'short'
+  notional?: string | null
+  compile?: boolean
+  chartOrder?: boolean
+}): string {
+  const q = new URLSearchParams()
+  if (opts.symbol) q.set('symbol', opts.symbol)
+  if (opts.venue) q.set('venue', opts.venue)
+  if (opts.side) q.set('side', opts.side)
+  if (opts.notional) q.set('notional', opts.notional)
+  if (opts.compile) q.set('compile', '1')
+  if (opts.chartOrder) q.set('chart_order', '1')
+  const s = q.toString()
+  return s ? `${ROUTES.planning}?${s}` : ROUTES.planning
+}
+
+/** Chat with a draft question (and optional market context) prefilled. */
+export function buildChatPath(opts: {
+  q?: string | null
+  symbol?: string | null
+  exchange?: string | null
+  interval?: string | null
+}): string {
+  const q = new URLSearchParams()
+  if (opts.q) q.set('q', opts.q)
+  if (opts.symbol) q.set('symbol', opts.symbol)
+  if (opts.exchange) q.set('exchange', opts.exchange)
+  if (opts.interval) q.set('interval', opts.interval)
+  const s = q.toString()
+  return s ? `${ROUTES.chat}?${s}` : ROUTES.chat
+}
+
+/** Strategy Studio; `focus: 'risk'` scrolls to the hard-gate controls. */
+export function buildStrategyPath(opts: {
+  id?: string | null
+  focus?: 'risk'
+} = {}): string {
+  const q = new URLSearchParams()
+  if (opts.id) q.set('id', opts.id)
+  if (opts.focus) q.set('focus', opts.focus)
+  const s = q.toString()
+  return s ? `${ROUTES.strategy}?${s}` : ROUTES.strategy
+}
+
 /** Markets detail: /markets/:exchange/:symbol */
 export function buildMarketSymbolPath(exchange: string, symbol: string): string {
   return `${ROUTES.markets}/${encodeURIComponent(exchange || 'hyperliquid')}/${encodeURIComponent(symbol)}`

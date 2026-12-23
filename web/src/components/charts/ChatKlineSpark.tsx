@@ -76,7 +76,7 @@ export function ChatKlineSpark({
 
   return (
     <div className="ai-chat-kline">
-      <div className="ai-chat-kline-label">{symbol || 'Chart'}</div>
+      {symbol ? <div className="ai-chat-kline-label">{symbol}</div> : null}
       <div ref={ref} style={{ width: '100%', height }} />
     </div>
   )

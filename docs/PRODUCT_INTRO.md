@@ -5,7 +5,7 @@
 
 ## 一句话
 
-**Strand 是开源、自托管的 AI 交易终端：Autopilot 按你的策略规则由 AI 自动交易，Trade 让你先规划再下单；状态可跟进你日常用的社交工具——密钥与资金始终在你自己的机器上。**
+**Strand 是开源、自托管的 AI 交易终端：Autopilot 按你的策略规则由 AI 自动交易，Trade 让你并排对比交易计划；状态可跟进你日常用的社交工具——密钥与资金始终在你自己的机器上。**
 
 品牌主张：**会交易的智能，但控制权在你手里。**
 
@@ -37,7 +37,7 @@ Strand 把「看市场 → 做决策 → 下单执行 → 风控复盘 → 社�
 | 多模型 API Key 难管 | 统一在「设置 → 模型」管理 BYOK（自带 Key），支持 DeepSeek / OpenAI / Claude / Qwen / Gemini / Grok / Kimi / MiniMax |
 | AI「自信过头」乱开仓 | 置信度阈值、仓位/杠杆上限、日亏/回撤硬闸、Safe Mode |
 | 半配置就上线亏钱 | 启动前 Preflight：AI Key、交易所余额、交易授权未就绪则拒绝启动 |
-| 有时想自己拍板 | Trade：人机共策，审阅计划后再下单；Markets / Portfolio 可 Chart-to-order |
+| 有时想自己拍板 | Trade：人机共策，对比并审阅计划；Markets / Portfolio 可用 Chart-to-order 把思路交给 Autopilot |
 | 跑了不知道赚没赚净 | Portfolio（资产）权益曲线、费用、持仓与决策可追溯 |
 | 人不在控制台就失联 | 消息通道推送硬闸 / Safe Mode / 崩溃告警；Telegram `/status` 可查运行中 Autopilot |
 | 团队已在飞书/钉钉/企微协作 | Messaging 多平台绑定 + 对话 Agent（Claude Code / Codex 等），私有化触达 |
@@ -84,7 +84,7 @@ Strand 把「看市场 → 做决策 → 下单执行 → 风控复盘 → 社�
 ```
 注册登录 → Markets 看行情 → Autopilot 配 AI API Key / 交易所 → Preflight 绿灯启动
     ├─ Portfolio：盯权益、持仓、硬风控与决策日志
-    └─ Trade：选市场 → 对比下单计划 → 确认执行
+    └─ Trade：选市场 → 对比下单计划 → 审阅（实盘执行走 Autopilot）
 可选：Strategy 调硬闸 · Chat 问行情 · Leaderboard 对比
       · Settings → Messaging 绑 IM / Agent · Telegram 告警
 ```
@@ -126,13 +126,13 @@ Strand：自托管 AI 交易终端。按策略规则自动交易，也能先规�
 
 ### 60 秒口播版
 
-很多人想用 AI 交易，但怕两件事：钱被托管、机器人是黑盒。Strand（牵发）是你自己跑的开源终端：Autopilot 按策略规则选标的、由 AI 读 K 线决策，校验后自动开平仓；想自己拍板就用 Trade 对比计划再下单。AI 分析费和交易保证金分开，日亏回撤有硬闸。Telegram、飞书、钉钉等可收告警，Web Chat 只读问行情——交易仍在你的机器上执行。适合愿意自托管、要可控自动交易的人——不是承诺暴利，是把决策、执行和风控放回你手里。
+很多人想用 AI 交易，但怕两件事：钱被托管、机器人是黑盒。Strand（牵发）是你自己跑的开源终端：Autopilot 按策略规则选标的、由 AI 读 K 线决策，校验后自动开平仓；想自己拍板就用 Trade 对比、审阅计划。AI 分析费和交易保证金分开，日亏回撤有硬闸。Telegram、飞书、钉钉等可收告警，Web Chat 只读问行情——交易仍在你的机器上执行。适合愿意自托管、要可控自动交易的人——不是承诺暴利，是把决策、执行和风控放回你手里。
 
 ### 差异化三句
 
 1. 不是托管跟单，是自托管执行；状态可跟进社交工具。
 2. 不是纯 Prompt 瞎下单，是策略规则 + 校验 + 硬风控。
-3. 不是只能全自动：Autopilot 与 Trade 同一套账户体系；Chat 只读，下单走 Trade。
+3. 不是只能全自动：Autopilot 与 Trade 同一套账户体系；Chat 只读，Trade 做规划，实盘下单走 Autopilot。
 
 ### 英文一句话（可选）
 

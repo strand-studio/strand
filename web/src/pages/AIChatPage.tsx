@@ -1,20 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import useSWR from 'swr'
 import { api } from '../lib/api'
 import {
   listChatTools,
   streamChat,
   testChatTool,
+  type ChatMarketContextPayload,
+  type ChatMarketContextRef,
   type ChatMessage,
   type ChatToolDef,
 } from '../lib/api/chat'
 import type { ChatSessionRow } from '../lib/api/chatSessions'
 import { ChatKlineSpark } from '../components/charts/ChatKlineSpark'
+import { ChatContextCard } from '../components/chat/ChatContextCard'
 import { ChatMarkdown } from '../components/chat/ChatMarkdown'
+import { confirmToast } from '../lib/notify'
 import { useLanguage } from '../contexts/LanguageContext'
 import { t } from '../i18n/translations'
-import { ROUTES } from '../router/paths'
+import {
+  buildMarketSymbolPath,
+  buildTradePath,
+  ROUTES,
+} from '../router/paths'
 import { pickPreferredModel, selectableResources } from '../lib/preferredModel'
 import { isBYOKModel } from '../lib/launch/resolve'
 import './AIChatPage.css'
@@ -28,8 +36,72 @@ type Bubble =
       symbol: string
       bars: Array<{ openTime?: number; time?: number; close?: number | string }>
     }
+  | { kind: 'context'; ctx: ChatMarketContextPayload }
 
 const LAST_SESSION_KEY = 'strand.chat.last_session'
+const CONTEXT_INTERVALS = ['15m', '1h', '4h', '1d'] as const
+
+/** Turn a get_klines tool result into a chart bubble (live or restored). */
+function klineChartBubble(raw: unknown): Bubble | null {
+  const payload =
+    typeof raw === 'string'
+      ? (() => {
+          try {
+            return JSON.parse(raw)
+          } catch {
+            return null
+          }
+        })()
+      : raw
+  const obj = payload as {
+    candles?: unknown[]
+    klines?: unknown[]
+    symbol?: string
+  } | null
+  const list = Array.isArray(payload)
+    ? payload
+    : Array.isArray(obj?.candles)
+      ? obj!.candles!
+      : Array.isArray(obj?.klines)
+        ? obj!.klines!
+        : []
+  if (list.length < 2) return null
+  return {
+    kind: 'chart',
+    symbol: String(obj?.symbol || 'Chart'),
+    bars: list as Array<{ openTime?: number; time?: number; close?: number }>,
+  }
+}
+
+function parseContext(raw: string): ChatMarketContextPayload | null {
+  try {
+    const v = JSON.parse(raw) as ChatMarketContextPayload
+    return v && v.symbol ? v : null
+  } catch {
+    return null
+  }
+}
+
+function dayBucket(iso?: string): 'today' | 'yesterday' | 'earlier' {
+  if (!iso) return 'earlier'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return 'earlier'
+  const start = new Date()
+  start.setHours(0, 0, 0, 0)
+  if (d >= start) return 'today'
+  start.setDate(start.getDate() - 1)
+  return d >= start ? 'yesterday' : 'earlier'
+}
+
+function shortTime(iso?: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const today = dayBucket(iso) === 'today'
+  return today
+    ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString([], { month: 'short', day: 'numeric' })
+}
 
 export function AIChatPage() {
   const { language } = useLanguage()
@@ -56,9 +128,14 @@ export function AIChatPage() {
   const [sessionQuery, setSessionQuery] = useState('')
   const [renamingId, setRenamingId] = useState('')
   const [renameDraft, setRenameDraft] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [marketContext, setMarketContext] = useState<
+    (ChatMarketContextRef & { interval: string }) | null
+  >(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const abortRef = useRef<AbortController | null>(null)
   const sessionLoadGen = useRef(0)
+  const stopRequested = useRef(false)
   const sessionIdRef = useRef(sessionId)
   /** Skip one GET reload after creating a session mid-send (avoids wiping the live turn). */
   const suppressSessionLoad = useRef<string | null>(null)
@@ -81,6 +158,34 @@ export function AIChatPage() {
     void refreshSessions()
   }, [])
 
+  // Markets / Trade deep links: ?symbol=&exchange=&interval= and/or ?q= open a
+  // fresh chat with a drafted question and live klines attached to each turn.
+  useEffect(() => {
+    const q = searchParams.get('q')?.trim() || ''
+    const symbol = searchParams.get('symbol')?.trim() || ''
+    const exchange = searchParams.get('exchange')?.trim() || ''
+    const interval = searchParams.get('interval')?.trim() || '1h'
+    if (!q && !symbol) return
+    abortRef.current?.abort()
+    sessionLoadGen.current += 1
+    sessionIdRef.current = ''
+    setSessionId('')
+    setBubbles([])
+    setMarketContext(
+      symbol
+        ? { symbol, exchange: exchange || 'hyperliquid', interval }
+        : null
+    )
+    setInput(
+      q ||
+        t('aiChatSymbolDraft', language, {
+          symbol,
+          exchange: exchange || 'Hyperliquid',
+        })
+    )
+    setSearchParams(new URLSearchParams(), { replace: true })
+  }, [searchParams, setSearchParams, language])
+
   useEffect(() => {
     const handle = window.setTimeout(() => {
       void refreshSessions(sessionQuery)
@@ -94,6 +199,9 @@ export function AIChatPage() {
 
   useEffect(() => {
     if (!sessionId) {
+      // Cancel a restore still in flight (e.g. a deep link cleared the session
+      // right after mount) so it cannot overwrite the fresh context.
+      sessionLoadGen.current += 1
       localStorage.removeItem(LAST_SESSION_KEY)
       return
     }
@@ -111,13 +219,26 @@ export function AIChatPage() {
         const data = await api.getChatSession(sessionId)
         if (gen !== sessionLoadGen.current) return
         const restored: Bubble[] = []
+        let lastContext: ChatMarketContextPayload | null = null
         for (const m of data.messages || []) {
           const role = String(m.role || '').toLowerCase()
           if (role === 'tool') {
+            if (m.tool_name === 'market_context') {
+              const ctx = parseContext(m.content || '')
+              if (ctx) {
+                restored.push({ kind: 'context', ctx })
+                lastContext = ctx
+              }
+              continue
+            }
             restored.push({
               kind: 'tool',
               label: `tool · ${m.tool_name || 'tool'}`,
             })
+            if (m.tool_name === 'get_klines') {
+              const chart = klineChartBubble(m.content)
+              if (chart) restored.push(chart)
+            }
             continue
           }
           if (role !== 'user' && role !== 'assistant') continue
@@ -128,6 +249,15 @@ export function AIChatPage() {
           })
         }
         setBubbles(restored)
+        setMarketContext(
+          lastContext
+            ? {
+                symbol: lastContext.symbol,
+                exchange: lastContext.exchange,
+                interval: lastContext.interval || '1h',
+              }
+            : null
+        )
         if (data.session.model_id) setModelId(data.session.model_id)
       } catch {
         if (gen !== sessionLoadGen.current) return
@@ -237,9 +367,34 @@ export function AIChatPage() {
           model_id: modelId || undefined,
           tools_enabled: toolsEnabled,
           session_id: activeSession || undefined,
+          market_context: marketContext || undefined,
         },
         controller.signal,
         (event) => {
+          if (event.type === 'context') {
+            const ctx = event.data as unknown as ChatMarketContextPayload
+            if (!ctx.announce) return
+            // Show the attached chart above the pending assistant reply.
+            setBubbles((prev) => [
+              ...prev.slice(0, -1),
+              { kind: 'context', ctx },
+              ...prev.slice(-1),
+            ])
+            return
+          }
+          if (event.type === 'context_error') {
+            setBubbles((prev) => [
+              ...prev.slice(0, -1),
+              {
+                kind: 'tool',
+                label: t('aiChatContextFailed', language, {
+                  message: String(event.data.message || ''),
+                }),
+              },
+              ...prev.slice(-1),
+            ])
+            return
+          }
           if (event.type === 'tool_start') {
             const name = String(event.data.name || 'tool')
             setBubbles((prev) => [
@@ -252,42 +407,12 @@ export function AIChatPage() {
           if (event.type === 'tool_result') {
             const name = String(event.data.name || '')
             if (name === 'get_klines') {
-              const raw = event.data.result
-              const payload =
-                typeof raw === 'string'
-                  ? (() => {
-                      try {
-                        return JSON.parse(raw)
-                      } catch {
-                        return null
-                      }
-                    })()
-                  : raw
-              const obj = payload as {
-                candles?: unknown[]
-                klines?: unknown[]
-                symbol?: string
-              } | null
-              const list = Array.isArray(payload)
-                ? payload
-                : Array.isArray(obj?.candles)
-                  ? obj!.candles!
-                  : Array.isArray(obj?.klines)
-                    ? obj!.klines!
-                    : []
-              const symbol = String(obj?.symbol || 'Chart')
-              if (list.length >= 2) {
+              const chart = klineChartBubble(event.data.result)
+              if (chart) {
                 setBubbles((prev) => [
-                  ...prev,
-                  {
-                    kind: 'chart',
-                    symbol,
-                    bars: list as Array<{
-                      openTime?: number
-                      time?: number
-                      close?: number | string
-                    }>,
-                  },
+                  ...prev.slice(0, -1),
+                  chart,
+                  ...prev.slice(-1),
                 ])
               }
             }
@@ -347,7 +472,25 @@ export function AIChatPage() {
         })
       }
     } catch (err) {
-      if ((err as Error).name === 'AbortError') return
+      if ((err as Error).name === 'AbortError') {
+        if (stopRequested.current) {
+          stopRequested.current = false
+          setBubbles((prev) => {
+            const next = [...prev]
+            const last = next[next.length - 1]
+            if (last?.kind === 'message' && last.role === 'assistant') {
+              next[next.length - 1] = {
+                ...last,
+                content: last.content
+                  ? `${last.content}\n\n_${t('aiChatStopped', language)}_`
+                  : t('aiChatStopped', language),
+              }
+            }
+            return next
+          })
+        }
+        return
+      }
       setBubbles((prev) => [
         ...prev,
         {
@@ -357,6 +500,7 @@ export function AIChatPage() {
       ])
     } finally {
       setSending(false)
+      void refreshSessions()
     }
   }
 
@@ -395,9 +539,62 @@ export function AIChatPage() {
     sessionIdRef.current = ''
     setSessionId('')
     setBubbles([])
+    setMarketContext(null)
     setShowTest(false)
     setTestResult('')
     localStorage.removeItem(LAST_SESSION_KEY)
+  }
+
+  function stopStreaming() {
+    if (!sending) return
+    stopRequested.current = true
+    abortRef.current?.abort()
+  }
+
+  function changeModel(id: string) {
+    setModelId(id)
+    const sid = sessionIdRef.current
+    if (sid) void api.updateChatSession(sid, { model_id: id }).catch(() => {})
+  }
+
+  async function removeSession(s: ChatSessionRow) {
+    const ok = await confirmToast(t('aiChatDeleteConfirm', language), {
+      title: s.title || t('aiChatDefaultTitle', language),
+      okText: t('aiChatDelete', language),
+    })
+    if (!ok) return
+    await api.deleteChatSession(s.id)
+    if (sessionIdRef.current === s.id) startNewSession()
+    await refreshSessions()
+  }
+
+  async function commitRename(id: string) {
+    const title = renameDraft.trim()
+    setRenamingId('')
+    if (!title) return
+    await api.renameChatSession(id, title)
+    await refreshSessions()
+  }
+
+  const sessionGroups = useMemo(() => {
+    const groups: Array<{
+      key: 'today' | 'yesterday' | 'earlier'
+      rows: ChatSessionRow[]
+    }> = [
+      { key: 'today', rows: [] },
+      { key: 'yesterday', rows: [] },
+      { key: 'earlier', rows: [] },
+    ]
+    for (const s of sessions) {
+      groups.find((g) => g.key === dayBucket(s.updated_at))!.rows.push(s)
+    }
+    return groups.filter((g) => g.rows.length > 0)
+  }, [sessions])
+
+  const groupLabel = {
+    today: t('aiChatGroupToday', language),
+    yesterday: t('aiChatGroupYesterday', language),
+    earlier: t('aiChatGroupEarlier', language),
   }
 
   return (
@@ -445,70 +642,106 @@ export function AIChatPage() {
               <button type="button" onClick={startNewSession}>
                 {t('aiChatNewSession', language)}
               </button>
-              {sessions.map((s) => (
-                <div
-                  key={s.id}
-                  className={
-                    s.id === sessionId
-                      ? 'ai-chat-session is-active'
-                      : 'ai-chat-session'
-                  }
-                >
-                  {renamingId === s.id ? (
-                    <form
-                      className="ai-chat-session-rename"
-                      onSubmit={(e) => {
-                        e.preventDefault()
-                        void (async () => {
-                          const title = renameDraft.trim()
-                          if (!title) return
-                          await api.renameChatSession(s.id, title)
-                          setRenamingId('')
-                          await refreshSessions()
-                        })()
-                      }}
+              {sessions.length === 0 ? (
+                <p className="ai-chat-session-empty">
+                  {sessionQuery.trim()
+                    ? t('aiChatNoMatch', language, { q: sessionQuery.trim() })
+                    : t('aiChatNoSessions', language)}
+                </p>
+              ) : null}
+              {sessionGroups.map((g) => (
+                <div key={g.key} className="ai-chat-session-group">
+                  <div className="ai-chat-session-group-label">
+                    {groupLabel[g.key]}
+                  </div>
+                  {g.rows.map((s) => (
+                    <div
+                      key={s.id}
+                      className={
+                        s.id === sessionId
+                          ? 'ai-chat-session is-active'
+                          : 'ai-chat-session'
+                      }
                     >
-                      <input
-                        value={renameDraft}
-                        onChange={(e) => setRenameDraft(e.target.value)}
-                        autoFocus
-                      />
-                      <button type="submit">
-                        {t('save', language)}
-                      </button>
-                    </form>
-                  ) : (
-                    <button
-                      type="button"
-                      className="ai-chat-session-main"
-                      onClick={() => openSession(s.id)}
-                      onDoubleClick={() => {
-                        setRenamingId(s.id)
-                        setRenameDraft(s.title || '')
-                      }}
-                      title={t('aiChatRenameHint', language)}
-                    >
-                      <span>
-                        {s.title || t('aiChatDefaultTitle', language)}
-                      </span>
-                    </button>
-                  )}
-                  <small
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      void (async () => {
-                        await api.deleteChatSession(s.id)
-                        if (sessionId === s.id) {
-                          setSessionId('')
-                          setBubbles([])
-                          localStorage.removeItem(LAST_SESSION_KEY)
-                        }
-                        await refreshSessions()
-                      })()
-                    }}
-                  >
-                    ×
-                  </small>
+                      {renamingId === s.id ? (
+                        <form
+                          className="ai-chat-session-rename"
+                          onSubmit={(e) => {
+                            e.preventDefault()
+                            void commitRename(s.id)
+                          }}
+                        >
+                          <input
+                            value={renameDraft}
+                            onChange={(e) => setRenameDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') setRenamingId('')
+                            }}
+                            autoFocus
+                          />
+                          <button type="submit">{t('save', language)}</button>
+                        </form>
+                      ) : (
+                        <button
+                          type="button"
+                          className="ai-chat-session-main"
+                          onClick={() => openSession(s.id)}
+                          onDoubleClick={() => {
+                            setRenamingId(s.id)
+                            setRenameDraft(s.title || '')
+                          }}
+                          title={t('aiChatRenameHint', language)}
+                        >
+                          <span className="ai-chat-session-title">
+                            {s.title || t('aiChatDefaultTitle', language)}
+                          </span>
+                          {s.preview ? (
+                            <span className="ai-chat-session-preview">
+                              {s.preview}
+                            </span>
+                          ) : null}
+                          <span className="ai-chat-session-meta">
+                            {s.context_symbol ? (
+                              <span className="ai-chat-session-ctx">
+                                {s.context_symbol}
+                              </span>
+                            ) : null}
+                            {s.message_count ? (
+                              <span>
+                                {t('aiChatMessagesCount', language, {
+                                  n: s.message_count,
+                                })}
+                              </span>
+                            ) : null}
+                            <span>{shortTime(s.updated_at)}</span>
+                          </span>
+                        </button>
+                      )}
+                      {renamingId !== s.id ? (
+                        <div className="ai-chat-session-actions">
+                          <button
+                            type="button"
+                            aria-label={t('aiChatRename', language)}
+                            title={t('aiChatRename', language)}
+                            onClick={() => {
+                              setRenamingId(s.id)
+                              setRenameDraft(s.title || '')
+                            }}
+                          >
+                            ✎
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={t('aiChatDelete', language)}
+                            title={t('aiChatDelete', language)}
+                            onClick={() => void removeSession(s)}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  ))}
                 </div>
               ))}
             </div>
@@ -585,7 +818,7 @@ export function AIChatPage() {
           <div className="ai-chat-toolbar">
             <select
               value={modelId}
-              onChange={(e) => setModelId(e.target.value)}
+              onChange={(e) => changeModel(e.target.value)}
               aria-label="AI model"
             >
               {enabledModels.length === 0 ? (
@@ -607,16 +840,23 @@ export function AIChatPage() {
                 />
                 {t('aiChatTools', language)}
               </label>
-              <button
-                type="button"
-                className="ai-chat-tool-btn"
-                onClick={() => {
-                  setBubbles([])
-                  closeToolTest()
-                }}
-              >
-                {t('aiChatClear', language)}
-              </button>
+              {sending ? (
+                <button
+                  type="button"
+                  className="ai-chat-tool-btn is-stop"
+                  onClick={stopStreaming}
+                >
+                  {t('aiChatStop', language)}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="ai-chat-tool-btn"
+                  onClick={startNewSession}
+                >
+                  {t('aiChatNewSession', language)}
+                </button>
+              )}
             </div>
           </div>
 
@@ -635,9 +875,16 @@ export function AIChatPage() {
                     </div>
                   )
                 }
+                if (b.kind === 'context') {
+                  return (
+                    <div key={`x-${i}`} className="ai-chat-bubble assistant">
+                      <ChatContextCard ctx={b.ctx} />
+                    </div>
+                  )
+                }
                 if (b.kind === 'chart') {
                   return (
-                    <div key={`c-${i}`} className="ai-chat-bubble assistant">
+                    <div key={`c-${i}`} className="ai-chat-bubble assistant ai-chat-chart-bubble">
                       <ChatKlineSpark symbol={b.symbol} bars={b.bars} />
                     </div>
                   )
@@ -664,6 +911,67 @@ export function AIChatPage() {
             )}
             <div ref={bottomRef} />
           </div>
+
+          {marketContext && (
+            <div className="ai-chat-context">
+              <span className="ai-chat-section-label">
+                {t('aiChatContext', language)}
+              </span>
+              <span className="ai-chat-context-symbol">
+                {marketContext.symbol} · {marketContext.exchange}
+              </span>
+              <span
+                className="ai-chat-context-attached"
+                title={t('aiChatContextHint', language, {
+                  symbol: marketContext.symbol,
+                  interval: marketContext.interval,
+                })}
+              >
+                {t('aiChatContextAttached', language)}
+              </span>
+              <span className="ai-chat-context-intervals">
+                {CONTEXT_INTERVALS.map((iv) => (
+                  <button
+                    key={iv}
+                    type="button"
+                    className={iv === marketContext.interval ? 'is-active' : ''}
+                    onClick={() =>
+                      setMarketContext((cur) =>
+                        cur ? { ...cur, interval: iv } : cur
+                      )
+                    }
+                    disabled={sending}
+                  >
+                    {iv}
+                  </button>
+                ))}
+              </span>
+              <Link
+                to={buildMarketSymbolPath(
+                  marketContext.exchange,
+                  marketContext.symbol
+                )}
+              >
+                {t('aiChatOpenChart', language)}
+              </Link>
+              <Link
+                to={buildTradePath({
+                  symbol: marketContext.symbol,
+                  venue: marketContext.exchange,
+                })}
+              >
+                {t('aiChatOpenTrade', language)} →
+              </Link>
+              <button
+                type="button"
+                className="ai-chat-context-detach"
+                onClick={() => setMarketContext(null)}
+                disabled={sending}
+              >
+                {t('aiChatContextDetach', language)}
+              </button>
+            </div>
+          )}
 
           <form
             className="ai-chat-composer"

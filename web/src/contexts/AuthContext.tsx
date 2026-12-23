@@ -260,9 +260,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  // NOTE: in-browser password reset was removed. Recovery now runs as a local
-  // CLI command on the server (`strand reset-password`), so it cannot be triggered
-  // remotely. The reset-password page shows the operator how to run it.
+  // Password recovery: POST /api/password/forgot writes a one-time code to the
+  // Strand server log. Complete it on /reset-password, or run
+  // `strand reset-password --email …` on the machine that hosts Strand.
 
   const logout = () => {
     const savedToken = localStorage.getItem('auth_token')
