@@ -21,6 +21,7 @@ import type {
   TraderInfo,
 } from '../types'
 import { useLanguage } from '../contexts/LanguageContext'
+import { useNetwork } from '../contexts/NetworkContext'
 import { t } from '../i18n/translations'
 import { AnimatePresence, motion } from 'framer-motion'
 import useSWR from 'swr'
@@ -229,6 +230,7 @@ function WelcomeRoute() {
 
 function DashboardRoute() {
   const { user, token } = useAuth()
+  const { isTestnet } = useNetwork()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const selectedTraderSlug = searchParams.get('trader') || undefined
@@ -245,7 +247,7 @@ function DashboardRoute() {
     setDecisionsPollOff(false)
   }, [selectedTraderId])
 
-  const { data: traders } = useSWR<TraderInfo[]>(
+  const { data: allTraders } = useSWR<TraderInfo[]>(
     user && token ? 'traders-dashboard' : null,
     () => api.getTraders(true),
     {
@@ -254,8 +256,24 @@ function DashboardRoute() {
     }
   )
 
+  const { data: dashboardExchanges } = useSWR(
+    user && token ? 'exchanges-dashboard' : null,
+    () => api.getExchangeConfigs(),
+    {
+      revalidateOnFocus: false,
+      shouldRetryOnError: false,
+    }
+  )
+
+  const traders = allTraders?.filter((tr) => {
+    const ex = dashboardExchanges?.find((e) => e.id === tr.exchange_id)
+    if (!ex) return !isTestnet
+    return Boolean(ex.testnet) === isTestnet
+  })
+
   useEffect(() => {
     if (!traders || traders.length === 0) {
+      if (selectedTraderId) setSelectedTraderId(undefined)
       return
     }
 
@@ -268,7 +286,7 @@ function DashboardRoute() {
       return
     }
 
-    if (!selectedTraderId) {
+    if (!selectedTraderId || !traders.some((tr) => tr.trader_id === selectedTraderId)) {
       setSelectedTraderId(traders[0].trader_id)
     }
   }, [selectedTraderId, selectedTraderSlug, traders])

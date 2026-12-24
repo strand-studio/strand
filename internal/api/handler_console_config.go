@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"strand/internal/mcp"
 	"strand/internal/store"
 
 	"github.com/gin-gonic/gin"
@@ -97,16 +98,22 @@ func (s *Service) consoleSupportedModels(c *gin.Context) {
 	// Template ids MUST equal provider names. The web modal selects by id and
 	// matches configured rows by id/provider; empty ids made every open look
 	// like a brand-new account.
-	writeJSON(c, http.StatusOK, []gin.H{
-		{"id": "deepseek", "name": "DeepSeek", "provider": "deepseek", "enabled": false, "type": "ai"},
-		{"id": "openai", "name": "OpenAI", "provider": "openai", "enabled": false, "type": "ai"},
-		{"id": "qwen", "name": "Qwen", "provider": "qwen", "enabled": false, "type": "ai"},
-		{"id": "claude", "name": "Claude", "provider": "claude", "enabled": false, "type": "ai"},
-		{"id": "gemini", "name": "Gemini", "provider": "gemini", "enabled": false, "type": "ai"},
-		{"id": "grok", "name": "Grok", "provider": "grok", "enabled": false, "type": "ai"},
-		{"id": "kimi", "name": "Kimi", "provider": "kimi", "enabled": false, "type": "ai"},
-		{"id": "minimax", "name": "MiniMax", "provider": "minimax", "enabled": false, "type": "ai"},
-	})
+	// default_base_url / default_model come from mcp.ResolveEndpoint so the
+	// form placeholders always match what the server actually calls.
+	providers := []struct{ id, name string }{
+		{"deepseek", "DeepSeek"}, {"openai", "OpenAI"}, {"qwen", "Qwen"},
+		{"claude", "Claude"}, {"gemini", "Gemini"}, {"grok", "Grok"},
+		{"kimi", "Kimi"}, {"minimax", "MiniMax"},
+	}
+	out := make([]gin.H, 0, len(providers))
+	for _, p := range providers {
+		baseURL, model := mcp.ResolveEndpoint(p.id, "", "")
+		out = append(out, gin.H{
+			"id": p.id, "name": p.name, "provider": p.id, "enabled": false, "type": "ai",
+			"default_base_url": baseURL, "default_model": model,
+		})
+	}
+	writeJSON(c, http.StatusOK, out)
 }
 
 type updateModelsBody struct {
@@ -182,7 +189,11 @@ func (s *Service) consoleTestModel(c *gin.Context) {
 		}
 	}
 	if err != nil {
-		writeJSON(c, http.StatusBadRequest, gin.H{"ok": false, "error": err.Error(), "latency_ms": latency})
+		code := classifyAIError(err.Error())
+		writeJSON(c, http.StatusBadRequest, gin.H{
+			"ok": false, "error": err.Error(), "latency_ms": latency,
+			"error_code": code, "hint": aiErrorHint(code),
+		})
 		return
 	}
 	writeJSON(c, http.StatusOK, gin.H{"ok": true, "latency_ms": latency})
@@ -450,7 +461,11 @@ func (s *Service) consoleTestExchange(c *gin.Context) {
 		_ = st.Resources().RecordTest(userID, store.ResourceKindExchange, body.ExchangeID, err == nil, latency, errMsg)
 	}
 	if err != nil {
-		writeJSON(c, http.StatusBadRequest, gin.H{"ok": false, "error": err.Error(), "latency_ms": latency})
+		code := classifyExchangeError(err.Error())
+		writeJSON(c, http.StatusBadRequest, gin.H{
+			"ok": false, "error": err.Error(), "latency_ms": latency,
+			"error_code": code, "hint": exchangeErrorHint(code),
+		})
 		return
 	}
 	writeJSON(c, http.StatusOK, gin.H{"ok": true, "latency_ms": latency})

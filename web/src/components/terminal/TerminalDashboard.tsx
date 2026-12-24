@@ -23,6 +23,7 @@ import { DecisionDetailDrawer } from './DecisionDetailDrawer'
 import { PositionReplayModal } from './PositionReplayModal'
 import { RuntimeTuner } from './RuntimeTuner'
 import { FailureAttributionPanel } from './FailureAttributionPanel'
+import { PortfolioAlerts } from './PortfolioAlerts'
 import { EquityChart } from '../charts/EquityChart'
 import { ChartToOrderPanel } from '../charts/ChartToOrderPanel'
 import { RiskRadar } from './RiskRadar'
@@ -485,6 +486,13 @@ export function TerminalDashboard({
       className="strand-terminal strand-dashboard"
       style={{ minHeight: '100vh', padding: 0 }}
     >
+      <PortfolioAlerts
+        language={language}
+        trader={selectedTrader}
+        status={status}
+        exchangeState={exchangeState}
+        exchangeId={exchangeId}
+      />
       {/* discreet showcase toggle (Shift+D also works) */}
       <button
         type="button"

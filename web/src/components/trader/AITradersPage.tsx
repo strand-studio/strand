@@ -3,6 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router'
 import useSWR from 'swr'
 import { api } from '../../lib/api'
 import { ApiError } from '../../lib/httpClient'
+import {
+  AttributedError,
+  formatAttributedError,
+} from '../../lib/errorAttribution'
 import { ROUTES, buildResourcesConfigurePath } from '../../router/paths'
 import type {
   TraderInfo,
@@ -12,6 +16,7 @@ import type {
   ExchangeAccountState,
 } from '../../types'
 import { useLanguage } from '../../contexts/LanguageContext'
+import { useNetwork } from '../../contexts/NetworkContext'
 import { t } from '../../i18n/translations'
 import { useAuth } from '../../contexts/AuthContext'
 import { TraderConfigModal } from './TraderConfigModal'
@@ -41,6 +46,7 @@ interface AITradersPageProps {
 
 export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
   const { language } = useLanguage()
+  const { isTestnet } = useNetwork()
   const { user, token } = useAuth()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -143,11 +149,17 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
   }
 
   const {
-    data: traders,
+    data: allTraders,
     mutate: mutateTraders,
     isLoading: isTradersLoading,
   } = useSWR<TraderInfo[]>(user && token ? 'traders' : null, api.getTraders, {
     refreshInterval: 5000,
+  })
+
+  const traders = allTraders?.filter((tr) => {
+    const ex = allExchanges?.find((e) => e.id === tr.exchange_id)
+    if (!ex) return !isTestnet
+    return Boolean(ex.testnet) === isTestnet
   })
 
   useEffect(() => {
@@ -165,6 +177,7 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
 
   const configuredExchanges =
     allExchanges?.filter((e) => {
+      if (Boolean(e.testnet) !== isTestnet) return false
       if (e.id === 'aster') {
         return e.asterUser && e.asterUser.trim() !== ''
       }
@@ -186,7 +199,7 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
   )
   const enabledExchanges = selectableResources(
     allExchanges?.filter((e) => {
-      if (!e.enabled) return false
+      if (!e.enabled || Boolean(e.testnet) !== isTestnet) return false
       if (e.id === 'aster') {
         return (
           e.asterUser &&
@@ -356,6 +369,24 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
           }
           return
         }
+        // Start failures carry error_code / hint (bad key, IP, margin…):
+        // show the concrete cause and fix instead of the generic cover.
+        const code = error.errorData?.error_code as string | undefined
+        if (code) {
+          toast.error(
+            formatAttributedError(
+              new AttributedError(
+                error.message,
+                code,
+                error.errorData?.hint as string | undefined
+              ),
+              language,
+              t('operationFailed', language)
+            ),
+            { style: { whiteSpace: 'pre-line' } }
+          )
+          return
+        }
         const keyed =
           error.errorKey && t(error.errorKey, language) !== error.errorKey
             ? t(error.errorKey, language)
@@ -368,6 +399,27 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
         return
       }
       toast.error(t('operationFailed', language))
+    }
+  }
+
+  const handleEditLeaderboardName = async (trader: TraderInfo) => {
+    const alias = window.prompt(
+      language === 'zh'
+        ? '排行榜显示名。留空则用交易员名称。输入 - 表示匿名。'
+        : 'Leaderboard name. Leave blank to use the trader name. Enter - to stay anonymous.',
+      trader.leaderboard_anonymous ? '-' : trader.leaderboard_alias || ''
+    )
+    if (alias == null) return
+    const anonymous = alias.trim() === '-'
+    try {
+      await api.updateLeaderboardIdentity(trader.trader_id, {
+        leaderboard_alias: anonymous ? '' : alias.trim(),
+        leaderboard_anonymous: anonymous,
+      })
+      toast.success(language === 'zh' ? '排行榜名称已更新' : 'Leaderboard name updated')
+      await mutateTraders()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('operationFailed', language))
     }
   }
 
@@ -644,6 +696,7 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
                 onEditTrader={handleEditTrader}
                 onToggleTrader={handleToggleTrader}
                 onToggleCompetition={handleToggleCompetition}
+                onEditLeaderboardName={handleEditLeaderboardName}
                 onDeleteTrader={handleDeleteTrader}
                 onToggleTraderAddress={toggleTraderAddressVisibility}
                 onCopyAddress={handleCopyAddress}

@@ -32,7 +32,8 @@ const (
 	DefaultKimiBaseURL = "https://api.moonshot.cn/v1"
 	DefaultKimiModel   = "kimi-k3"
 
-	DefaultClaudeModel = "claude-sonnet-5-5"
+	DefaultClaudeBaseURL = "https://api.anthropic.com/v1"
+	DefaultClaudeModel   = "claude-sonnet-5-5"
 
 	DefaultMiniMaxBaseURL = "https://api.minimax.io/v1"
 	DefaultMiniMaxModel   = "MiniMax-M2.7"
@@ -93,10 +94,12 @@ func ResolveEndpoint(provider, customURL, customModel string) (baseURL, model st
 			model = DefaultMiniMaxModel
 		}
 	case ProviderClaude:
+		if baseURL == "" {
+			baseURL = DefaultClaudeBaseURL
+		}
 		if model == "" {
 			model = DefaultClaudeModel
 		}
-		// Claude keeps its own default base URL when custom URL is empty.
 	default:
 		if baseURL == "" {
 			baseURL = DefaultDeepSeekBaseURL

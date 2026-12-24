@@ -3,6 +3,8 @@ package trader
 import (
 	"fmt"
 	"time"
+
+	"strand/internal/store"
 )
 
 const (
@@ -41,9 +43,31 @@ func (at *AutoTrader) notifyAlertThrottled(key, text string) {
 	}
 }
 
-// PauseTrading blocks new Autopilot risk-taking for duration.
+// recordRiskEvent persists a gate transition for the Strategy history view.
+// Best effort: storage errors are logged and never block trading.
+func (at *AutoTrader) recordRiskEvent(kind, reason string) {
+	if at == nil || at.store == nil || at.id == "" {
+		return
+	}
+	if err := at.store.RiskEvents().Record(&store.RiskEvent{
+		UserID:     at.userID,
+		TraderID:   at.id,
+		TraderName: at.name,
+		StrategyID: at.config.StrategyID,
+		Kind:       kind,
+		Reason:     reason,
+	}); err != nil {
+		at.logWarnf("⚠ Failed to record risk event: %v", err)
+	}
+}
+
+// PauseTrading blocks new Autopilot risk-taking for duration (manual pause).
 // Existing positions stay open; the loop keeps running.
 func (at *AutoTrader) PauseTrading(duration time.Duration, reason string) time.Time {
+	return at.pauseTrading(duration, reason, store.RiskEventManualPause)
+}
+
+func (at *AutoTrader) pauseTrading(duration time.Duration, reason, kind string) time.Time {
 	if at == nil {
 		return time.Time{}
 	}
@@ -62,6 +86,7 @@ func (at *AutoTrader) PauseTrading(duration time.Duration, reason string) time.T
 		at.name, until.Format(time.RFC3339), reason,
 	))
 	at.logWarnf("⏸ Trading paused until %s — %s", until.Format(time.RFC3339), reason)
+	at.recordRiskEvent(kind, reason)
 	return until
 }
 
@@ -70,6 +95,7 @@ func (at *AutoTrader) ResumeTrading() {
 	if at == nil {
 		return
 	}
+	wasPaused := time.Now().Before(at.stopUntil) || at.isSafeMode()
 	at.stopUntil = time.Time{}
 	at.pauseReason = ""
 	at.runtimeHealthMu.Lock()
@@ -80,6 +106,9 @@ func (at *AutoTrader) ResumeTrading() {
 		"▶ Autopilot resumed\nName: %s", at.name,
 	))
 	at.logInfof("▶ Trading resume requested — hard gates cleared")
+	if wasPaused {
+		at.recordRiskEvent(store.RiskEventResume, "Resumed manually")
+	}
 }
 
 // enforceAccountRiskGates updates peak/day equity and pauses when strategy
@@ -124,7 +153,7 @@ func (at *AutoTrader) enforceAccountRiskGates(equity float64) (blocked bool, rea
 				"Daily loss %.1f%% reached limit %.1f%% (day-start %.2f → %.2f)",
 				lossPct, risk.DailyLossLimitPct, at.dayStartEquity, equity,
 			)
-			at.PauseTrading(defaultHardGatePause, reason)
+			at.pauseTrading(defaultHardGatePause, reason, store.RiskEventHardGate)
 			return true, reason
 		}
 	}
@@ -135,7 +164,7 @@ func (at *AutoTrader) enforceAccountRiskGates(equity float64) (blocked bool, rea
 				"Max drawdown %.1f%% reached limit %.1f%% (peak %.2f → %.2f)",
 				ddPct, risk.MaxDrawdownPct, at.peakEquity, equity,
 			)
-			at.PauseTrading(defaultHardGatePause, reason)
+			at.pauseTrading(defaultHardGatePause, reason, store.RiskEventHardGate)
 			return true, reason
 		}
 	}

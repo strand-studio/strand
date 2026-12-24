@@ -15,6 +15,7 @@ import useSWR from 'swr'
 import { api } from '../../lib/api'
 import type { CompetitionTraderData } from '../../types'
 import { getTraderColor } from '../../utils/traderColors'
+import { useAuth } from '../../contexts/AuthContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { t } from '../../i18n/translations'
 import { BarChart3, TrendingUp, TrendingDown, Zap } from 'lucide-react'
@@ -34,6 +35,8 @@ interface ComparisonChartProps {
 
 export function ComparisonChart({ traders }: ComparisonChartProps) {
   const { language } = useLanguage()
+  const { user, token } = useAuth()
+  const isLoggedIn = Boolean(user && token)
   const [selectedPeriod, setSelectedPeriod] = useState('7d') // Default to 7 days
 
   // Get hours for selected period
@@ -46,7 +49,9 @@ export function ComparisonChart({ traders }: ComparisonChartProps) {
     .join(',')
 
   const { data: allTraderHistories, isLoading } = useSWR(
-    traders.length > 0 ? `equity-histories-${tradersKey}-${selectedHours}` : null,
+    isLoggedIn && traders.length > 0
+      ? `equity-histories-${tradersKey}-${selectedHours}`
+      : null,
     async () => {
       console.log('Fetching equity history with hours:', selectedHours)
       const traderIds = traders.map((trader) => trader.trader_id)

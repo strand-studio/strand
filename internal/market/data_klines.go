@@ -129,7 +129,10 @@ func getKlinesFromHyperliquid(symbol, interval string, limit int) ([]Kline, erro
 		return nil, fmt.Errorf("Hyperliquid API error: %w", err)
 	}
 
-	// Convert to market.Kline format
+	return hlCandlesToKlines(candles), nil
+}
+
+func hlCandlesToKlines(candles []hyperliquid.Candle) []Kline {
 	klines := make([]Kline, len(candles))
 	for i, c := range candles {
 		open, _ := strconv.ParseFloat(c.Open, 64)
@@ -137,7 +140,6 @@ func getKlinesFromHyperliquid(symbol, interval string, limit int) ([]Kline, erro
 		low, _ := strconv.ParseFloat(c.Low, 64)
 		closePrice, _ := strconv.ParseFloat(c.Close, 64)
 		volume, _ := strconv.ParseFloat(c.Volume, 64)
-
 		klines[i] = Kline{
 			OpenTime:  c.OpenTime,
 			Open:      open,
@@ -148,8 +150,7 @@ func getKlinesFromHyperliquid(symbol, interval string, limit int) ([]Kline, erro
 			CloseTime: c.CloseTime,
 		}
 	}
-
-	return klines, nil
+	return klines
 }
 
 // calculateTimeframeSeries calculates series data for a single timeframe

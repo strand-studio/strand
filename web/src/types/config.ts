@@ -12,6 +12,9 @@ export interface AIModel {
   latency_ms?: number
   last_error?: string
   last_test_at?: string
+  /** Server default endpoint / model (supported-models only). */
+  default_base_url?: string
+  default_model?: string
 }
 
 export interface TelegramConfig {

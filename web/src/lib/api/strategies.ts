@@ -188,4 +188,36 @@ export const strategyApi = {
     if (!result.success) throw new Error('Failed to duplicate strategy')
     return result.data!
   },
+
+  /** Persisted Autopilot risk-gate transitions, newest first. */
+  async getRiskEvents(params: {
+    strategy_id?: string
+    trader_id?: string
+    limit?: number
+  }): Promise<RiskEvent[]> {
+    const result = await httpClient.get<{ events?: RiskEvent[] }>(
+      `${API_BASE}/risk-events`,
+      params
+    )
+    if (!result.success) throw new Error('Failed to fetch risk events')
+    return Array.isArray(result.data?.events) ? result.data!.events! : []
+  },
+}
+
+export type RiskEventKind =
+  | 'hard_gate'
+  | 'manual_pause'
+  | 'safe_mode'
+  | 'trading_block'
+  | 'resume'
+  | 'safe_mode_clear'
+
+export interface RiskEvent {
+  id: number
+  trader_id: string
+  trader_name: string
+  strategy_id: string
+  kind: RiskEventKind | string
+  reason: string
+  created_at: string
 }

@@ -13,6 +13,7 @@ export type ResourceDefaults = {
   default_agent_id: string
   default_exchange_id: string
   alert_platform_ids: string[]
+  ai_budget_usd?: number
   updated_at?: string
 }
 
@@ -36,14 +37,37 @@ export type ResourcesUsageSpend = {
   today_calls?: number
   week_usd?: number
   week_calls?: number
+  month_usd?: number
+  month_calls?: number
   by_model_today?: Record<string, ResourcesUsageBucket | number>
   by_model_week?: Record<string, ResourcesUsageBucket | number>
   by_provider_today?: Record<string, ResourcesUsageBucket | number>
   by_provider_week?: Record<string, ResourcesUsageBucket | number>
 }
 
+export type ResourcesUsageQuota = {
+  budget_usd?: number
+  spent_usd?: number
+  remaining_usd?: number
+  used_pct?: number
+  period?: string
+}
+
+export type ResourcesProviderBalance = {
+  model_id: string
+  name?: string
+  provider?: string
+  remaining?: number
+  currency?: string
+  available?: boolean
+  source?: string
+  note?: string
+}
+
 export type ResourcesUsage = {
   spend?: ResourcesUsageSpend
+  quota?: ResourcesUsageQuota
+  balances?: ResourcesProviderBalance[]
 }
 
 export type ResourcesOverview = {
@@ -111,6 +135,13 @@ export type ResourceTestResult = {
   tested_at?: string
   kind?: string
   id?: string
+  permissions?: {
+    can_read?: boolean
+    can_trade?: string
+    can_withdraw?: string
+    withdraw_risk?: boolean
+    note?: string
+  }
 }
 
 export const resourcesApi = {
@@ -131,6 +162,17 @@ export const resourcesApi = {
         },
       }
     )
+  },
+
+  async saveUsageBudget(aiBudgetUsd: number): Promise<{ ai_budget_usd: number }> {
+    const result = await httpClient.request<{ ai_budget_usd: number }>(
+      `${API_BASE}/resources/usage-budget`,
+      { method: 'PUT', data: { ai_budget_usd: aiBudgetUsd } }
+    )
+    if (!result.success) {
+      throw new Error(result.message || 'Failed to save AI budget')
+    }
+    return result.data || { ai_budget_usd: aiBudgetUsd }
   },
 
   async getDefaults(): Promise<ResourceDefaults> {

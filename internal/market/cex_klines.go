@@ -179,8 +179,14 @@ func CEXVenueSymbol(exchange, symbol string) string {
 	}
 }
 
-// FetchCEXKlines loads public perpetual klines for supported CEX venues.
+// FetchCEXKlines loads public perpetual klines for supported CEX venues on mainnet.
 func FetchCEXKlines(ctx context.Context, exchange, symbol, interval string, limit int) ([]Candle, error) {
+	return FetchCEXKlinesNet(ctx, exchange, symbol, interval, limit, false)
+}
+
+// FetchCEXKlinesNet is FetchCEXKlines on mainnet or the venue testnet.
+// OKX demo trading shares mainnet public candles, so testnet is ignored there.
+func FetchCEXKlinesNet(ctx context.Context, exchange, symbol, interval string, limit int, testnet bool) ([]Candle, error) {
 	exchange = strings.ToLower(strings.TrimSpace(exchange))
 	symbol = CEXVenueSymbol(exchange, symbol)
 	if symbol == "" {
@@ -196,9 +202,9 @@ func FetchCEXKlines(ctx context.Context, exchange, symbol, interval string, limi
 
 	switch exchange {
 	case "binance":
-		return fetchBinanceKlines(ctx, symbol, mapped, limit)
+		return fetchBinanceKlines(ctx, symbol, mapped, limit, testnet)
 	case "bybit":
-		return fetchBybitKlines(ctx, symbol, mapped, limit)
+		return fetchBybitKlines(ctx, symbol, mapped, limit, testnet)
 	case "okx":
 		return fetchOKXKlines(ctx, symbol, mapped, limit)
 	case "gate":
@@ -212,16 +218,21 @@ func FetchCEXKlines(ctx context.Context, exchange, symbol, interval string, limi
 	}
 }
 
-func fetchBinanceKlines(ctx context.Context, symbol, interval string, limit int) ([]Candle, error) {
-	url := fmt.Sprintf(
-		"https://fapi.binance.com/fapi/v1/klines?symbol=%s&interval=%s&limit=%d",
-		symbol, interval, limit,
-	)
+func binanceKlineHosts(testnet bool) []string {
+	if testnet {
+		return []string{"https://testnet.binancefuture.com"}
+	}
+	return []string{"https://fapi.binance.com", "https://fapi1.binance.com"}
+}
+
+func fetchBinanceKlines(ctx context.Context, symbol, interval string, limit int, testnet bool) ([]Candle, error) {
+	hosts := binanceKlineHosts(testnet)
+	urls := make([]string, 0, len(hosts))
+	for _, host := range hosts {
+		urls = append(urls, fmt.Sprintf("%s/fapi/v1/klines?symbol=%s&interval=%s&limit=%d", host, symbol, interval, limit))
+	}
 	var raw [][]any
-	if err := getBoardJSONFirst(ctx, []string{
-		url,
-		fmt.Sprintf("https://fapi1.binance.com/fapi/v1/klines?symbol=%s&interval=%s&limit=%d", symbol, interval, limit),
-	}, &raw); err != nil {
+	if err := getBoardJSONFirst(ctx, urls, &raw); err != nil {
 		return nil, err
 	}
 	out := make([]Candle, 0, len(raw))
@@ -247,10 +258,14 @@ func fetchBinanceKlines(ctx context.Context, symbol, interval string, limit int)
 	return out, nil
 }
 
-func fetchBybitKlines(ctx context.Context, symbol, interval string, limit int) ([]Candle, error) {
+func fetchBybitKlines(ctx context.Context, symbol, interval string, limit int, testnet bool) ([]Candle, error) {
+	host := "https://api.bybit.com"
+	if testnet {
+		host = "https://api-testnet.bybit.com"
+	}
 	url := fmt.Sprintf(
-		"https://api.bybit.com/v5/market/kline?category=linear&symbol=%s&interval=%s&limit=%d",
-		symbol, interval, limit,
+		"%s/v5/market/kline?category=linear&symbol=%s&interval=%s&limit=%d",
+		host, symbol, interval, limit,
 	)
 	var raw struct {
 		RetCode int    `json:"retCode"`
@@ -259,7 +274,11 @@ func fetchBybitKlines(ctx context.Context, symbol, interval string, limit int) (
 			List [][]string `json:"list"`
 		} `json:"result"`
 	}
-	if err := getBoardJSONFirst(ctx, []string{url, strings.Replace(url, "api.bybit.com", "api.bytick.com", 1)}, &raw); err != nil {
+	urls := []string{url}
+	if !testnet {
+		urls = append(urls, strings.Replace(url, "api.bybit.com", "api.bytick.com", 1))
+	}
+	if err := getBoardJSONFirst(ctx, urls, &raw); err != nil {
 		return nil, err
 	}
 	if raw.RetCode != 0 {
@@ -412,9 +431,9 @@ func fetchKucoinKlines(ctx context.Context, symbol, interval string, limit int) 
 		symbol, interval, endAt,
 	)
 	var raw struct {
-		Code string    `json:"code"`
-		Msg  string    `json:"msg"`
-		Data [][]any   `json:"data"`
+		Code string  `json:"code"`
+		Msg  string  `json:"msg"`
+		Data [][]any `json:"data"`
 	}
 	if err := getBoardJSON(ctx, url, &raw); err != nil {
 		return nil, err

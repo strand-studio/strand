@@ -5,6 +5,7 @@ import type { AIModel } from '../../types'
 import type { Language } from '../../i18n/translations'
 import { t } from '../../i18n/translations'
 import { api } from '../../lib/api'
+import { formatAttributedError } from '../../lib/errorAttribution'
 import { getModelIcon } from '../common/ModelIcons'
 import { ModelStepIndicator } from './ModelStepIndicator'
 import { ModelCard } from './ModelCard'
@@ -153,10 +154,12 @@ export function ModelConfigModal({
         modelName.trim() || undefined
       )
     } catch (error) {
-      const message =
-        error instanceof Error && error.message
-          ? error.message
-          : 'Connection test failed. Credentials were not saved.'
+      const message = formatAttributedError(
+        error,
+        language,
+        'Connection test failed. Credentials were not saved.',
+        'ai'
+      )
       setSaveError(message)
       toast.error(message)
     } finally {
@@ -193,7 +196,7 @@ export function ModelConfigModal({
           {saveError && (
             <p
               role="alert"
-              className="mx-6 mt-4 rounded-lg border border-strand-danger/30 bg-strand-danger/10 px-3 py-2 text-sm text-strand-danger"
+              className="mx-6 mt-4 whitespace-pre-line rounded-lg border border-strand-danger/30 bg-strand-danger/10 px-3 py-2 text-sm text-strand-danger"
             >
               {saveError}
             </p>

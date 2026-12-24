@@ -5,6 +5,14 @@ import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import { t } from '../i18n/translations'
 import { api } from '../lib/api'
+import { TESTNET_EXCHANGES, useNetwork } from '../contexts/NetworkContext'
+import {
+  readMarketsLayout,
+  readWatchlist,
+  toggleWatch,
+  watchKey,
+  writeMarketsLayout,
+} from '../lib/marketsWatchlist'
 import type { MarketSymbol } from '../lib/api/data'
 import {
   buildChatPath,
@@ -94,16 +102,43 @@ export function MarketsPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
+  const savedLayout = readMarketsLayout()
   const initialExchange = (() => {
     const q = (searchParams.get('exchange') || '').toLowerCase()
-    return EXCHANGES.some((e) => e.id === q) ? q : 'hyperliquid'
+    if (EXCHANGES.some((e) => e.id === q)) return q
+    if (savedLayout.exchange && EXCHANGES.some((e) => e.id === savedLayout.exchange)) {
+      return savedLayout.exchange
+    }
+    return 'hyperliquid'
   })()
 
   const [exchange, setExchange] = useState<string>(initialExchange)
-  const [category, setCategory] = useState<CategoryFilter>('all')
+  const [category, setCategory] = useState<CategoryFilter>(
+    (savedLayout.category as CategoryFilter) || 'all'
+  )
   const [search, setSearch] = useState('')
-  const [sortKey, setSortKey] = useState<SortKey>('volume')
-  const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc')
+  const [sortKey, setSortKey] = useState<SortKey>(
+    savedLayout.sortKey === 'change' ||
+      savedLayout.sortKey === 'symbol' ||
+      savedLayout.sortKey === 'price'
+      ? savedLayout.sortKey
+      : 'volume'
+  )
+  const [sortDir, setSortDir] = useState<'desc' | 'asc'>(
+    savedLayout.sortDir === 'asc' ? 'asc' : 'desc'
+  )
+  const [watchOnly, setWatchOnly] = useState(Boolean(savedLayout.watchOnly))
+  const [watchlist, setWatchlist] = useState<string[]>(() => readWatchlist())
+
+  useEffect(() => {
+    writeMarketsLayout({
+      exchange,
+      category,
+      sortKey,
+      sortDir,
+      watchOnly,
+    })
+  }, [exchange, category, sortKey, sortDir, watchOnly])
 
   useEffect(() => {
     const next = new URLSearchParams(searchParams)
@@ -113,9 +148,25 @@ export function MarketsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exchange])
 
+  const { isTestnet } = useNetwork()
+  const visibleExchanges = useMemo(
+    () =>
+      isTestnet
+        ? EXCHANGES.filter((ex) => TESTNET_EXCHANGES.has(ex.id))
+        : EXCHANGES,
+    [isTestnet]
+  )
+
+  useEffect(() => {
+    if (isTestnet && !TESTNET_EXCHANGES.has(exchange)) {
+      setExchange('binance')
+    }
+  }, [isTestnet, exchange])
+
+  const marketTestnet = isTestnet
   const { data, error, isLoading, isValidating, mutate } = useSWR(
-    ['markets-symbols', exchange],
-    () => api.getSymbols(exchange, { limit: 500, silent: true }),
+    ['markets-symbols', exchange, marketTestnet],
+    () => api.getSymbols(exchange, { limit: 500, silent: true, testnet: marketTestnet }),
     { refreshInterval: 30_000, revalidateOnFocus: true }
   )
 
@@ -124,6 +175,9 @@ export function MarketsPage() {
     const q = search.trim().toLowerCase()
     const filtered = list.filter((row) => {
       if (category !== 'all' && (row.category || 'crypto') !== category) {
+        return false
+      }
+      if (watchOnly && !watchlist.includes(watchKey(row.exchange || exchange, row.symbol))) {
         return false
       }
       if (!q) return true
@@ -146,7 +200,7 @@ export function MarketsPage() {
       }
     })
     return filtered
-  }, [data?.symbols, category, search, sortKey, sortDir])
+  }, [data?.symbols, category, search, sortKey, sortDir, watchOnly, watchlist, exchange])
 
   const stats = useMemo(() => {
     const list = data?.symbols || []
@@ -187,8 +241,6 @@ export function MarketsPage() {
   const sortMark = (key: SortKey) =>
     sortKey === key ? (sortDir === 'desc' ? ' ↓' : ' ↑') : ''
 
-  const frontierHref = (symbol: string) =>
-    buildTradePath({ symbol, venue: exchange })
   const chatHref = (symbol: string) =>
     buildChatPath({ symbol, exchange })
 
@@ -261,7 +313,7 @@ export function MarketsPage() {
 
         <div className="markets-toolbar">
           <div className="markets-exchange" role="tablist" aria-label="Exchange">
-            {EXCHANGES.map((ex) => (
+            {visibleExchanges.map((ex) => (
               <button
                 key={ex.id}
                 type="button"
@@ -300,6 +352,21 @@ export function MarketsPage() {
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              className="markets-refresh"
+              aria-pressed={watchOnly}
+              onClick={() => setWatchOnly((v) => !v)}
+            >
+              {watchOnly
+                ? text(language, '显示全部', 'Show all', 'Tampilkan semua')
+                : text(
+                    language,
+                    `自选 ${watchlist.length}`,
+                    `Watchlist ${watchlist.length}`,
+                    `Pantauan ${watchlist.length}`
+                  )}
+            </button>
             <input
               className="markets-search"
               value={search}
@@ -407,6 +474,35 @@ export function MarketsPage() {
                         >
                           <td>
                             <div className="markets-sym">
+                              <button
+                                type="button"
+                                aria-label={text(language, '自选', 'Watch', 'Pantau')}
+                                aria-pressed={watchlist.includes(
+                                  watchKey(row.exchange || exchange, row.symbol)
+                                )}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setWatchlist(
+                                    toggleWatch(row.exchange || exchange, row.symbol)
+                                  )
+                                }}
+                                style={{
+                                  border: 'none',
+                                  background: 'transparent',
+                                  cursor: 'pointer',
+                                  color: watchlist.includes(
+                                    watchKey(row.exchange || exchange, row.symbol)
+                                  )
+                                    ? 'var(--strand-gold, #d4a017)'
+                                    : 'inherit',
+                                }}
+                              >
+                                {watchlist.includes(
+                                  watchKey(row.exchange || exchange, row.symbol)
+                                )
+                                  ? '★'
+                                  : '☆'}
+                              </button>
                               <Link
                                 to={detailHref}
                                 onClick={(e) => e.stopPropagation()}
@@ -439,7 +535,14 @@ export function MarketsPage() {
                               </Link>
                               {isLoggedIn ? (
                                 <>
-                                  <Link to={frontierHref(row.symbol)}>
+                                  <Link
+                                    to={buildTradePath({
+                                      symbol: row.symbol,
+                                      venue: exchange,
+                                      compile: true,
+                                      chartOrder: true,
+                                    })}
+                                  >
                                     {t('tradeNav', language)}
                                   </Link>
                                   <Link to={chatHref(displaySymbol(row))}>

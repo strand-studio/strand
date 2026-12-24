@@ -321,17 +321,17 @@ func buildCredentialExchangeTrader(in exchangeCredentialInput) (types.Trader, er
 		}
 		return t, nil
 	case "aster":
-		if strings.TrimSpace(in.AsterUser) == "" || strings.TrimSpace(in.AsterSigner) == "" || strings.TrimSpace(in.AsterPrivateKey) == "" {
-			return nil, fmt.Errorf("Aster user, signer and private key required")
-		}
-		t, err := aster.NewAsterTrader(in.AsterUser, in.AsterSigner, in.AsterPrivateKey)
-		if err != nil {
+		if err := validateAsterCredentials(in); err != nil {
 			return nil, err
+		}
+		t, err := aster.NewAsterTrader(strings.TrimSpace(in.AsterUser), strings.TrimSpace(in.AsterSigner), strings.TrimSpace(in.AsterPrivateKey))
+		if err != nil {
+			return nil, fmt.Errorf("Aster signer private key rejected: %w", err)
 		}
 		return t, nil
 	case "lighter":
-		if strings.TrimSpace(in.LighterWalletAddr) == "" || strings.TrimSpace(in.LighterAPIKeyPrivateKey) == "" {
-			return nil, fmt.Errorf("Lighter wallet address and API key private key required")
+		if err := validateLighterCredentials(in); err != nil {
+			return nil, err
 		}
 		t, err := lighter.NewLighterTraderV2(
 			in.LighterWalletAddr,

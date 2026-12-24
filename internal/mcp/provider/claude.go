@@ -24,8 +24,8 @@ import (
 )
 
 const (
-	DefaultClaudeBaseURL = "https://api.anthropic.com/v1"
-	DefaultClaudeModel   = "claude-sonnet-5-5"
+	DefaultClaudeBaseURL = mcp.DefaultClaudeBaseURL
+	DefaultClaudeModel   = mcp.DefaultClaudeModel
 )
 
 func init() {
@@ -228,6 +228,9 @@ func (c *ClaudeClient) ParseMCPResponse(body []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if err := mcp.TruncatedCompletionError(r); err != nil {
+		return "", err
+	}
 	return r.Content, nil
 }
 
@@ -242,7 +245,8 @@ func (c *ClaudeClient) ParseMCPResponseFull(body []byte) (*mcp.LLMResponse, erro
 			Name  string          `json:"name,omitempty"`
 			Input json.RawMessage `json:"input,omitempty"`
 		} `json:"content"`
-		Usage struct {
+		StopReason string `json:"stop_reason"`
+		Usage      struct {
 			InputTokens  int `json:"input_tokens"`
 			OutputTokens int `json:"output_tokens"`
 		} `json:"usage"`
@@ -270,7 +274,7 @@ func (c *ClaudeClient) ParseMCPResponseFull(body []byte) (*mcp.LLMResponse, erro
 		})
 	}
 
-	result := &mcp.LLMResponse{}
+	result := &mcp.LLMResponse{FinishReason: raw.StopReason}
 	for _, block := range raw.Content {
 		switch block.Type {
 		case "text":

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import useSWR from 'swr'
+import { useNetwork } from '../contexts/NetworkContext'
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -25,6 +26,12 @@ import {
   MarketDetailChart,
   type ChartMode,
 } from '../components/markets/MarketDetailChart'
+import { ChartToOrderPanel } from '../components/charts/ChartToOrderPanel'
+import {
+  readWatchlist,
+  toggleWatch,
+  watchKey,
+} from '../lib/marketsWatchlist'
 import './MarketSymbolPage.css'
 
 const INTERVALS = [
@@ -136,13 +143,15 @@ export function MarketSymbolPage() {
   const [quoteAmount, setQuoteAmount] = useState('1000')
   const [baseAmount, setBaseAmount] = useState('')
   const [copied, setCopied] = useState(false)
+  const [watched, setWatched] = useState(false)
 
   const intervalMeta =
     INTERVALS.find((i) => i.id === interval) || INTERVALS[2]
 
+  const { isTestnet: marketTestnet } = useNetwork()
   const { data: board, isLoading: boardLoading, mutate: mutateBoard } = useSWR(
-    ['market-symbol-board', exchange],
-    () => api.getSymbols(exchange, { limit: 500, silent: true }),
+    ['market-symbol-board', exchange, marketTestnet],
+    () => api.getSymbols(exchange, { limit: 500, silent: true, testnet: marketTestnet }),
     { refreshInterval: 30_000, revalidateOnFocus: true }
   )
 
@@ -157,10 +166,10 @@ export function MarketSymbolPage() {
   const { data: klines, isLoading: klineLoading, mutate: mutateKlines, error: klineError } =
     useSWR(
       symbol
-        ? ['market-symbol-klines', exchange, symbol, interval, intervalMeta.limit]
+        ? ['market-symbol-klines', exchange, symbol, interval, intervalMeta.limit, marketTestnet]
         : null,
       () =>
-        api.getKlines(symbol, interval, exchange, intervalMeta.limit, true),
+        api.getKlines(symbol, interval, exchange, intervalMeta.limit, true, marketTestnet),
       { refreshInterval: 30_000, revalidateOnFocus: true }
     )
 
@@ -195,7 +204,16 @@ export function MarketSymbolPage() {
   const changeClass =
     change == null ? '' : change > 0 ? 'up' : change < 0 ? 'down' : ''
 
-  const tradeHref = buildTradePath({ symbol, venue: exchange })
+  useEffect(() => {
+    setWatched(readWatchlist().includes(watchKey(exchange, symbol)))
+  }, [exchange, symbol])
+
+  const tradeHref = buildTradePath({
+    symbol,
+    venue: exchange,
+    compile: true,
+    chartOrder: true,
+  })
   const chatHref = buildChatPath({ symbol, exchange, interval })
 
   const syncFromQuote = (q: string) => {
@@ -273,6 +291,17 @@ export function MarketSymbolPage() {
               <div>
                 <div className="msd-title-line">
                   <h1>{display}</h1>
+                  <button
+                    type="button"
+                    className="msd-chip"
+                    aria-pressed={watched}
+                    onClick={() => {
+                      toggleWatch(exchange, symbol)
+                      setWatched((v) => !v)
+                    }}
+                  >
+                    {watched ? '★' : '☆'}
+                  </button>
                   <span className="msd-chip">{exchange}</span>
                   <span className="msd-chip">{row?.category || 'crypto'}</span>
                   {row?.maxLeverage ? (
@@ -400,6 +429,14 @@ export function MarketSymbolPage() {
                 <MarketDetailChart bars={bars} mode={chartMode} />
               )}
             </div>
+
+            {isLoggedIn ? (
+              <ChartToOrderPanel
+                symbol={symbol}
+                exchange={exchange}
+                language={language}
+              />
+            ) : null}
 
             <section className="msd-perf">
               <h2>{text(language, '表现', 'Performance', 'Performa')}</h2>

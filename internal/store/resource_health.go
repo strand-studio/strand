@@ -40,7 +40,9 @@ type ResourceDefaults struct {
 	DefaultExchangeID string    `gorm:"size:128;default:''" json:"default_exchange_id"`
 	AlertPlatformIDs  string    `gorm:"type:text" json:"-"` // JSON string array
 	DisabledAgents    string    `gorm:"type:text" json:"-"` // JSON string array
+	AIBudgetUSD       float64   `gorm:"column:ai_budget_usd;default:0" json:"ai_budget_usd"`
 	UpdatedAt         time.Time `json:"updated_at"`
+	budgetTouched     bool      `gorm:"-"`
 }
 
 func (ResourceDefaults) TableName() string { return "resource_defaults" }
@@ -173,7 +175,27 @@ func (s *ResourceStore) SaveDefaults(d *ResourceDefaults) error {
 	if err != nil {
 		return err
 	}
+	if d.AIBudgetUSD == 0 && existing.AIBudgetUSD > 0 && !d.budgetTouched {
+		d.AIBudgetUSD = existing.AIBudgetUSD
+	}
+	if d.DisabledAgents == "" && existing.DisabledAgents != "" {
+		d.DisabledAgents = existing.DisabledAgents
+	}
 	return s.db.Save(d).Error
+}
+
+// budgetTouched is set by SaveAIBudget so a deliberate 0 can clear the cap.
+func (s *ResourceStore) SaveAIBudget(userID string, budgetUSD float64) error {
+	if budgetUSD < 0 {
+		return fmt.Errorf("ai budget must be >= 0")
+	}
+	d, err := s.GetDefaults(userID)
+	if err != nil {
+		return err
+	}
+	d.AIBudgetUSD = budgetUSD
+	d.budgetTouched = true
+	return s.SaveDefaults(d)
 }
 
 // ListDefaultsWithAlertSelection returns defaults rows that define alert_platform_ids.

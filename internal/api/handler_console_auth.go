@@ -14,6 +14,18 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func (s *Service) consoleMe(c *gin.Context) {
+	userID := currentUserID(c)
+	if userID == "" {
+		writeJSON(c, http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	writeJSON(c, http.StatusOK, gin.H{
+		"user_id":  userID,
+		"is_admin": s.isAdmin(userID),
+	})
+}
+
 func (s *Service) consoleConfig(c *gin.Context) {
 	st := s.eng.Store()
 	initialized := false
@@ -251,11 +263,19 @@ func (s *Service) consoleChangePassword(c *gin.Context) {
 		writeJSON(c, http.StatusUnauthorized, gin.H{"error": "user not found"})
 		return
 	}
-	if strings.TrimSpace(body.CurrentPassword) != "" && user.PasswordHash != "" {
+	if user.PasswordHash != "" {
+		if strings.TrimSpace(body.CurrentPassword) == "" {
+			writeJSON(c, http.StatusBadRequest, gin.H{"error": "current password is required"})
+			return
+		}
 		if !auth.CheckPassword(body.CurrentPassword, user.PasswordHash) {
 			writeJSON(c, http.StatusBadRequest, gin.H{"error": "current password is incorrect"})
 			return
 		}
+	}
+	if user.PasswordHash != "" && auth.CheckPassword(newPass, user.PasswordHash) {
+		writeJSON(c, http.StatusBadRequest, gin.H{"error": "new password must be different from the current password"})
+		return
 	}
 	hash, err := auth.HashPassword(newPass)
 	if err != nil {

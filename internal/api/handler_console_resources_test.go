@@ -93,6 +93,33 @@ func TestResources_DefaultsAndAgentProbe(t *testing.T) {
 		t.Fatalf("alert ids=%v", saved["alert_platform_ids"])
 	}
 
+	req = httptest.NewRequest(http.MethodPut, "/api/resources/usage-budget", bytes.NewBufferString(`{"ai_budget_usd":20}`))
+	req.Header.Set("Authorization", authHeader)
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("usage budget status=%d body=%s", w.Code, w.Body.String())
+	}
+	req = httptest.NewRequest(http.MethodGet, "/api/resources", nil)
+	req.Header.Set("Authorization", authHeader)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("overview after budget status=%d body=%s", w.Code, w.Body.String())
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &overview); err != nil {
+		t.Fatal(err)
+	}
+	usage, _ := overview["usage"].(map[string]any)
+	quota, _ := usage["quota"].(map[string]any)
+	if quota["budget_usd"] != 20.0 {
+		t.Fatalf("budget_usd=%v", quota["budget_usd"])
+	}
+	if _, ok := quota["remaining_usd"]; !ok {
+		t.Fatalf("missing remaining_usd: %#v", quota)
+	}
+
 	// agent probe (may fail if binary missing — still records health)
 	req = httptest.NewRequest(http.MethodPost, "/api/resources/agent/codex/test", bytes.NewBufferString("{}"))
 	req.Header.Set("Authorization", authHeader)

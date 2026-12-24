@@ -86,23 +86,23 @@ func GetWithExchange(symbol, exchange string) (*Data, error) {
 		return nil, fmt.Errorf("4-hour K-line data is empty")
 	}
 
-	// Calculate current indicators (based on 3-minute latest data)
+	return assembleExchangeData(symbol, klines3m, klines4h, Feed{Exchange: exchange}), nil
+}
+
+func assembleExchangeData(symbol string, klines3m, klines4h []Kline, feed Feed) *Data {
 	currentPrice := klines3m[len(klines3m)-1].Close
 	currentEMA20 := calculateEMA(klines3m, 20)
 	currentMACD := calculateMACD(klines3m)
 	currentRSI7 := calculateRSI(klines3m, 7)
 
-	// Calculate price change percentage
-	// 1-hour price change = price from 20 3-minute K-lines ago
 	priceChange1h := 0.0
-	if len(klines3m) >= 21 { // Need at least 21 K-lines (current + 20 previous)
+	if len(klines3m) >= 21 {
 		price1hAgo := klines3m[len(klines3m)-21].Close
 		if price1hAgo > 0 {
 			priceChange1h = ((currentPrice - price1hAgo) / price1hAgo) * 100
 		}
 	}
 
-	// 4-hour price change = price from 1 4-hour K-line ago
 	priceChange4h := 0.0
 	if len(klines4h) >= 2 {
 		price4hAgo := klines4h[len(klines4h)-2].Close
@@ -111,21 +111,11 @@ func GetWithExchange(symbol, exchange string) (*Data, error) {
 		}
 	}
 
-	// Get OI data
-	oiData, err := getOpenInterestData(symbol)
+	oiData, err := getOpenInterestDataFeed(symbol, feed)
 	if err != nil {
-		// Missing OI is unknown, not a measured zero.
 		oiData = nil
 	}
-
-	// Get Funding Rate
-	fundingRate, _ := getFundingRate(symbol)
-
-	// Calculate intraday series data
-	intradayData := calculateIntradaySeries(klines3m)
-
-	// Calculate longer-term data
-	longerTermData := calculateLongerTermData(klines4h)
+	fundingRate, _ := getFundingRateFeed(symbol, feed)
 
 	return &Data{
 		Symbol:            symbol,
@@ -137,9 +127,9 @@ func GetWithExchange(symbol, exchange string) (*Data, error) {
 		CurrentRSI7:       currentRSI7,
 		OpenInterest:      oiData,
 		FundingRate:       fundingRate,
-		IntradaySeries:    intradayData,
-		LongerTermContext: longerTermData,
-	}, nil
+		IntradaySeries:    calculateIntradaySeries(klines3m),
+		LongerTermContext: calculateLongerTermData(klines4h),
+	}
 }
 
 // GetWithTimeframes retrieves market data for specified multiple timeframes
@@ -224,25 +214,21 @@ func GetWithTimeframes(symbol string, timeframes []string, primaryTimeframe stri
 		return nil, fmt.Errorf("%s data is stale, possible cache failure", symbol)
 	}
 
-	// Calculate current indicators (based on primary timeframe latest data)
+	return buildDataFromPrimary(symbol, primaryKlines, timeframeData, primaryTimeframe, Feed{}), nil
+}
+
+func buildDataFromPrimary(symbol string, primaryKlines []Kline, timeframeData map[string]*TimeframeSeriesData, primaryTimeframe string, feed Feed) *Data {
 	currentPrice := primaryKlines[len(primaryKlines)-1].Close
 	currentEMA20 := calculateEMA(primaryKlines, 20)
 	currentMACD := calculateMACD(primaryKlines)
 	currentRSI7 := calculateRSI(primaryKlines, 7)
-
-	// Calculate price changes
-	priceChange1h := calculatePriceChangeByBars(primaryKlines, primaryTimeframe, 60)  // 1 hour
-	priceChange4h := calculatePriceChangeByBars(primaryKlines, primaryTimeframe, 240) // 4 hours
-
-	// Get OI data
-	oiData, err := getOpenInterestData(symbol)
+	priceChange1h := calculatePriceChangeByBars(primaryKlines, primaryTimeframe, 60)
+	priceChange4h := calculatePriceChangeByBars(primaryKlines, primaryTimeframe, 240)
+	oiData, err := getOpenInterestDataFeed(symbol, feed)
 	if err != nil {
 		oiData = nil
 	}
-
-	// Get Funding Rate
-	fundingRate, _ := getFundingRate(symbol)
-
+	fundingRate, _ := getFundingRateFeed(symbol, feed)
 	return &Data{
 		Symbol:        symbol,
 		CurrentPrice:  currentPrice,
@@ -254,16 +240,35 @@ func GetWithTimeframes(symbol string, timeframes []string, primaryTimeframe stri
 		OpenInterest:  oiData,
 		FundingRate:   fundingRate,
 		TimeframeData: timeframeData,
-	}, nil
+	}
 }
 
-// getOpenInterestData retrieves OI data
+func binancePublicRESTHost(testnet bool) string {
+	if testnet {
+		return "https://testnet.binancefuture.com"
+	}
+	return "https://fapi.binance.com"
+}
+
+func feedUsesBinancePublicREST(feed Feed) bool {
+	venue := feed.venue()
+	return venue == "" || venue == "binance"
+}
+
+// getOpenInterestData retrieves OI data from Binance mainnet.
 func getOpenInterestData(symbol string) (*OIData, error) {
-	return fetchOpenInterestData(NewAPIClient().client, symbol)
+	return getOpenInterestDataFeed(symbol, Feed{})
 }
 
-func fetchOpenInterestData(client *http.Client, symbol string) (*OIData, error) {
-	url := fmt.Sprintf("https://fapi.binance.com/fapi/v1/openInterest?symbol=%s", symbol)
+func getOpenInterestDataFeed(symbol string, feed Feed) (*OIData, error) {
+	if !feedUsesBinancePublicREST(feed) {
+		return nil, fmt.Errorf("open interest unavailable on %s", feed.venue())
+	}
+	return fetchOpenInterestData(NewAPIClient().client, symbol, feed.Testnet)
+}
+
+func fetchOpenInterestData(client *http.Client, symbol string, testnet bool) (*OIData, error) {
+	url := fmt.Sprintf("%s/fapi/v1/openInterest?symbol=%s", binancePublicRESTHost(testnet), symbol)
 
 	resp, err := client.Get(url)
 	if err != nil {
@@ -302,9 +307,17 @@ func fetchOpenInterestData(client *http.Client, symbol string) (*OIData, error) 
 
 // getFundingRate retrieves funding rate (optimized: uses 1-hour cache)
 func getFundingRate(symbol string) (float64, error) {
+	return getFundingRateFeed(symbol, Feed{})
+}
+
+func getFundingRateFeed(symbol string, feed Feed) (float64, error) {
+	if !feedUsesBinancePublicREST(feed) {
+		return 0, fmt.Errorf("funding rate unavailable on %s", feed.venue())
+	}
+	cacheKey := binancePublicRESTHost(feed.Testnet) + "|" + symbol
 	// Check cache (1-hour validity)
 	// Funding Rate only updates every 8 hours, 1-hour cache is very reasonable
-	if cached, ok := fundingRateMap.Load(symbol); ok {
+	if cached, ok := fundingRateMap.Load(cacheKey); ok {
 		cache := cached.(*FundingRateCache)
 		if time.Since(cache.UpdatedAt) < frCacheTTL {
 			// Cache hit, return directly
@@ -313,7 +326,7 @@ func getFundingRate(symbol string) (float64, error) {
 	}
 
 	// Cache expired or doesn't exist, call API
-	url := fmt.Sprintf("https://fapi.binance.com/fapi/v1/premiumIndex?symbol=%s", symbol)
+	url := fmt.Sprintf("%s/fapi/v1/premiumIndex?symbol=%s", binancePublicRESTHost(feed.Testnet), symbol)
 
 	apiClient := NewAPIClient()
 	resp, err := apiClient.client.Get(url)
@@ -344,7 +357,7 @@ func getFundingRate(symbol string) (float64, error) {
 	rate, _ := strconv.ParseFloat(result.LastFundingRate, 64)
 
 	// Update cache
-	fundingRateMap.Store(symbol, &FundingRateCache{
+	fundingRateMap.Store(cacheKey, &FundingRateCache{
 		Rate:      rate,
 		UpdatedAt: time.Now(),
 	})

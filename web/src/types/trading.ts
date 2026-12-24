@@ -149,9 +149,15 @@ export interface TraderInfo {
   startup_error_key?: string
   last_runtime_error?: string
   last_runtime_error_at?: string
+  /** Cause code from internal/api/error_attribution.go. */
+  last_runtime_error_code?: string
+  last_runtime_error_hint?: string
+  last_runtime_error_source?: 'ai' | 'exchange'
   scan_interval?: string
   scan_interval_minutes?: number
   show_in_competition?: boolean
+  leaderboard_alias?: string
+  leaderboard_anonymous?: boolean
   strategy_id?: string
   strategy_name?: string
   custom_prompt?: string

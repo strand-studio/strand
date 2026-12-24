@@ -22,6 +22,7 @@ type launchCheck struct {
 	Status       string  `json:"status"` // ok | failed | warning | skipped
 	Code         string  `json:"code,omitempty"`
 	Message      string  `json:"message,omitempty"`
+	Hint         string  `json:"hint,omitempty"`
 	Required     float64 `json:"required,omitempty"`
 	Actual       float64 `json:"actual,omitempty"`
 	Asset        string  `json:"asset,omitempty"`
@@ -136,24 +137,21 @@ func (s *Service) probeExchangeAccount(userID string, ex *store.Exchange) exchan
 	case <-done:
 	case <-time.After(accountProbeTO):
 		out.Status = "unavailable"
-		out.ErrorCode = "timeout"
+		out.ErrorCode = errCodeTimeout
 		out.ErrorMessage = "Exchange balance probe timed out"
 		return out
 	}
 	if balErr != nil {
 		msg := balErr.Error()
 		out.ErrorMessage = msg
-		low := strings.ToLower(msg)
-		switch {
-		case strings.Contains(low, "permission") || strings.Contains(low, "forbidden") || strings.Contains(low, "not authorized"):
+		out.ErrorCode = classifyExchangeError(msg)
+		switch out.ErrorCode {
+		case errCodePermissionDenied, errCodeIPNotAllowed, errCodeKeyOrIP:
 			out.Status = "permission_denied"
-			out.ErrorCode = "permission_denied"
-		case strings.Contains(low, "invalid") || strings.Contains(low, "api key") || strings.Contains(low, "signature") || strings.Contains(low, "auth"):
+		case errCodeInvalidCredentials, errCodeClockSkew:
 			out.Status = "invalid_credentials"
-			out.ErrorCode = "invalid_credentials"
 		default:
 			out.Status = "unavailable"
-			out.ErrorCode = "unavailable"
 		}
 		return out
 	}
@@ -337,6 +335,7 @@ func (s *Service) runLaunchPreflight(userID, aiModelID, exchangeID, strategyID s
 					annotateExchange(launchCheck{
 						ID: "exchange_account", Status: "failed", Code: probe.ErrorCode,
 						Message: firstNonEmpty(probe.ErrorMessage, "Exchange account verification failed"),
+						Hint:    exchangeErrorHint(probe.ErrorCode),
 						Asset:   asset,
 					}, ex),
 					annotateExchange(launchCheck{
@@ -363,6 +362,7 @@ func (s *Service) runLaunchPreflight(userID, aiModelID, exchangeID, strategyID s
 					result.Checks = append(result.Checks, annotateExchange(launchCheck{
 						ID: "exchange_funds", Status: "failed", Code: "insufficient_trading_funds",
 						Message:  fmt.Sprintf("Trading account needs at least %.0f %s available (have %.2f)", minTradingUSDC, asset, avail),
+						Hint:     exchangeErrorHint(errCodeInsufficientMargin),
 						Required: minTradingUSDC, Actual: avail, Asset: asset,
 					}, ex))
 				} else {
@@ -415,8 +415,12 @@ func (s *Service) probeExchangeTradeAuth(userID string, ex *store.Exchange) laun
 	case err := <-done:
 		if err != nil {
 			check.Status = "failed"
-			check.Code = "permission_denied"
+			check.Code = classifyExchangeError(err.Error())
+			if check.Code == errCodeUnavailable {
+				check.Code = errCodePermissionDenied
+			}
 			check.Message = "Trading authorization failed: " + err.Error()
+			check.Hint = exchangeErrorHint(check.Code)
 			return check
 		}
 		check.Status = "ok"
@@ -425,8 +429,9 @@ func (s *Service) probeExchangeTradeAuth(userID string, ex *store.Exchange) laun
 	case <-time.After(accountProbeTO):
 		// Block launch: unknown auth is worse than a false-green start.
 		check.Status = "failed"
-		check.Code = "timeout"
+		check.Code = errCodeTimeout
 		check.Message = "Trading authorization probe timed out; reconnect the exchange or agent and try again"
+		check.Hint = exchangeErrorHint(errCodeTimeout)
 		return check
 	}
 }
@@ -442,9 +447,15 @@ func firstNonEmpty(values ...string) string {
 
 func describeLaunchPreflightFailures(result launchPreflightResult) string {
 	parts := make([]string, 0, len(result.Checks))
+	seenHints := map[string]bool{}
 	for _, check := range result.Checks {
 		if check.Status == "failed" && strings.TrimSpace(check.Message) != "" {
-			parts = append(parts, check.Message)
+			msg := check.Message
+			if h := strings.TrimSpace(check.Hint); h != "" && !seenHints[h] {
+				seenHints[h] = true
+				msg += " — " + h
+			}
+			parts = append(parts, msg)
 		}
 	}
 	if len(parts) == 0 {

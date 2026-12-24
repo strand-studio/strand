@@ -8,6 +8,7 @@ Each item maps to console APIs / UI already in the main path.
 - [ ] Open **Autopilot → Connections** (or **Settings → Models**) and add a provider (DeepSeek, OpenAI, Claude, Qwen, Gemini, Grok, Kimi or MiniMax) with your own API key
 - [ ] Enable the model; `POST /api/launch/preflight` shows `ai_model` green
 - [ ] Optional smoke: `POST /api/models/test` for that model row
+- [ ] Autopilot decision records show a closed `<decision>` JSON block (thinking models need the 8192-token completion budget; a truncated reply is retried)
 
 ## 2. Hyperliquid (wallet authorize)
 
@@ -36,14 +37,15 @@ Run sections 4–5 on a test environment first:
 
 - [ ] Testnet keys pass `POST /api/exchanges/test`; mainnet keys on a Testnet account fail (wrong environment)
 - [ ] Gate / Bitget / KuCoin / Aster / Lighter / Indodax have no Testnet toggle; an old account still marked Testnet is rejected with `trader.load.testnet_unsupported`
-- [ ] Autopilot signals use mainnet market data; testnet prices can drift, so expect occasional rejected orders there
+- [ ] Autopilot reads public candles from the same network as the account (Binance / Bybit / Hyperliquid testnet; OKX demo still uses mainnet public candles)
+- [ ] Binance testnet Autopilot reads open interest and funding from `testnet.binancefuture.com`, so the OI liquidity filter can run
 
 ## 4. Strategy & risk gates
 
 - [ ] Activate a strategy on **Strategy**
 - [ ] Set daily loss / max drawdown hard gates (saved on next scan)
 - [ ] Autopilot launch panel **Safety rails** card shows the same limits
-- [ ] Optional: run **Backtest** on the strategy page (SMA20 smoke)
+- [ ] Optional: run **Backtest** on the strategy page (rule replay)
 
 ## 5. Start Autopilot
 

@@ -2,6 +2,8 @@ package trader
 
 import (
 	"time"
+
+	"strand/internal/store"
 )
 
 // Runtime health state written by the run-loop goroutine and read by the API
@@ -15,13 +17,17 @@ func (at *AutoTrader) checkTradingAuthorization() error {
 	}
 	err := checker.CheckTradingAuthorization()
 	at.runtimeHealthMu.Lock()
-	defer at.runtimeHealthMu.Unlock()
+	wasBlocked := at.tradingBlocked
 	at.tradingBlocked = err != nil
 	at.tradingError = ""
 	if err != nil {
 		at.tradingError = err.Error()
 	}
 	at.tradingCheckedAt = time.Now().UTC()
+	at.runtimeHealthMu.Unlock()
+	if err != nil && !wasBlocked {
+		at.recordRiskEvent(store.RiskEventTradingBlock, err.Error())
+	}
 	return err
 }
 
@@ -33,6 +39,10 @@ func (at *AutoTrader) setSafeMode(active bool, reason string) {
 	at.runtimeHealthMu.Unlock()
 	if active && !was && reason != "" {
 		at.notifyAlertThrottled("safe_mode", "🛡 Safe mode: "+reason+"\nTrader: "+at.name)
+		at.recordRiskEvent(store.RiskEventSafeMode, reason)
+	}
+	if !active && was {
+		at.recordRiskEvent(store.RiskEventSafeModeClear, "AI recovered")
 	}
 }
 

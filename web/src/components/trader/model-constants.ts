@@ -30,7 +30,8 @@ export function getShortName(fullName: string): string {
 }
 
 // AI Provider configuration - default models and API endpoints.
-// Keep in sync with resolveAIEndpoint in internal/api/config_credential.go.
+// Server values from mcp.ResolveEndpoint override these at runtime via
+// applyServerProviderDefaults; keep them in sync as the offline fallback.
 export const AI_PROVIDER_CONFIG: Record<string, AIProviderConfig> = {
   deepseek: {
     defaultModel: 'deepseek-flash',
@@ -82,6 +83,28 @@ export const AI_PROVIDER_CONFIG: Record<string, AIProviderConfig> = {
     apiKeyUrl: 'https://platform.minimax.io/user-center/basic-information/interface-key',
     apiName: 'MiniMax',
   },
+}
+
+/**
+ * Overlay server-resolved defaults (GET /supported-models → default_base_url /
+ * default_model from mcp.ResolveEndpoint) so the placeholders always show the
+ * endpoint the backend actually calls. Local values stay as offline fallback.
+ */
+export function applyServerProviderDefaults(
+  models: {
+    provider?: string
+    id?: string
+    default_base_url?: string
+    default_model?: string
+  }[]
+): void {
+  for (const m of models || []) {
+    const key = (m.provider || m.id || '').toLowerCase()
+    const cfg = AI_PROVIDER_CONFIG[key]
+    if (!cfg) continue
+    if (m.default_base_url) cfg.apiUrl = m.default_base_url
+    if (m.default_model) cfg.defaultModel = m.default_model
+  }
 }
 
 /** Resolve provider defaults for Base URL / model placeholders. */

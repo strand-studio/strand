@@ -2,6 +2,7 @@ import { frontierVenues, defaultMarket } from '../lib/frontierAccounts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useLanguage } from '../contexts/LanguageContext'
+import { useNetwork } from '../contexts/NetworkContext'
 import { t } from '../i18n/translations'
 import { api } from '../lib/api'
 import { getAuthHeaders, handleJSONResponse } from '../lib/api/helpers'
@@ -89,6 +90,7 @@ interface ChatMessage {
 }
 export function TradingPlanningPage() {
   const { language } = useLanguage()
+  const { isTestnet } = useNetwork()
   const [searchParams, setSearchParams] = useSearchParams()
   const chartSeedConsumed = useRef('')
   const [observation, setObservation] = useState<AccountObservation | null>(
@@ -298,7 +300,7 @@ export function TradingPlanningPage() {
         const supported = ex.filter(
           (a) =>
             a.enabled &&
-            !a.testnet &&
+            Boolean(a.testnet) === isTestnet &&
             frontierVenues.includes(a.exchange_type || '')
         )
         const enabled = ai.filter(
@@ -346,7 +348,7 @@ export function TradingPlanningPage() {
       chart.current?.dispose()
       chart.current = null
     }
-  }, [reload, refreshHistory])
+  }, [reload, refreshHistory, isTestnet])
   // Actively refresh live runs with the exchange (state poll alone is stale).
   useEffect(() => {
     const live = data.runs.filter((r) =>
@@ -461,7 +463,7 @@ export function TradingPlanningPage() {
       ex.filter(
         (a) =>
           a.enabled &&
-          !a.testnet &&
+          Boolean(a.testnet) === isTestnet &&
           frontierVenues.includes(a.exchange_type || '')
       )
     )

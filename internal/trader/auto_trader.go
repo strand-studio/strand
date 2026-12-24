@@ -315,6 +315,14 @@ func NewAutoTrader(config AutoTraderConfig, st *store.Store, userID string) (*Au
 
 	baseURL, modelName := mcp.ResolveEndpoint(aiModel, customURL, config.CustomModelName)
 	mcpClient.SetAPIKey(apiKey, baseURL, modelName)
+	// Thinking models (e.g. Gemini flash) can sit near the old 120s ceiling;
+	// give Autopilot cycles enough room and still retry on deadline.
+	mcpClient.SetTimeout(mcp.DefaultTimeout)
+	if embedder, ok := mcpClient.(mcp.ClientEmbedder); ok {
+		if c := embedder.BaseClient(); c != nil && c.MaxTokens < mcp.DefaultMaxTokens {
+			c.SetMaxTokens(mcp.DefaultMaxTokens)
+		}
+	}
 	logger.Infof("🤖 [%s] Using %s AI", config.Name, aiModel)
 
 	if config.CustomAPIURL != "" || config.CustomModelName != "" {
@@ -526,6 +534,14 @@ func (at *AutoTrader) applyParsedStrategy(strategy *store.Strategy) error {
 
 // Run runs the automatic trading main loop
 func (at *AutoTrader) Run() error {
+	at.isRunningMutex.RLock()
+	already := at.isRunning
+	at.isRunningMutex.RUnlock()
+	if already {
+		logger.Infof("⚠️  AI-driven automatic trading system already running")
+		return nil
+	}
+
 	// All launch paths (API, restoration and manager) respect a planning lease.
 	var unlock func()
 	if at.store != nil && at.exchangeID != "" {
@@ -546,6 +562,14 @@ func (at *AutoTrader) Run() error {
 	}
 
 	at.isRunningMutex.Lock()
+	if at.isRunning {
+		at.isRunningMutex.Unlock()
+		if unlock != nil {
+			unlock()
+		}
+		logger.Infof("⚠️  AI-driven automatic trading system already running")
+		return nil
+	}
 	at.isRunning = true
 	at.isRunningMutex.Unlock()
 	if unlock != nil {

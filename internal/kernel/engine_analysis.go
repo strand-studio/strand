@@ -177,7 +177,10 @@ func fetchMarketDataWithStrategy(ctx *Context, engine *StrategyEngine) error {
 
 	// 1. First fetch data for position coins (must fetch)
 	for _, pos := range ctx.Positions {
-		data, err := market.GetWithTimeframes(pos.Symbol, timeframes, primaryTimeframe, klineCount)
+		data, err := market.GetWithTimeframesFeed(pos.Symbol, timeframes, primaryTimeframe, klineCount, market.Feed{
+			Exchange: ctx.MarketExchange,
+			Testnet:  ctx.MarketTestnet,
+		})
 		if err != nil {
 			logger.Infof("⚠️  Failed to fetch market data for position %s: %v", pos.Symbol, err)
 			continue
@@ -196,7 +199,10 @@ func fetchMarketDataWithStrategy(ctx *Context, engine *StrategyEngine) error {
 			continue
 		}
 
-		data, err := market.GetWithTimeframes(coin.Symbol, timeframes, primaryTimeframe, klineCount)
+		data, err := market.GetWithTimeframesFeed(coin.Symbol, timeframes, primaryTimeframe, klineCount, market.Feed{
+			Exchange: ctx.MarketExchange,
+			Testnet:  ctx.MarketTestnet,
+		})
 		if err != nil {
 			logger.Infof("⚠️  Failed to fetch market data for %s: %v", coin.Symbol, err)
 			continue
@@ -302,6 +308,9 @@ func extractDecisions(response string) ([]Decision, error) {
 	s := removeInvisibleRunes(response)
 	s = strings.TrimSpace(s)
 	s = fixMissingQuotes(s)
+	if looksTruncatedDecisionReply(s) {
+		return nil, fmt.Errorf("truncated completion: tagged reply ended before closing tag")
+	}
 
 	var jsonPart string
 	if match := reDecisionTag.FindStringSubmatch(s); match != nil && len(match) > 1 {
@@ -359,6 +368,16 @@ func extractDecisions(response string) ([]Decision, error) {
 	}
 
 	return decisions, nil
+}
+
+func looksTruncatedDecisionReply(s string) bool {
+	if strings.Contains(s, "<reasoning>") && !strings.Contains(s, "</reasoning>") {
+		return true
+	}
+	if strings.Contains(s, "<decision>") && !strings.Contains(s, "</decision>") {
+		return true
+	}
+	return false
 }
 
 func fixMissingQuotes(jsonStr string) string {

@@ -6,10 +6,12 @@ import {
   Download,
   Eye,
   EyeOff,
+  Lock,
   Upload,
   User,
 } from 'lucide-react'
 import { ResourcesHubPanel } from '../components/settings/ResourcesHubPanel'
+import { IpAllowlistChecklist } from '../components/common/IpAllowlistChecklist'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useTheme, type ThemeMode } from '../contexts/ThemeContext'
@@ -17,6 +19,70 @@ import { t, type Language } from '../i18n/translations'
 import { api } from '../lib/api'
 
 type Tab = 'account' | 'resources'
+
+function passwordStrength(value: string): 0 | 1 | 2 | 3 {
+  if (!value) return 0
+  let score = 0
+  if (value.length >= 8) score += 1
+  if (/[A-Za-z]/.test(value) && /\d/.test(value)) score += 1
+  if (value.length >= 12 && /[^A-Za-z0-9]/.test(value)) score += 1
+  return score as 0 | 1 | 2 | 3
+}
+
+function PasswordField({
+  id,
+  label,
+  value,
+  onChange,
+  visible,
+  onToggle,
+  autoComplete,
+  placeholder,
+  showLabel,
+  hideLabel,
+}: {
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+  visible: boolean
+  onToggle: () => void
+  autoComplete: string
+  placeholder?: string
+  showLabel: string
+  hideLabel: string
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label
+        htmlFor={id}
+        className="block text-xs font-medium text-strand-text-muted"
+      >
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          type={visible ? 'text' : 'password'}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          autoComplete={autoComplete}
+          placeholder={placeholder}
+          required
+          className="w-full rounded-xl border border-strand-border/50 bg-strand-bg-deeper px-4 py-3 pr-12 text-sm text-strand-text placeholder-strand-text-muted transition-all focus:border-strand-gold/60 focus:outline-hidden focus:ring-1 focus:ring-strand-gold/30"
+        />
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={visible ? hideLabel : showLabel}
+          className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-strand-text-muted transition-colors hover:bg-strand-bg-lighter hover:text-strand-text"
+        >
+          {visible ? <EyeOff size={16} /> : <Eye size={16} />}
+        </button>
+      </div>
+    </div>
+  )
+}
 
 function resolveTab(raw: string | null): Tab {
   // Legacy models / exchanges / channels → Resources hub
@@ -41,8 +107,13 @@ export function SettingsPage() {
     resolveTab(searchParams.get('tab'))
   )
 
+  const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [serverIP, setServerIP] = useState('')
+  const [showCurrent, setShowCurrent] = useState(false)
+  const [showNext, setShowNext] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
   const [backupBusy, setBackupBusy] = useState(false)
 
@@ -68,10 +139,30 @@ export function SettingsPage() {
     setSearchParams(next, { replace: true })
   }
 
+  useEffect(() => {
+    if (activeTab !== 'account') return
+    void api
+      .getServerIP()
+      .then((res) => setServerIP(res.public_ip || ''))
+      .catch(() => setServerIP(''))
+  }, [activeTab])
+
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!currentPassword) {
+      toast.error(t('settingsCurrentPasswordRequired', language))
+      return
+    }
     if (newPassword.length < 8) {
       toast.error(t('settingsPasswordTooShort', language))
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error(t('settingsPasswordMismatch', language))
+      return
+    }
+    if (newPassword === currentPassword) {
+      toast.error(t('settingsPasswordSameAsCurrent', language))
       return
     }
     setChangingPassword(true)
@@ -82,7 +173,10 @@ export function SettingsPage() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${localStorage.getItem('auth_token') || ''}`,
         },
-        body: JSON.stringify({ new_password: newPassword }),
+        body: JSON.stringify({
+          current_password: currentPassword,
+          new_password: newPassword,
+        }),
       })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
@@ -91,7 +185,12 @@ export function SettingsPage() {
         )
       }
       toast.success(t('settingsPasswordUpdated', language))
+      setCurrentPassword('')
       setNewPassword('')
+      setConfirmPassword('')
+      setShowCurrent(false)
+      setShowNext(false)
+      setShowConfirm(false)
     } catch (err) {
       toast.error(
         err instanceof Error
@@ -321,46 +420,159 @@ export function SettingsPage() {
               </div>
 
               <div className="border-t border-strand-border/40 pt-6">
-                <h3 className="text-sm font-semibold text-strand-text mb-4">
-                  {t('changePassword', language)}
-                </h3>
-                <form onSubmit={handleChangePassword} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-medium text-strand-text-muted mb-2">
-                      {t('newPassword', language)}
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        className="w-full bg-strand-bg-deeper border border-strand-border/40 rounded-xl px-4 py-3 pr-11 text-sm text-strand-text placeholder-strand-text-muted focus:outline-hidden focus:border-strand-gold/60 focus:ring-1 focus:ring-strand-gold/30 transition-all"
-                        placeholder={t('passwordMinChars', language)}
-                        required
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-strand-text-muted hover:text-strand-text transition-colors"
-                      >
-                        {showPassword ? (
-                          <EyeOff size={16} />
-                        ) : (
-                          <Eye size={16} />
-                        )}
-                      </button>
+                <IpAllowlistChecklist language={language} serverIP={serverIP} />
+              </div>
+
+              <div className="border-t border-strand-border/40 pt-6">
+                <div className="rounded-2xl border border-strand-border/50 bg-strand-bg p-4 sm:p-5">
+                  <div className="mb-4 flex items-start gap-3">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-strand-gold/10 text-strand-gold">
+                      <Lock size={16} />
+                    </span>
+                    <div>
+                      <h3 className="text-sm font-semibold text-strand-text">
+                        {t('changePassword', language)}
+                      </h3>
+                      <p className="mt-1 text-xs leading-5 text-strand-text-muted">
+                        {t('settingsPasswordHint', language)}
+                      </p>
                     </div>
                   </div>
-                  <button
-                    type="submit"
-                    disabled={changingPassword || newPassword.length < 8}
-                    className="w-full bg-strand-gold hover:bg-strand-gold-highlight active:scale-[0.98] text-strand-bg font-semibold py-3 rounded-xl text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {changingPassword
-                      ? t('updatingPassword', language)
-                      : t('updatePassword', language)}
-                  </button>
-                </form>
+                  <form onSubmit={handleChangePassword} className="space-y-4">
+                    <PasswordField
+                      id="current-password"
+                      label={t('settingsCurrentPassword', language)}
+                      value={currentPassword}
+                      onChange={setCurrentPassword}
+                      visible={showCurrent}
+                      onToggle={() => setShowCurrent((v) => !v)}
+                      autoComplete="current-password"
+                      showLabel={t('settingsShowPassword', language)}
+                      hideLabel={t('settingsHidePassword', language)}
+                    />
+                    <div className="space-y-2">
+                      <PasswordField
+                        id="new-password"
+                        label={t('newPassword', language)}
+                        value={newPassword}
+                        onChange={setNewPassword}
+                        visible={showNext}
+                        onToggle={() => setShowNext((v) => !v)}
+                        autoComplete="new-password"
+                        placeholder={t('passwordMinChars', language)}
+                        showLabel={t('settingsShowPassword', language)}
+                        hideLabel={t('settingsHidePassword', language)}
+                      />
+                      {newPassword ? (
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <div className="flex flex-1 gap-1.5">
+                              {[1, 2, 3].map((step) => {
+                                const strength = Math.max(
+                                  1,
+                                  passwordStrength(newPassword)
+                                )
+                                return (
+                                  <span
+                                    key={step}
+                                    className={`h-1.5 flex-1 rounded-full transition-colors ${
+                                      strength >= step
+                                        ? strength === 1
+                                          ? 'bg-strand-danger'
+                                          : strength === 2
+                                            ? 'bg-strand-gold'
+                                            : 'bg-strand-success'
+                                        : 'bg-strand-border'
+                                    }`}
+                                  />
+                                )
+                              })}
+                            </div>
+                            <span className="min-w-8 text-right text-[11px] text-strand-text-muted">
+                              {passwordStrength(newPassword) <= 1
+                                ? t('settingsPasswordStrengthWeak', language)
+                                : passwordStrength(newPassword) === 2
+                                  ? t('settingsPasswordStrengthFair', language)
+                                  : t(
+                                      'settingsPasswordStrengthStrong',
+                                      language
+                                    )}
+                            </span>
+                          </div>
+                          <ul className="space-y-1 text-[11px]">
+                            <li
+                              className={
+                                newPassword.length >= 8
+                                  ? 'text-strand-success'
+                                  : 'text-strand-danger'
+                              }
+                            >
+                              {t('settingsPasswordRuleLength', language)}
+                            </li>
+                            <li
+                              className={
+                                currentPassword &&
+                                newPassword === currentPassword
+                                  ? 'text-strand-danger'
+                                  : currentPassword &&
+                                      newPassword !== currentPassword
+                                    ? 'text-strand-success'
+                                    : 'text-strand-text-muted'
+                              }
+                            >
+                              {currentPassword &&
+                              newPassword === currentPassword
+                                ? t('settingsPasswordSameAsCurrent', language)
+                                : t('settingsPasswordRuleDifferent', language)}
+                            </li>
+                          </ul>
+                        </div>
+                      ) : null}
+                    </div>
+                    <div className="space-y-1.5">
+                      <PasswordField
+                        id="confirm-password"
+                        label={t('settingsConfirmPassword', language)}
+                        value={confirmPassword}
+                        onChange={setConfirmPassword}
+                        visible={showConfirm}
+                        onToggle={() => setShowConfirm((v) => !v)}
+                        autoComplete="new-password"
+                        placeholder={t('settingsConfirmPassword', language)}
+                        showLabel={t('settingsShowPassword', language)}
+                        hideLabel={t('settingsHidePassword', language)}
+                      />
+                      {confirmPassword ? (
+                        <p
+                          className={`text-[11px] ${
+                            confirmPassword === newPassword
+                              ? 'text-strand-success'
+                              : 'text-strand-danger'
+                          }`}
+                        >
+                          {confirmPassword === newPassword
+                            ? t('settingsPasswordMatch', language)
+                            : t('settingsPasswordMismatch', language)}
+                        </p>
+                      ) : null}
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={
+                        changingPassword ||
+                        !currentPassword ||
+                        newPassword.length < 8 ||
+                        newPassword !== confirmPassword ||
+                        newPassword === currentPassword
+                      }
+                      className="w-full rounded-xl bg-strand-gold py-3 text-sm font-semibold text-strand-bg transition-all hover:bg-strand-gold-highlight active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {changingPassword
+                        ? t('updatingPassword', language)
+                        : t('updatePassword', language)}
+                    </button>
+                  </form>
+                </div>
               </div>
             </div>
           )}

@@ -8,6 +8,8 @@ import type {
 } from '../../types'
 import { API_BASE, httpClient, CryptoService } from './helpers'
 import { diagnoseWebCryptoEnvironment } from '../crypto'
+import { applyServerProviderDefaults } from '../../components/trader/model-constants'
+import { attributedErrorFrom } from '../errorAttribution'
 
 /** Wraps secrets in the server's transport envelope when the server enables
  *  it and the page runs in a WebCrypto-capable (secure) context. */
@@ -76,7 +78,9 @@ export const configApi = {
       `${API_BASE}/supported-models`
     )
     if (!result.success) throw new Error('Failed to fetch supported models')
-    return result.data!
+    const models = Array.isArray(result.data) ? result.data : []
+    applyServerProviderDefaults(models)
+    return models
   },
 
   async getPromptTemplates(): Promise<string[]> {
@@ -107,12 +111,12 @@ export const configApi = {
       Boolean(body?.error) ||
       Boolean(result.errorData?.ok === false)
     if (failed) {
-      const message =
-        body?.error ||
-        result.message ||
-        (result.errorData as { error?: string } | undefined)?.error ||
-        'AI connection test failed'
-      throw new Error(message)
+      const source = body?.error ? body : result.errorData
+      const err = attributedErrorFrom(
+        source,
+        result.message || 'AI connection test failed'
+      )
+      throw err
     }
   },
 
@@ -138,7 +142,10 @@ export const configApi = {
       { method: 'POST', data: request, timeout: 60000, silent: true }
     )
     if (!result.success) {
-      throw new Error(result.message || 'Exchange connection test failed')
+      throw attributedErrorFrom(
+        result.errorData,
+        result.message || 'Exchange connection test failed'
+      )
     }
   },
 

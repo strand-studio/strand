@@ -67,6 +67,8 @@ func (s *Service) traderInfoFromStore(tr *store.Trader, st *store.Store) gin.H {
 		"exchange_id":            tr.ExchangeID,
 		"is_running":             isRunning,
 		"show_in_competition":    tr.ShowInCompetition,
+		"leaderboard_alias":      tr.LeaderboardAlias,
+		"leaderboard_anonymous":  tr.LeaderboardAnonymous,
 		"strategy_id":            tr.StrategyID,
 		"strategy_name":          strategyName,
 		"custom_prompt":          tr.CustomPrompt,
@@ -80,6 +82,18 @@ func (s *Service) traderInfoFromStore(tr *store.Trader, st *store.Store) gin.H {
 	}
 	if lastErr != "" {
 		out["last_runtime_error"] = lastErr
+		code := classifyRuntimeError(lastErr)
+		out["last_runtime_error_code"] = code
+		hint := runtimeErrorHint(code)
+		if isAIRuntimeError(lastErr) {
+			out["last_runtime_error_source"] = "ai"
+			hint = aiErrorHint(code)
+		} else {
+			out["last_runtime_error_source"] = "exchange"
+		}
+		if hint != "" {
+			out["last_runtime_error_hint"] = hint
+		}
 	}
 	if lastErrAt != "" {
 		out["last_runtime_error_at"] = lastErrAt
@@ -409,9 +423,12 @@ func (s *Service) consoleStartTrader(c *gin.Context) {
 			})
 			return
 		}
+		code := classifyExchangeError(err.Error())
 		writeJSON(c, http.StatusBadRequest, gin.H{
-			"error":     err.Error(),
-			"error_key": "trader.start.failed",
+			"error":      err.Error(),
+			"error_key":  "trader.start.failed",
+			"error_code": code,
+			"hint":       exchangeErrorHint(code),
 		})
 		return
 	}
@@ -590,15 +607,45 @@ func (s *Service) consoleTraderCompetition(c *gin.Context) {
 	userID := currentUserID(c)
 	id := c.Param("id")
 	var body struct {
-		ShowInCompetition bool `json:"show_in_competition"`
+		ShowInCompetition    *bool   `json:"show_in_competition"`
+		LeaderboardAlias     *string `json:"leaderboard_alias"`
+		LeaderboardAnonymous *bool   `json:"leaderboard_anonymous"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		writeErr(c, http.StatusBadRequest, err)
 		return
 	}
-	if err := st.Trader().UpdateShowInCompetition(userID, id, body.ShowInCompetition); err != nil {
-		writeErr(c, http.StatusInternalServerError, err)
-		return
+	if body.ShowInCompetition != nil {
+		if err := st.Trader().UpdateShowInCompetition(userID, id, *body.ShowInCompetition); err != nil {
+			writeErr(c, http.StatusInternalServerError, err)
+			return
+		}
+	}
+	if body.LeaderboardAlias != nil || body.LeaderboardAnonymous != nil {
+		tr, err := st.Trader().GetByID(id)
+		if err != nil || tr == nil || tr.UserID != userID {
+			writeJSON(c, http.StatusNotFound, gin.H{"error": "trader not found"})
+			return
+		}
+		alias := tr.LeaderboardAlias
+		anonymous := tr.LeaderboardAnonymous
+		if body.LeaderboardAlias != nil {
+			alias = strings.TrimSpace(*body.LeaderboardAlias)
+			if len(alias) > 32 {
+				writeJSON(c, http.StatusBadRequest, gin.H{"error": "leaderboard alias must be 32 characters or fewer"})
+				return
+			}
+		}
+		if body.LeaderboardAnonymous != nil {
+			anonymous = *body.LeaderboardAnonymous
+		}
+		if err := st.Trader().UpdateLeaderboardIdentity(userID, id, alias, anonymous); err != nil {
+			writeErr(c, http.StatusInternalServerError, err)
+			return
+		}
+	}
+	if tm := s.eng.Traders(); tm != nil {
+		tm.InvalidateCompetitionCache()
 	}
 	writeJSON(c, http.StatusOK, gin.H{"ok": true})
 }

@@ -97,7 +97,11 @@ export function setupTargetForCheck(check: LaunchCheck): SetupTarget | null {
       if (
         check.code === 'permission_denied' ||
         check.code === 'missing_credentials' ||
-        check.code === 'invalid_credentials'
+        check.code === 'invalid_credentials' ||
+        check.code === 'invalid_key_or_ip' ||
+        check.code === 'ip_not_allowed' ||
+        check.code === 'testnet_mismatch' ||
+        check.code === 'agent_not_approved'
       ) {
         return isHyperliquidVenue(check) ? 'hyperliquid' : 'exchange'
       }

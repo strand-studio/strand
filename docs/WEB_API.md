@@ -76,7 +76,10 @@ AI models are bring-your-own-key only: DeepSeek, OpenAI, Claude, Qwen, Gemini, G
 | Console routes | `/markets` · `/trade` · `/portfolio` · `/autopilot` · `/strategy` · `/leaderboard` · `/chat` · `/help` · `/settings` (legacy `/frontier` `/dashboard` `/traders` `/competition` `/faq` redirect) |
 | Chat sessions | rename / search (`?q=`), tool turns persisted (`role=tool`) |
 | Chat inline chart | `get_klines` tool_result renders `ChatKlineSpark` |
-| BYOK usage | Resources shows recorded AI spend (`usage.spend`); provider quotas live in each provider console |
+| Risk events | `GET /api/risk-events?strategy_id=&trader_id=&limit=` → `{events:[{id,trader_id,trader_name,strategy_id,kind,reason,created_at}]}` newest first (limit ≤500, default 100). `kind`: `hard_gate` · `manual_pause` · `safe_mode` · `trading_block` · `resume` · `safe_mode_clear`. `strategy_id` alone also matches traders currently bound to that strategy |
+| Error attribution | `POST /exchanges/test`, `POST /models/test`, `POST /traders/:id/start` failures add `error_code` + English `hint`; preflight checks add `hint`; `GET /my-traders` rows add `last_runtime_error_code` / `_hint` / `_source` (`ai`\|`exchange`). Codes: `invalid_credentials` · `invalid_key_or_ip` · `ip_not_allowed` · `permission_denied` · `insufficient_margin` · `rate_limited` · `clock_skew` · `network` · `timeout` · `testnet_mismatch` · `agent_not_approved` · `ai_quota` · `ai_model_not_found` · `unavailable` |
+| Model defaults | `GET /supported-models` rows include `default_base_url` / `default_model` (from `mcp.ResolveEndpoint`) |
+| BYOK usage | Resources shows recorded AI spend (`usage.spend`), optional Strand budget remaining (`usage.quota`), and provider wallet balances when published (`usage.balances`). `PUT /resources/usage-budget` `{ai_budget_usd}` sets the cap. Gemini / OpenAI / Claude keys do not publish remaining quota |
 | Live checklist | [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) |
 
 ## Local verify

@@ -19,14 +19,24 @@ const (
 	MCPClientTemperature = 0.5
 )
 
+const (
+	// DefaultMaxTokens is the completion budget for chat and Autopilot.
+	// Thinking models (Gemini flash) spend part of this on hidden reasoning;
+	// 2000 truncated live Autopilot replies before the JSON decision.
+	DefaultMaxTokens = 8192
+)
+
 var (
-	DefaultTimeout = 120 * time.Second
+	DefaultTimeout = 180 * time.Second
 
 	MaxRetryTimes = 3
 
 	retryableErrors = []string{
 		"EOF",
 		"timeout",
+		"deadline exceeded", // Go HTTP client / context timeout wording
+		"Client.Timeout",
+		"truncated completion",
 		"connection reset",
 		"connection refused",
 		"temporary failure",
@@ -189,6 +199,15 @@ func (client *Client) SetAPIKey(apiKey, apiURL, customModel string) {
 
 func (client *Client) SetTimeout(timeout time.Duration) {
 	client.HTTPClient.Timeout = timeout
+}
+
+func (client *Client) SetMaxTokens(maxTokens int) {
+	if maxTokens > 0 {
+		client.MaxTokens = maxTokens
+		if client.Cfg != nil {
+			client.Cfg.MaxTokens = maxTokens
+		}
+	}
 }
 
 // CallWithMessages template method - fixed retry flow (cannot be overridden)
@@ -358,6 +377,9 @@ func (client *Client) ParseMCPResponse(body []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if err := TruncatedCompletionError(r); err != nil {
+		return "", err
+	}
 	return r.Content, nil
 }
 
@@ -366,7 +388,8 @@ func (client *Client) ParseMCPResponse(body []byte) (string, error) {
 func (client *Client) ParseMCPResponseFull(body []byte) (*LLMResponse, error) {
 	var result struct {
 		Choices []struct {
-			Message struct {
+			FinishReason string `json:"finish_reason"`
+			Message      struct {
 				Content          string     `json:"content"`
 				ReasoningContent string     `json:"reasoning_content"`
 				ToolCalls        []ToolCall `json:"tool_calls"`
@@ -403,6 +426,7 @@ func (client *Client) ParseMCPResponseFull(body []byte) (*LLMResponse, error) {
 		Content:          msg.Content,
 		ReasoningContent: msg.ReasoningContent,
 		ToolCalls:        msg.ToolCalls,
+		FinishReason:     result.Choices[0].FinishReason,
 	}, nil
 }
 

@@ -15,6 +15,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { useLanguage } from '../../contexts/LanguageContext'
+import { useNetwork } from '../../contexts/NetworkContext'
 import { t } from '../../i18n/translations'
 import { api } from '../../lib/api'
 import {
@@ -63,6 +64,7 @@ function healthDot(row: {
 
 export function ResourcesHubPanel() {
   const { language } = useLanguage()
+  const { isTestnet } = useNetwork()
   const [searchParams, setSearchParams] = useSearchParams()
   const [loading, setLoading] = useState(true)
   const [testingKey, setTestingKey] = useState<string | null>(null)
@@ -216,11 +218,22 @@ export function ResourcesHubPanel() {
         last_error: result.ok ? undefined : result.error || '',
       })
       if (result.ok) {
+        const perm = result.permissions
+        const extra = perm
+          ? ` · read ${perm.can_read ? 'yes' : 'no'} · trade ${perm.can_trade || 'unknown'} · withdraw ${perm.can_withdraw || 'unknown'}`
+          : ''
         toast.success(
           t('resourcesTestOk', language, {
             ms: String(result.latency_ms ?? 0),
-          })
+          }) + extra
         )
+        if (perm?.withdraw_risk) {
+          toast.error(
+            language === 'zh'
+              ? '这个 API Key 可以提现，请在交易所关闭提现权限。'
+              : 'This API key can withdraw. Disable withdrawal permission on the exchange.'
+          )
+        }
       } else {
         toast.error(result.error || t('resourcesTestFailed', language))
       }
@@ -675,7 +688,11 @@ export function ResourcesHubPanel() {
         </div>
       </div>
 
-      <ResourcesUsageStrip usage={overview?.usage} language={language} />
+      <ResourcesUsageStrip
+        usage={overview?.usage}
+        language={language}
+        onBudgetSaved={() => void refresh({ quiet: true })}
+      />
 
       <section className="space-y-3 border-t border-strand-border/40 pt-6">
         <div className="flex items-center justify-between gap-3">
@@ -750,7 +767,10 @@ export function ResourcesHubPanel() {
             >
               <option value="">{t('resourcesAuto', language)}</option>
               {(overview?.exchanges || [])
-                .filter((e) => e.enabled !== false)
+                .filter(
+                  (e) =>
+                    e.enabled !== false && Boolean(e.testnet) === isTestnet
+                )
                 .map((e) => (
                   <option key={e.id} value={e.id}>
                     {String(e.account_name || e.name || e.id)}
@@ -938,7 +958,9 @@ export function ResourcesHubPanel() {
         empty={t('settingsNoExchangesYet', language)}
         addLabel={t('settingsAddExchange', language)}
         onAdd={() => openAddExchange()}
-        rows={(overview?.exchanges || []).map((e) => ({
+        rows={(overview?.exchanges || [])
+          .filter((e) => Boolean(e.testnet) === isTestnet)
+          .map((e) => ({
           id: e.id,
           title: String(e.account_name || e.name || e.id),
           subtitle: String(e.exchange_type || ''),
@@ -962,10 +984,16 @@ export function ResourcesHubPanel() {
 
 function formatUsd(n: number | undefined | null): string {
   if (n == null || !Number.isFinite(n)) return '—'
-  if (Math.abs(n) >= 100) return `$${n.toFixed(0)}`
-  if (Math.abs(n) >= 1) return `$${n.toFixed(2)}`
   if (Math.abs(n) === 0) return '$0'
+  if (Math.abs(n) >= 1) return `$${n.toFixed(2)}`
   return `$${n.toFixed(4)}`
+}
+
+function formatUsedPct(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return '0'
+  if (n < 1) return n.toFixed(2)
+  if (n < 10) return n.toFixed(1)
+  return n.toFixed(0)
 }
 
 function readUsageBucket(
@@ -982,11 +1010,50 @@ function readUsageBucket(
 function ResourcesUsageStrip({
   usage,
   language,
+  onBudgetSaved,
 }: {
   usage?: ResourcesUsage
   language: 'en' | 'zh' | 'id'
+  onBudgetSaved?: () => void
 }) {
   const spend = usage?.spend
+  const quota = usage?.quota
+  const budget = Number(quota?.budget_usd ?? 0)
+  const spentMonth = Number(quota?.spent_usd ?? spend?.month_usd ?? 0)
+  const remaining = Number(quota?.remaining_usd ?? Math.max(0, budget - spentMonth))
+  const usedPct = Number(
+    quota?.used_pct ?? (budget > 0 ? Math.min(100, (spentMonth / budget) * 100) : 0)
+  )
+  const [draftBudget, setDraftBudget] = useState(
+    budget > 0 ? String(budget) : ''
+  )
+  const [savingBudget, setSavingBudget] = useState(false)
+
+  useEffect(() => {
+    setDraftBudget(budget > 0 ? String(budget) : '')
+  }, [budget])
+
+  const saveBudget = async () => {
+    const next = Number(draftBudget)
+    if (!Number.isFinite(next) || next < 0) {
+      toast.error(t('resourcesUsageBudgetSaveFailed', language))
+      return
+    }
+    setSavingBudget(true)
+    try {
+      await resourcesApi.saveUsageBudget(next)
+      toast.success(t('resourcesUsageBudgetSaved', language))
+      onBudgetSaved?.()
+    } catch (e) {
+      toast.error(
+        e instanceof Error
+          ? e.message
+          : t('resourcesUsageBudgetSaveFailed', language)
+      )
+    } finally {
+      setSavingBudget(false)
+    }
+  }
 
   return (
     <section className="space-y-3 border-t border-strand-border/40 pt-6">
@@ -1000,9 +1067,9 @@ function ResourcesUsageStrip({
         {t('resourcesUsageDesc', language)}
       </p>
       <p className="text-[11px] text-strand-text-muted leading-relaxed">
-        {t('resourcesUsageByokHint', language)}
+        {t('resourcesUsageBudgetHint', language)}
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <div className="min-w-0">
           <div className="text-[11px] text-strand-text-muted">
             {t('resourcesUsageSpentToday', language)}
@@ -1029,7 +1096,98 @@ function ResourcesUsageStrip({
             })}
           </p>
         </div>
+        <div className="min-w-0">
+          <div className="text-[11px] text-strand-text-muted">
+            {t('resourcesUsageSpentMonth', language)}
+          </div>
+          <div className="mt-1 text-sm font-medium tabular-nums text-strand-text">
+            {formatUsd(spentMonth)}
+          </div>
+          <p className="mt-1 text-[11px] text-strand-text-muted">
+            {t('resourcesUsageCalls', language, {
+              n: spend?.month_calls ?? 0,
+            })}
+          </p>
+        </div>
       </div>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="min-w-0 flex-1">
+            <span className="text-[11px] text-strand-text-muted">
+              {t('resourcesUsageBudget', language)}
+            </span>
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={draftBudget}
+              onChange={(e) => setDraftBudget(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-strand-border/50 bg-strand-bg px-2 py-1.5 text-sm tabular-nums text-strand-text"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={savingBudget}
+            onClick={() => void saveBudget()}
+            className="text-xs px-3 py-1.5 rounded-lg bg-strand-gold text-strand-bg font-medium disabled:opacity-50"
+          >
+            {t('resourcesUsageSaveBudget', language)}
+          </button>
+        </div>
+        {budget > 0 ? (
+          <div className="space-y-1.5">
+            <div className="flex items-baseline justify-between gap-3 text-[11px]">
+              <span className="text-strand-text">
+                {t('resourcesUsageRemaining', language)} {formatUsd(remaining)}
+              </span>
+              <span className="tabular-nums text-strand-text-muted">
+                {t('resourcesUsageUsedPct', language, {
+                  n: formatUsedPct(usedPct),
+                })}
+              </span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-strand-bg-deeper">
+              <div
+                className="h-full bg-strand-gold"
+                style={{
+                  width:
+                    usedPct <= 0
+                      ? '0%'
+                      : `${Math.min(100, Math.max(usedPct, 0.8))}%`,
+                }}
+              />
+            </div>
+          </div>
+        ) : (
+          <p className="text-[11px] text-strand-text-muted">
+            {t('resourcesUsageNoBudget', language)}
+          </p>
+        )}
+      </div>
+      {(usage?.balances || []).length > 0 && (
+        <div className="space-y-1.5 pt-1">
+          <p className="text-[11px] font-medium text-strand-text-muted">
+            {t('resourcesUsageProviderBalance', language)}
+          </p>
+          <ul className="space-y-1">
+            {(usage?.balances || []).map((row) => (
+              <li
+                key={row.model_id}
+                className="flex items-baseline justify-between gap-3 text-[11px]"
+              >
+                <span className="truncate text-strand-text">
+                  {row.name || row.provider || row.model_id}
+                </span>
+                <span className="shrink-0 tabular-nums text-strand-text-muted">
+                  {row.source === 'provider' && row.remaining != null
+                    ? `${row.remaining} ${row.currency || ''}`.trim()
+                    : t('resourcesUsageBalanceUnavailable', language)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {(() => {
         const byModel = spend?.by_model_today || {}
         const entries = Object.entries(byModel)

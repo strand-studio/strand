@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../../lib/api'
+import { causeHint, causeLabel } from '../../lib/errorAttribution'
 import {
   buildDashboardPath,
   buildResourcesConfigurePath,
@@ -780,7 +781,28 @@ export function AutopilotLaunchPanel({
                     className="flex flex-wrap items-start justify-between gap-2 text-xs leading-5 text-strand-text-muted"
                   >
                     <span className="min-w-0 flex-1">
+                      {causeLabel(check.code, isZh ? 'zh' : 'en') &&
+                      check.code !== 'unavailable' ? (
+                        <span className="mr-1 font-semibold text-strand-danger">
+                          {causeLabel(check.code, isZh ? 'zh' : 'en')}
+                          {isZh ? '：' : ': '}
+                        </span>
+                      ) : null}
                       {check.message || check.id}
+                      {(() => {
+                        const hint = causeHint(
+                          check.code,
+                          isZh ? 'zh' : 'en',
+                          check.hint,
+                          check.id === 'ai_model' ? 'ai' : 'exchange'
+                        )
+                        return hint ? (
+                          <span className="mt-0.5 block text-strand-text">
+                            {isZh ? '处理：' : 'Fix: '}
+                            {hint}
+                          </span>
+                        ) : null
+                      })()}
                     </span>
                     {setupTargetForCheck(check) && (
                       <button

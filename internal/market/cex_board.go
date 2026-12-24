@@ -163,9 +163,15 @@ func finishBoard(exchange string, rows []BoardSymbol, limit int) []BoardSymbol {
 	return rows
 }
 
-// FetchCEXBoard loads a live USDT-perp board for the given CEX.
+// FetchCEXBoard loads a live USDT-perp board for the given CEX on mainnet.
 // Results are cached briefly to keep Markets refresh cheap.
 func FetchCEXBoard(ctx context.Context, exchange string, limit int) ([]BoardSymbol, error) {
+	return FetchCEXBoardNet(ctx, exchange, limit, false)
+}
+
+// FetchCEXBoardNet is FetchCEXBoard on mainnet or the venue testnet.
+// Only Binance has a testnet board today; other venues ignore the flag.
+func FetchCEXBoardNet(ctx context.Context, exchange string, limit int, testnet bool) ([]BoardSymbol, error) {
 	exchange = strings.ToLower(strings.TrimSpace(exchange))
 	if limit <= 0 {
 		limit = 500
@@ -173,9 +179,15 @@ func FetchCEXBoard(ctx context.Context, exchange string, limit int) ([]BoardSymb
 	if limit > 1000 {
 		limit = 1000
 	}
+	cacheKey := exchange
+	if testnet && (exchange == "binance" || exchange == "bybit") {
+		cacheKey = exchange + "|testnet"
+	} else {
+		testnet = false
+	}
 
 	boardCacheMu.Lock()
-	if entry, ok := boardCache[exchange]; ok && time.Since(entry.at) < boardCacheTTL {
+	if entry, ok := boardCache[cacheKey]; ok && time.Since(entry.at) < boardCacheTTL {
 		cached := append([]BoardSymbol(nil), entry.rows...)
 		boardCacheMu.Unlock()
 		if limit < len(cached) {
@@ -191,9 +203,9 @@ func FetchCEXBoard(ctx context.Context, exchange string, limit int) ([]BoardSymb
 	)
 	switch exchange {
 	case "binance":
-		rows, err = fetchBinanceBoard(ctx)
+		rows, err = fetchBinanceBoardNet(ctx, testnet)
 	case "bybit":
-		rows, err = fetchBybitBoard(ctx)
+		rows, err = fetchBybitBoardNet(ctx, testnet)
 	case "okx":
 		rows, err = fetchOKXBoard(ctx)
 	case "gate":
@@ -211,12 +223,16 @@ func FetchCEXBoard(ctx context.Context, exchange string, limit int) ([]BoardSymb
 	rows = finishBoard(exchange, rows, limit)
 
 	boardCacheMu.Lock()
-	boardCache[exchange] = boardCacheEntry{at: time.Now(), rows: append([]BoardSymbol(nil), rows...)}
+	boardCache[cacheKey] = boardCacheEntry{at: time.Now(), rows: append([]BoardSymbol(nil), rows...)}
 	boardCacheMu.Unlock()
 	return rows, nil
 }
 
 func fetchBinanceBoard(ctx context.Context) ([]BoardSymbol, error) {
+	return fetchBinanceBoardNet(ctx, false)
+}
+
+func fetchBinanceBoardNet(ctx context.Context, testnet bool) ([]BoardSymbol, error) {
 	var raw []struct {
 		Symbol             string `json:"symbol"`
 		LastPrice          string `json:"lastPrice"`
@@ -225,11 +241,15 @@ func fetchBinanceBoard(ctx context.Context) ([]BoardSymbol, error) {
 		Volume             string `json:"volume"`
 		PrevClosePrice     string `json:"prevClosePrice"`
 	}
-	if err := getBoardJSONFirst(ctx, []string{
+	urls := []string{
 		"https://fapi.binance.com/fapi/v1/ticker/24hr",
 		"https://fapi1.binance.com/fapi/v1/ticker/24hr",
 		"https://fapi2.binance.com/fapi/v1/ticker/24hr",
-	}, &raw); err != nil {
+	}
+	if testnet {
+		urls = []string{"https://testnet.binancefuture.com/fapi/v1/ticker/24hr"}
+	}
+	if err := getBoardJSONFirst(ctx, urls, &raw); err != nil {
 		return nil, err
 	}
 	out := make([]BoardSymbol, 0, len(raw))
@@ -258,6 +278,10 @@ func fetchBinanceBoard(ctx context.Context) ([]BoardSymbol, error) {
 }
 
 func fetchBybitBoard(ctx context.Context) ([]BoardSymbol, error) {
+	return fetchBybitBoardNet(ctx, false)
+}
+
+func fetchBybitBoardNet(ctx context.Context, testnet bool) ([]BoardSymbol, error) {
 	var raw struct {
 		RetCode int    `json:"retCode"`
 		RetMsg  string `json:"retMsg"`
@@ -273,10 +297,14 @@ func fetchBybitBoard(ctx context.Context) ([]BoardSymbol, error) {
 			} `json:"list"`
 		} `json:"result"`
 	}
-	if err := getBoardJSONFirst(ctx, []string{
+	urls := []string{
 		"https://api.bybit.com/v5/market/tickers?category=linear",
 		"https://api.bytick.com/v5/market/tickers?category=linear",
-	}, &raw); err != nil {
+	}
+	if testnet {
+		urls = []string{"https://api-testnet.bybit.com/v5/market/tickers?category=linear"}
+	}
+	if err := getBoardJSONFirst(ctx, urls, &raw); err != nil {
 		return nil, err
 	}
 	if raw.RetCode != 0 {

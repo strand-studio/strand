@@ -13,6 +13,8 @@ export interface LaunchCheck {
   status: LaunchCheckStatus
   code?: string
   message?: string
+  /** English fix text from the server's error attribution. */
+  hint?: string
   required?: number
   actual?: number
   asset?: string

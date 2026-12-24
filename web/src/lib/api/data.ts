@@ -68,11 +68,12 @@ export const dataApi = {
 
   async getSymbols(
     exchange = 'hyperliquid',
-    opts?: { category?: string; limit?: number; silent?: boolean }
+    opts?: { category?: string; limit?: number; silent?: boolean; testnet?: boolean }
   ): Promise<SymbolListResponse> {
     const params = new URLSearchParams({ exchange })
     if (opts?.category) params.set('category', opts.category)
     if (opts?.limit) params.set('limit', String(opts.limit))
+    if (opts?.testnet) params.set('testnet', 'true')
     const result = await httpClient.request<SymbolListResponse>(
       `${API_BASE}/symbols?${params}`,
       { silent: opts?.silent }
@@ -171,7 +172,8 @@ export const dataApi = {
     interval = '5m',
     exchange = 'hyperliquid',
     limit = 60,
-    silent?: boolean
+    silent?: boolean,
+    testnet?: boolean
   ): Promise<Kline[]> {
     const params = new URLSearchParams({
       symbol,
@@ -179,6 +181,7 @@ export const dataApi = {
       exchange,
       limit: String(limit),
     })
+    if (testnet) params.set('testnet', 'true')
     const result = await httpClient.request<Kline[]>(
       `${API_BASE}/klines?${params}`,
       { silent }
@@ -220,6 +223,19 @@ export const dataApi = {
     )
     if (!result.success) throw new Error('Failed to fetch public trader config')
     return result.data!
+  },
+
+  async saveCompetitionRules(body: {
+    reference_initial_usd: number
+    scoring: string
+    start_at?: string
+    end_at?: string
+  }): Promise<void> {
+    const result = await httpClient.request(`${API_BASE}/competition/rules`, {
+      method: 'PUT',
+      data: body,
+    })
+    if (!result.success) throw new Error(result.message || 'Failed to save rules')
   },
 
   async getCompetition(): Promise<CompetitionData> {

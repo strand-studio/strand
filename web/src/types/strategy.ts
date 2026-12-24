@@ -197,8 +197,8 @@ export interface RiskControlConfig {
 
   // Position Value Ratio - single position notional value / account equity (CODE ENFORCED)
   // Max position value = equity × this ratio
-  btc_eth_max_position_value_ratio?: number;     // default: 5 (hard per-position cap)
-  altcoin_max_position_value_ratio?: number;     // default: 5 (hard per-position cap)
+  btc_eth_max_position_value_ratio?: number;     // default: 1 (hard per-position cap)
+  altcoin_max_position_value_ratio?: number;     // default: 0.5 (hard per-position cap)
 
   // Risk Parameters
   max_margin_usage: number;        // Max margin utilization, e.g. 0.9 = 90% (CODE ENFORCED)

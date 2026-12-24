@@ -205,7 +205,9 @@ func (s *Service) consoleCompetition(c *gin.Context) {
 	cached, _ := data["traders"].([]map[string]interface{})
 	traders := make([]map[string]interface{}, 0, len(cached))
 	for _, t := range cached {
-		traders = append(traders, publicCompetitionEntry(t))
+		entry := publicCompetitionEntry(t)
+		s.applyLeaderboardName(entry)
+		traders = append(traders, entry)
 	}
 	out := gin.H{
 		"traders":     traders,
@@ -250,6 +252,34 @@ func (s *Service) consoleCompetition(c *gin.Context) {
 var publicCompetitionFields = []string{
 	"trader_id", "trader_name", "ai_model", "exchange",
 	"total_pnl_pct", "position_count", "margin_used_pct", "is_running", "error",
+}
+
+// applyLeaderboardName replaces the public trader name with the alias or a
+// short anonymous id. The internal trader name stays off the public board.
+func (s *Service) applyLeaderboardName(entry map[string]interface{}) {
+	id, _ := entry["trader_id"].(string)
+	if id == "" {
+		return
+	}
+	st := s.eng.Store()
+	if st == nil {
+		return
+	}
+	tr, err := st.Trader().GetByID(id)
+	if err != nil || tr == nil {
+		return
+	}
+	if tr.LeaderboardAnonymous {
+		short := id
+		if len(short) > 4 {
+			short = short[:4]
+		}
+		entry["trader_name"] = "Trader " + short
+		return
+	}
+	if alias := strings.TrimSpace(tr.LeaderboardAlias); alias != "" {
+		entry["trader_name"] = alias
+	}
 }
 
 func publicCompetitionEntry(t map[string]interface{}) map[string]interface{} {

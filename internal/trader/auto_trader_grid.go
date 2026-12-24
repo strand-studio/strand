@@ -303,7 +303,8 @@ func (at *AutoTrader) InitializeGrid() error {
 	// Calculate grid bounds
 	if gridConfig.UseATRBounds {
 		// Get ATR for bound calculation
-		mktData, err := market.GetWithTimeframes(gridConfig.Symbol, []string{"4h"}, "4h", 20)
+		feed := at.marketFeed()
+		mktData, err := market.GetWithTimeframesFeed(gridConfig.Symbol, []string{"4h"}, "4h", 20, feed)
 		if err != nil {
 			logger.Warnf("Failed to get market data for ATR: %v, using default bounds", err)
 			at.calculateDefaultBounds(price, gridConfig)
@@ -466,7 +467,8 @@ func (at *AutoTrader) buildGridContext() (*kernel.GridContext, error) {
 	gridConfig := at.config.StrategyConfig.GridConfig
 
 	// Get market data
-	mktData, err := market.GetWithTimeframes(gridConfig.Symbol, []string{"5m", "4h"}, "5m", 50)
+	feed := at.marketFeed()
+	mktData, err := market.GetWithTimeframesFeed(gridConfig.Symbol, []string{"5m", "4h"}, "5m", 50, feed)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get market data: %w", err)
 	}

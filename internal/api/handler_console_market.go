@@ -39,6 +39,16 @@ var curatedCEXSymbols = []gin.H{
 	{"symbol": "AAVEUSDT", "name": "Aave", "category": "crypto", "display": "AAVE"},
 }
 
+// parseTestnetQuery reads the optional testnet=true|1 query flag used by Markets.
+func parseTestnetQuery(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "1", "true", "yes":
+		return true
+	default:
+		return false
+	}
+}
+
 func normalizeExchangeQuery(raw string) string {
 	ex := strings.ToLower(strings.TrimSpace(raw))
 	switch ex {
@@ -173,6 +183,7 @@ func (s *Service) consoleSymbols(c *gin.Context) {
 		}
 	}
 	categoryFilter := strings.ToLower(strings.TrimSpace(c.Query("category")))
+	testnet := parseTestnetQuery(c.Query("testnet"))
 
 	timeout := 20 * time.Second
 	if market.SupportsLiveCEXBoard(exchange) {
@@ -235,7 +246,7 @@ func (s *Service) consoleSymbols(c *gin.Context) {
 	case "binance", "bybit", "okx", "gate", "bitget", "kucoin":
 		source := "live"
 		if market.SupportsLiveCEXBoard(exchange) {
-			live, liveErr := market.FetchCEXBoard(ctx, exchange, limit*2)
+			live, liveErr := market.FetchCEXBoardNet(ctx, exchange, limit*2, testnet)
 			if liveErr != nil {
 				market.LogCEXBoardError(exchange, liveErr)
 			} else {
@@ -344,6 +355,7 @@ func (s *Service) consoleKlines(c *gin.Context) {
 	}
 	interval := c.DefaultQuery("interval", "1h")
 	exchange := normalizeExchangeQuery(c.DefaultQuery("exchange", "hyperliquid"))
+	testnet := parseTestnetQuery(c.Query("testnet"))
 	limit := 100
 	if v := c.Query("limit"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 1000 {
@@ -383,7 +395,7 @@ func (s *Service) consoleKlines(c *gin.Context) {
 			})
 		}
 	case "binance", "bybit", "okx", "gate", "bitget", "kucoin":
-		candles, err := market.FetchCEXKlines(ctx, exchange, symbol, interval, limit)
+		candles, err := market.FetchCEXKlinesNet(ctx, exchange, symbol, interval, limit, testnet)
 		if err != nil {
 			market.LogCEXBoardError(exchange+" klines", err)
 			writeJSON(c, http.StatusOK, []any{})

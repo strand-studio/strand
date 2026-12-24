@@ -9,6 +9,18 @@ import (
 	"time"
 )
 
+func (at *AutoTrader) marketFeed() market.Feed {
+	return market.Feed{
+		Exchange: at.exchange,
+		Testnet:  at.config.Testnet || at.config.HyperliquidTestnet,
+	}
+}
+
+func (at *AutoTrader) marketSnapshot(symbol string) (*market.Data, error) {
+	feed := at.marketFeed()
+	return market.GetWithExchangeFeed(symbol, feed.Exchange, feed.Testnet)
+}
+
 const (
 	// marginOverheadFactor and takerFeeRate approximate the total funds an
 	// exchange reserves when opening a position:
@@ -66,7 +78,7 @@ func (at *AutoTrader) executeOpenLongWithRecord(decision *kernel.Decision, actio
 	}
 
 	// Get current price and reject invalid protection before opening exposure.
-	marketData, err := market.GetWithExchange(decision.Symbol, at.exchange)
+	marketData, err := at.marketSnapshot(decision.Symbol)
 	if err != nil {
 		return fmt.Errorf("failed to get market data for %s: %w", decision.Symbol, err)
 	}
@@ -182,7 +194,7 @@ func (at *AutoTrader) executeOpenShortWithRecord(decision *kernel.Decision, acti
 	}
 
 	// Get current price and reject invalid protection before opening exposure.
-	marketData, err := market.GetWithExchange(decision.Symbol, at.exchange)
+	marketData, err := at.marketSnapshot(decision.Symbol)
 	if err != nil {
 		return fmt.Errorf("failed to get market data for %s: %w", decision.Symbol, err)
 	}
@@ -280,7 +292,7 @@ func (at *AutoTrader) executeCloseLongWithRecord(decision *kernel.Decision, acti
 	logger.Infof("  🔄 Close long: %s", decision.Symbol)
 
 	// Get current price
-	marketData, err := market.GetWithExchange(decision.Symbol, at.exchange)
+	marketData, err := at.marketSnapshot(decision.Symbol)
 	if err != nil {
 		return fmt.Errorf("failed to get market data for %s: %w", decision.Symbol, err)
 	}
@@ -344,7 +356,7 @@ func (at *AutoTrader) executeCloseShortWithRecord(decision *kernel.Decision, act
 	logger.Infof("  🔄 Close short: %s", decision.Symbol)
 
 	// Get current price
-	marketData, err := market.GetWithExchange(decision.Symbol, at.exchange)
+	marketData, err := at.marketSnapshot(decision.Symbol)
 	if err != nil {
 		return fmt.Errorf("failed to get market data for %s: %w", decision.Symbol, err)
 	}

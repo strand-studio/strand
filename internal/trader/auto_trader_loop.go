@@ -610,6 +610,8 @@ func (at *AutoTrader) buildTradingContext() (*kernel.Context, error) {
 		},
 		Positions:      positionInfos,
 		CandidateCoins: candidateCoins,
+		MarketExchange: at.exchange,
+		MarketTestnet:  at.config.Testnet || at.config.HyperliquidTestnet,
 	}
 
 	// 7. Add recent closed trades (if store is available)

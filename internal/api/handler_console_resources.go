@@ -42,7 +42,7 @@ func (s *Service) consoleResourcesOverview(c *gin.Context) {
 			modelsOut = append(modelsOut, row)
 		}
 	}
-	usage := buildResourcesUsage(st)
+	usage := buildResourcesUsage(st, userID, modelRows)
 	attachModelUsage(modelsOut, modelRows, usage)
 
 	exchangesOut := []gin.H{}
@@ -123,29 +123,58 @@ func (s *Service) consoleResourcesOverview(c *gin.Context) {
 	})
 }
 
-// buildResourcesUsage summarizes recorded spend (ai_charges). BYOK providers
-// do not expose account quotas through Strand, so remaining tokens are not inventable there.
-func buildResourcesUsage(st *store.Store) gin.H {
+// buildResourcesUsage summarizes recorded spend (ai_charges), the optional
+// Strand budget remaining, and provider wallet balances when the vendor
+// publishes them. Gemini / OpenAI / Claude keys do not expose remaining quota.
+func buildResourcesUsage(st *store.Store, userID string, models []*store.AIModel) gin.H {
 	out := gin.H{}
 	if st == nil {
 		return out
 	}
 
-
+	var monthUSD float64
+	var monthCalls int64
 	if charge := st.AICharge(); charge != nil {
 		todayUSD, todayCalls, todayByModel, todayByProvider := charge.GetSummaryDetailed("today")
 		weekUSD, weekCalls, weekByModel, weekByProvider := charge.GetSummaryDetailed("week")
+		monthUSD, monthCalls, _, _ = charge.GetSummaryDetailed("month")
 		out["spend"] = gin.H{
 			"today_usd":         todayUSD,
 			"today_calls":       todayCalls,
 			"week_usd":          weekUSD,
 			"week_calls":        weekCalls,
+			"month_usd":         monthUSD,
+			"month_calls":       monthCalls,
 			"by_model_today":    chargeBucketsPublic(todayByModel),
 			"by_model_week":     chargeBucketsPublic(weekByModel),
 			"by_provider_today": chargeBucketsPublic(todayByProvider),
 			"by_provider_week":  chargeBucketsPublic(weekByProvider),
 		}
 	}
+
+	budget := 0.0
+	if d, err := st.Resources().GetDefaults(userID); err == nil && d != nil {
+		budget = d.AIBudgetUSD
+	}
+	quota := gin.H{
+		"budget_usd": budget,
+		"spent_usd":  monthUSD,
+		"period":     "month",
+	}
+	if budget > 0 {
+		remaining := budget - monthUSD
+		if remaining < 0 {
+			remaining = 0
+		}
+		usedPct := monthUSD / budget * 100
+		if usedPct > 100 {
+			usedPct = 100
+		}
+		quota["remaining_usd"] = remaining
+		quota["used_pct"] = usedPct
+	}
+	out["quota"] = quota
+	out["balances"] = probeProviderBalances(models)
 	return out
 }
 
@@ -309,8 +338,39 @@ func defaultsPublic(d *store.ResourceDefaults) gin.H {
 		"default_agent_id":    d.DefaultAgentID,
 		"default_exchange_id": d.DefaultExchangeID,
 		"alert_platform_ids":  d.AlertIDs(),
+		"ai_budget_usd":       d.AIBudgetUSD,
 		"updated_at":          d.UpdatedAt,
 	}
+}
+
+func (s *Service) consoleResourcesUsageBudgetPut(c *gin.Context) {
+	st := s.eng.Store()
+	if st == nil {
+		writeErr(c, http.StatusServiceUnavailable, errStoreUnavailable)
+		return
+	}
+	var body struct {
+		AIBudgetUSD float64 `json:"ai_budget_usd"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		writeErr(c, http.StatusBadRequest, err)
+		return
+	}
+	if body.AIBudgetUSD < 0 || body.AIBudgetUSD > 1_000_000 {
+		writeErr(c, http.StatusBadRequest, fmt.Errorf("ai_budget_usd must be between 0 and 1000000"))
+		return
+	}
+	userID := currentUserID(c)
+	if err := st.Resources().SaveAIBudget(userID, body.AIBudgetUSD); err != nil {
+		writeErr(c, http.StatusInternalServerError, err)
+		return
+	}
+	d, err := st.Resources().GetDefaults(userID)
+	if err != nil {
+		writeErr(c, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(c, http.StatusOK, gin.H{"ai_budget_usd": d.AIBudgetUSD})
 }
 
 func (s *Service) consoleResourcesDefaultsGet(c *gin.Context) {
@@ -344,14 +404,18 @@ func (s *Service) consoleResourcesDefaultsPut(c *gin.Context) {
 		return
 	}
 	userID := currentUserID(c)
+	existing, _ := st.Resources().GetDefaults(userID)
 	d := &store.ResourceDefaults{
 		UserID:            userID,
 		DefaultModelID:    strings.TrimSpace(body.DefaultModelID),
 		DefaultAgentID:    strings.TrimSpace(body.DefaultAgentID),
 		DefaultExchangeID: strings.TrimSpace(body.DefaultExchangeID),
 	}
+	if existing != nil {
+		d.AIBudgetUSD = existing.AIBudgetUSD
+		d.DisabledAgents = existing.DisabledAgents
+	}
 	if body.AlertPlatformIDs == nil {
-		existing, _ := st.Resources().GetDefaults(userID)
 		if existing != nil {
 			d.SetAlertIDs(existing.AlertIDs())
 		} else {
@@ -421,13 +485,19 @@ func (s *Service) consoleResourceTest(c *gin.Context) {
 		})
 		return
 	}
-	writeJSON(c, http.StatusOK, gin.H{
+	payload := gin.H{
 		"ok":         true,
 		"latency_ms": latency,
 		"tested_at":  time.Now().UTC().Format(time.RFC3339),
 		"kind":       kind,
 		"id":         id,
-	})
+	}
+	if kind == store.ResourceKindExchange {
+		if ex, err := st.Exchange().GetByID(userID, id); err == nil && ex != nil {
+			payload["permissions"] = probeExchangePermissions(ex)
+		}
+	}
+	writeJSON(c, http.StatusOK, payload)
 }
 
 func (s *Service) testResourceModel(userID, modelID string) error {
@@ -574,4 +644,3 @@ func (s *Service) consoleAgentSetEnabled(c *gin.Context) {
 	}
 	writeJSON(c, http.StatusOK, gin.H{"id": id, "enabled": body.Enabled})
 }
-

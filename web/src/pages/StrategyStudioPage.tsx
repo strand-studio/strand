@@ -16,6 +16,8 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { t } from '../i18n/translations'
 import { DeepVoidBackground } from '../components/common/DeepVoidBackground'
 import { api } from '../lib/api'
+import { causeHint, causeLabel } from '../lib/errorAttribution'
+import useSWR from 'swr'
 import { confirmToast, notify } from '../lib/notify'
 import type {
   AIStrategyConfig,
@@ -257,16 +259,16 @@ function defaultIndicators(
 
 function defaultRisk(risk?: Partial<RiskControlConfig>): RiskControlConfig {
   const leverage =
-    risk?.altcoin_max_leverage || risk?.btc_eth_max_leverage || 10
+    risk?.altcoin_max_leverage || risk?.btc_eth_max_leverage || 5
   return {
-    max_positions: risk?.max_positions || 8,
-    btc_eth_max_leverage: leverage,
-    altcoin_max_leverage: leverage,
+    max_positions: risk?.max_positions || 4,
+    btc_eth_max_leverage: risk?.btc_eth_max_leverage || leverage,
+    altcoin_max_leverage: risk?.altcoin_max_leverage || 3,
     btc_eth_max_position_value_ratio:
-      risk?.btc_eth_max_position_value_ratio || 5,
+      risk?.btc_eth_max_position_value_ratio || 1,
     altcoin_max_position_value_ratio:
-      risk?.altcoin_max_position_value_ratio || 5,
-    max_margin_usage: risk?.max_margin_usage || 1.0,
+      risk?.altcoin_max_position_value_ratio || 0.5,
+    max_margin_usage: risk?.max_margin_usage || 0.7,
     min_position_size: risk?.min_position_size || 12,
     min_risk_reward_ratio: risk?.min_risk_reward_ratio || 3,
     min_confidence: risk?.min_confidence || 78,
@@ -498,12 +500,12 @@ export function StrategyStudioPage() {
         }),
         risk_control: defaultRisk({
           ...defaultConfig.ai_config?.risk_control,
-          max_positions: 8,
-          btc_eth_max_leverage: 10,
-          altcoin_max_leverage: 10,
-          btc_eth_max_position_value_ratio: 5,
-          altcoin_max_position_value_ratio: 5,
-          max_margin_usage: 1.0,
+          max_positions: 4,
+          btc_eth_max_leverage: 5,
+          altcoin_max_leverage: 3,
+          btc_eth_max_position_value_ratio: 1,
+          altcoin_max_position_value_ratio: 0.5,
+          max_margin_usage: 0.7,
           min_confidence: 78,
           min_risk_reward_ratio: 3,
         }),
@@ -1140,6 +1142,11 @@ export function StrategyStudioPage() {
                 ) : null}
               </section>
 
+              <StrategyRiskHistory
+                strategyId={selectedStrategy?.id}
+                language={language}
+              />
+
               <BacktestPanel
                 strategyId={selectedStrategy?.id}
                 language={language}
@@ -1152,6 +1159,19 @@ export function StrategyStudioPage() {
                       <Sparkles className="h-4 w-4 text-strand-gold" />
                       {text(language, '候选标的', 'Coin universe')}
                     </div>
+                    <p className="mt-1 text-xs text-strand-text-muted">
+                      {coinSource?.source_type === 'static'
+                        ? text(
+                            language,
+                            '固定名单：只交易你勾选的标的。未勾选的币不会进入本轮决策。',
+                            'Fixed list: only the coins you select enter this cycle. Unselected coins are skipped.'
+                          )
+                        : text(
+                            language,
+                            '市场排行：按成交量或涨跌幅取前列，再经过流动性过滤。已有持仓的标的会保留。',
+                            'Market ranking: top coins by volume or change, then a liquidity filter. Coins already in a position stay.'
+                          )}
+                    </p>
                     <div className="mt-1 text-xs text-strand-text-muted">
                       {text(
                         language,
@@ -1589,6 +1609,213 @@ export function StrategyStudioPage() {
       </div>
     </DeepVoidBackground>
   )
+}
+
+function StrategyRiskHistory({
+  strategyId,
+  language,
+}: {
+  strategyId?: string
+  language: string
+}) {
+  const { data: traders } = useSWR(
+    strategyId ? ['strategy-risk-traders', strategyId] : null,
+    () => api.getTraders(true)
+  )
+  const bound = (traders || []).filter((tr) => tr.strategy_id === strategyId)
+  const { data: statuses } = useSWR(
+    bound.length > 0
+      ? ['strategy-risk-status', bound.map((tr) => tr.trader_id).join(',')]
+      : null,
+    async () =>
+      Promise.all(
+        bound.map(async (tr) => ({
+          trader: tr,
+          status: await api.getStatus(tr.trader_id, true).catch(() => null),
+        }))
+      ),
+    { refreshInterval: 15000 }
+  )
+
+  const { data: events, error: eventsError } = useSWR(
+    strategyId ? ['strategy-risk-events', strategyId] : null,
+    () => api.getRiskEvents({ strategy_id: strategyId, limit: 50 }),
+    { refreshInterval: 30000 }
+  )
+  const zh = language === 'zh'
+
+  const active = (statuses || []).flatMap(({ trader, status }) => {
+    const items: { key: string; tone: RiskTone; label: string; text: string }[] =
+      []
+    if (status?.paused) {
+      items.push({
+        key: `${trader.trader_id}-paused`,
+        tone: 'danger',
+        label: `${trader.trader_name} · ${zh ? '硬闸暂停中' : 'Paused by gate'}`,
+        text: status.pause_reason || '',
+      })
+    }
+    if (status?.safe_mode) {
+      items.push({
+        key: `${trader.trader_id}-safe`,
+        tone: 'warn',
+        label: `${trader.trader_name} · Safe Mode`,
+        text: status.safe_mode_reason || '',
+      })
+    }
+    if (trader.last_runtime_error) {
+      const cause = causeLabel(
+        trader.last_runtime_error_code,
+        zh ? 'zh' : 'en'
+      )
+      const hint = causeHint(
+        trader.last_runtime_error_code,
+        zh ? 'zh' : 'en',
+        trader.last_runtime_error_hint,
+        trader.last_runtime_error_source === 'ai' ? 'ai' : 'exchange'
+      )
+      items.push({
+        key: `${trader.trader_id}-err`,
+        tone: 'warn',
+        label: `${trader.trader_name} · ${
+          cause && trader.last_runtime_error_code !== 'unavailable'
+            ? cause
+            : zh
+              ? '运行错误'
+              : 'Runtime error'
+        }`,
+        text: hint
+          ? `${trader.last_runtime_error}\n${zh ? '处理：' : 'Fix: '}${hint}`
+          : trader.last_runtime_error,
+      })
+    }
+    return items
+  })
+
+  const history = events || []
+
+  return (
+    <section className="rounded-lg border border-strand-border bg-strand-bg-lighter p-4">
+      <h2 className="text-sm font-semibold text-strand-text">
+        {zh ? '风控触发记录' : 'Risk trigger history'}
+      </h2>
+      <p className="mt-1 text-xs text-strand-text-muted">
+        {zh
+          ? '使用这条策略的 Autopilot：当前生效的风控，以及硬闸 / Safe Mode / 交易阻断的历史触发与解除。'
+          : 'Autopilots on this strategy: risk gates active now, plus past hard gate / Safe Mode / trading block triggers and releases.'}
+      </p>
+
+      <h3 className="mt-3 text-xs font-semibold uppercase tracking-wide text-strand-text-muted">
+        {zh ? '当前状态' : 'Now'}
+      </h3>
+      {bound.length === 0 ? (
+        <p className="mt-1 text-xs text-strand-text-muted">
+          {zh
+            ? '还没有 Autopilot 绑定这条策略。'
+            : 'No Autopilot is bound to this strategy yet.'}
+        </p>
+      ) : active.length === 0 ? (
+        <p className="mt-1 text-xs text-strand-success">
+          {zh ? '当前没有触发中的风控。' : 'No risk gate is active right now.'}
+        </p>
+      ) : (
+        <ul className="mt-1 space-y-1.5">
+          {active.map((row) => (
+            <li
+              key={row.key}
+              className={`rounded-md border px-2.5 py-1.5 text-xs ${RISK_TONE_CLASS[row.tone]}`}
+            >
+              <div className="font-semibold">{row.label}</div>
+              {row.text ? (
+                <div className="mt-0.5 whitespace-pre-line text-strand-text">
+                  {row.text}
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-strand-text-muted">
+        {zh ? '历史记录' : 'History'}
+      </h3>
+      {eventsError ? (
+        <p className="mt-1 text-xs text-strand-danger">
+          {zh ? '历史记录加载失败。' : 'Failed to load history.'}
+        </p>
+      ) : !events ? (
+        <p className="mt-1 text-xs text-strand-text-muted">
+          {zh ? '加载中…' : 'Loading…'}
+        </p>
+      ) : history.length === 0 ? (
+        <p className="mt-1 text-xs text-strand-text-muted">
+          {zh
+            ? '还没有风控触发记录。日亏损 / 回撤硬闸、Safe Mode、交易阻断触发后会出现在这里。'
+            : 'No risk events yet. Daily-loss / drawdown gates, Safe Mode and trading blocks appear here when they fire.'}
+        </p>
+      ) : (
+        <ol className="mt-1 max-h-72 space-y-1 overflow-y-auto pr-1">
+          {history.map((ev) => {
+            const meta = riskKindMeta(ev.kind, zh)
+            return (
+              <li
+                key={ev.id}
+                className="flex items-start gap-2 border-b border-strand-border/40 py-1.5 text-xs last:border-b-0"
+              >
+                <span
+                  className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${RISK_TONE_CLASS[meta.tone]}`}
+                >
+                  {meta.label}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-strand-text">
+                    <span className="font-medium">{ev.trader_name || ev.trader_id}</span>
+                    {ev.reason ? (
+                      <span className="text-strand-text-muted"> · {ev.reason}</span>
+                    ) : null}
+                  </div>
+                  <time
+                    className="text-[11px] text-strand-text-muted"
+                    dateTime={ev.created_at}
+                  >
+                    {new Date(ev.created_at).toLocaleString(zh ? 'zh-CN' : undefined)}
+                  </time>
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </section>
+  )
+}
+
+type RiskTone = 'danger' | 'warn' | 'ok' | 'neutral'
+
+const RISK_TONE_CLASS: Record<RiskTone, string> = {
+  danger: 'border-strand-danger/40 bg-strand-danger/10 text-strand-danger',
+  warn: 'border-strand-gold/40 bg-strand-gold/10 text-strand-gold',
+  ok: 'border-strand-success/40 bg-strand-success/10 text-strand-success',
+  neutral: 'border-strand-border bg-strand-bg text-strand-text-muted',
+}
+
+function riskKindMeta(kind: string, zh: boolean): { label: string; tone: RiskTone } {
+  switch (kind) {
+    case 'hard_gate':
+      return { label: zh ? '硬闸' : 'Hard gate', tone: 'danger' }
+    case 'manual_pause':
+      return { label: zh ? '手动暂停' : 'Paused', tone: 'neutral' }
+    case 'safe_mode':
+      return { label: 'Safe Mode', tone: 'warn' }
+    case 'trading_block':
+      return { label: zh ? '交易阻断' : 'Trade block', tone: 'danger' }
+    case 'resume':
+      return { label: zh ? '恢复' : 'Resumed', tone: 'ok' }
+    case 'safe_mode_clear':
+      return { label: zh ? '退出 Safe Mode' : 'Safe Mode off', tone: 'ok' }
+    default:
+      return { label: kind, tone: 'neutral' }
+  }
 }
 
 export default StrategyStudioPage

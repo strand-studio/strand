@@ -3,6 +3,8 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"strings"
 )
 
 // Message represents a conversation message.
@@ -38,6 +40,34 @@ type LLMResponse struct {
 	Content          string     // Plain-text reply (final answer)
 	ReasoningContent string     // Thinking-model reasoning content
 	ToolCalls        []ToolCall // Structured tool invocations
+	FinishReason     string     // Provider stop reason, e.g. stop / length / tool_calls
+}
+
+// TruncatedCompletionError reports a reply that hit the completion budget
+// before the model finished. Callers retry rather than treating the partial
+// text as a finished Autopilot decision.
+func TruncatedCompletionError(r *LLMResponse) error {
+	if r == nil {
+		return nil
+	}
+	reason := strings.ToLower(strings.TrimSpace(r.FinishReason))
+	if reason == "length" || reason == "max_tokens" {
+		return fmt.Errorf("truncated completion: finish_reason=%s", r.FinishReason)
+	}
+	if looksTruncatedTaggedReply(r.Content) {
+		return fmt.Errorf("truncated completion: tagged reply ended before closing tag")
+	}
+	return nil
+}
+
+func looksTruncatedTaggedReply(s string) bool {
+	if strings.Contains(s, "<reasoning>") && !strings.Contains(s, "</reasoning>") {
+		return true
+	}
+	if strings.Contains(s, "<decision>") && !strings.Contains(s, "</decision>") {
+		return true
+	}
+	return false
 }
 
 // Tool represents a tool/function that AI can call

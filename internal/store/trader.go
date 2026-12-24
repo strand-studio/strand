@@ -2,6 +2,7 @@ package store
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -29,7 +30,9 @@ type Trader struct {
 	ScanIntervalMinutes int       `gorm:"column:scan_interval_minutes;default:15" json:"scan_interval_minutes"`
 	IsRunning           bool      `gorm:"column:is_running;default:false" json:"is_running"`
 	IsCrossMargin       bool      `gorm:"column:is_cross_margin;default:true" json:"is_cross_margin"`
-	ShowInCompetition   bool      `gorm:"column:show_in_competition;default:true" json:"show_in_competition"`
+	ShowInCompetition    bool   `gorm:"column:show_in_competition;default:true" json:"show_in_competition"`
+	LeaderboardAlias     string `gorm:"column:leaderboard_alias;default:''" json:"leaderboard_alias"`
+	LeaderboardAnonymous bool   `gorm:"column:leaderboard_anonymous;default:false" json:"leaderboard_anonymous"`
 	CreatedAt           time.Time `gorm:"column:created_at;autoCreateTime" json:"created_at"`
 	UpdatedAt           time.Time `gorm:"column:updated_at;autoUpdateTime" json:"updated_at"`
 
@@ -102,6 +105,17 @@ func (s *TraderStore) UpdateShowInCompetition(userID, id string, showInCompetiti
 	return s.db.Model(&Trader{}).
 		Where("id = ? AND user_id = ?", id, userID).
 		Update("show_in_competition", showInCompetition).Error
+}
+
+// UpdateLeaderboardIdentity sets the public leaderboard name. Empty alias keeps
+// the trader name unless anonymous is set, in which case the board shows a short id.
+func (s *TraderStore) UpdateLeaderboardIdentity(userID, id, alias string, anonymous bool) error {
+	return s.db.Model(&Trader{}).
+		Where("id = ? AND user_id = ?", id, userID).
+		Updates(map[string]interface{}{
+			"leaderboard_alias":     strings.TrimSpace(alias),
+			"leaderboard_anonymous": anonymous,
+		}).Error
 }
 
 // Update updates trader configuration

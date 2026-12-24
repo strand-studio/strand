@@ -36,6 +36,7 @@ type Store struct {
 	competitionSettings   *CompetitionSettingsStore
 	messaging             *MessagingStore
 	resources             *ResourceStore
+	riskEvents            *RiskEventStore
 
 	mu sync.RWMutex
 }
@@ -180,6 +181,9 @@ func (s *Store) initTables() error {
 	}
 	if err := s.Resources().initTables(); err != nil {
 		return fmt.Errorf("failed to initialize resource health tables: %w", err)
+	}
+	if err := s.RiskEvents().initTables(); err != nil {
+		return fmt.Errorf("failed to initialize risk event tables: %w", err)
 	}
 	if err := s.initPlanningLiveTables(); err != nil {
 		return fmt.Errorf("failed to initialize planning live tables: %w", err)
@@ -384,6 +388,16 @@ func (s *Store) Resources() *ResourceStore {
 		s.resources = NewResourceStore(s.gdb)
 	}
 	return s.resources
+}
+
+// RiskEvents stores Autopilot hard-gate / safe-mode transitions.
+func (s *Store) RiskEvents() *RiskEventStore {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.riskEvents == nil {
+		s.riskEvents = NewRiskEventStore(s.gdb)
+	}
+	return s.riskEvents
 }
 
 // Close closes database connection

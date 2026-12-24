@@ -182,6 +182,17 @@ export const traderApi = {
       throw new Error('Failed to update competition visibility')
   },
 
+  async updateLeaderboardIdentity(
+    traderId: string,
+    body: { leaderboard_alias?: string; leaderboard_anonymous?: boolean }
+  ): Promise<void> {
+    const result = await httpClient.put(
+      `${API_BASE}/traders/${traderId}/competition`,
+      body
+    )
+    if (!result.success) throw new Error('Failed to update leaderboard name')
+  },
+
   async closePosition(
     traderId: string,
     symbol: string,

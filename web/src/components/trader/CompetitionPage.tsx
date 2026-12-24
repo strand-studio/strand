@@ -21,7 +21,26 @@ export function CompetitionPage() {
   const [selectedTrader, setSelectedTrader] = useState<any>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
 
-  const { data: competition } = useSWR<CompetitionData>(
+  const { data: me } = useSWR(
+    isLoggedIn ? 'me' : null,
+    async () => {
+      const res = await fetch('/api/me', {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem('auth_token') || ''}`,
+        },
+      })
+      if (!res.ok) return { is_admin: false }
+      return (await res.json()) as { is_admin?: boolean }
+    }
+  )
+  const [ruleDraft, setRuleDraft] = useState({
+    reference: '1000',
+    scoring: 'pnl_pct',
+    start: '',
+    end: '',
+  })
+
+  const { data: competition, mutate: mutateCompetition } = useSWR<CompetitionData>(
     'competition',
     api.getCompetition,
     {
@@ -32,6 +51,7 @@ export function CompetitionPage() {
   )
 
   const handleTraderClick = async (traderId: string) => {
+    if (!isLoggedIn) return
     try {
       const traderConfig = await api.getPublicTraderConfig(traderId)
       setSelectedTrader(traderConfig)
@@ -62,6 +82,69 @@ export function CompetitionPage() {
           ? ` · window ${competition.rules.start_at}${competition.rules.end_at ? ` → ${competition.rules.end_at}` : ''}`
           : ''}
       </p>
+      {me?.is_admin ? (
+        <form
+          className="mt-3 grid gap-2 sm:grid-cols-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void api
+              .saveCompetitionRules({
+                reference_initial_usd: Number(ruleDraft.reference) || 1000,
+                scoring: ruleDraft.scoring,
+                start_at: ruleDraft.start
+                  ? new Date(ruleDraft.start).toISOString()
+                  : '',
+                end_at: ruleDraft.end ? new Date(ruleDraft.end).toISOString() : '',
+              })
+              .then(() => mutateCompetition())
+              .catch(() => undefined)
+          }}
+        >
+          <input
+            className="rounded border border-strand-border bg-strand-bg px-2 py-1 text-xs"
+            value={ruleDraft.reference}
+            onChange={(e) =>
+              setRuleDraft((d) => ({ ...d, reference: e.target.value }))
+            }
+            aria-label="Reference initial USD"
+          />
+          <select
+            className="rounded border border-strand-border bg-strand-bg px-2 py-1 text-xs"
+            value={ruleDraft.scoring}
+            onChange={(e) =>
+              setRuleDraft((d) => ({ ...d, scoring: e.target.value }))
+            }
+          >
+            <option value="pnl_pct">pnl_pct</option>
+            <option value="normalized_initial">normalized_initial</option>
+            <option value="window_equity">window_equity</option>
+          </select>
+          <input
+            type="datetime-local"
+            className="rounded border border-strand-border bg-strand-bg px-2 py-1 text-xs"
+            value={ruleDraft.start}
+            onChange={(e) =>
+              setRuleDraft((d) => ({ ...d, start: e.target.value }))
+            }
+            aria-label="Window start"
+          />
+          <input
+            type="datetime-local"
+            className="rounded border border-strand-border bg-strand-bg px-2 py-1 text-xs"
+            value={ruleDraft.end}
+            onChange={(e) =>
+              setRuleDraft((d) => ({ ...d, end: e.target.value }))
+            }
+            aria-label="Window end"
+          />
+          <button
+            type="submit"
+            className="rounded bg-strand-gold px-3 py-1 text-xs font-semibold text-strand-bg sm:col-span-4"
+          >
+            {language === 'zh' ? '保存竞赛规则' : 'Save competition rules'}
+          </button>
+        </form>
+      ) : null}
     </div>
   ) : null
 

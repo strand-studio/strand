@@ -2,6 +2,14 @@ import React, { useState, useEffect } from 'react'
 import type { Exchange } from '../../types'
 import { t, type Language } from '../../i18n/translations'
 import { api } from '../../lib/api'
+import { formatAttributedError } from '../../lib/errorAttribution'
+import {
+  validateAsterFields,
+  validateLighterFields,
+  type AsterFieldErrors,
+  type LighterFieldErrors,
+} from '../../lib/walletCredentialFormat'
+import { IpAllowlistChecklist } from '../common/IpAllowlistChecklist'
 import { useAuth } from '../../contexts/AuthContext'
 import { HyperliquidWalletConnect } from '../common/HyperliquidWalletConnect'
 import { HyperliquidFundsPanel } from '../common/HyperliquidFundsPanel'
@@ -24,7 +32,6 @@ import {
   Shield,
   ChevronLeft,
   Check,
-  Copy,
   ArrowRight,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -59,6 +66,100 @@ function testnetVenueLabel(exchangeType: string, lang: 'zh' | 'en'): string {
     default:
       return exchangeType
   }
+}
+
+function walletInputStyle(error?: string): React.CSSProperties {
+  return {
+    background: 'var(--background)',
+    border: `1px solid ${error ? 'var(--strand-danger, #ef4444)' : 'var(--panel-border)'}`,
+    color: 'var(--text-primary)',
+  }
+}
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null
+  return (
+    <p role="alert" className="text-xs text-strand-danger">
+      {message}
+    </p>
+  )
+}
+
+const WALLET_BIND_STEPS: Record<
+  'aster' | 'lighter',
+  { zh: string[]; en: string[]; link: string; linkLabel: string }
+> = {
+  aster: {
+    link: 'https://www.asterdex.com/en/api-management',
+    linkLabel: 'asterdex.com → API',
+    zh: [
+      '在 Aster 的 API 管理页创建 API Pro 钱包（Signer），并授权给主钱包。',
+      'User 填主钱包地址，Signer 填 API 钱包地址，两者都是 0x + 40 位十六进制。',
+      'Private Key 填 API 钱包私钥（64 位十六进制），主钱包私钥不要填。',
+      '保存前自动查询余额校验；Aster 只有 Mainnet。',
+    ],
+    en: [
+      'Create an API Pro wallet (Signer) on Aster API Management and authorize it for your main wallet.',
+      'User = main wallet address, Signer = API wallet address (both 0x + 40 hex).',
+      'Private Key = the API wallet private key (64 hex). Keep the main wallet key out of Strand.',
+      'Save runs a live balance check. Aster is Mainnet only.',
+    ],
+  },
+  lighter: {
+    link: 'https://app.lighter.xyz/apikeys',
+    linkLabel: 'app.lighter.xyz → API Keys',
+    zh: [
+      '在 Lighter 的 API Keys 页面生成一把 API Key，记下它的 Index。',
+      '钱包地址填账户对应的 L1 钱包地址（0x + 40 位十六进制）。',
+      'API Key 私钥为 80 位十六进制（40 字节），Index 范围 0–255，与页面显示一致。',
+      '保存前自动查询余额校验；Lighter 只支持 Mainnet。',
+    ],
+    en: [
+      'Generate an API key on Lighter → API Keys and note its index.',
+      'Wallet address = the L1 wallet of the account (0x + 40 hex).',
+      'API key private key is 80 hex characters (40 bytes); index 0–255 as shown on Lighter.',
+      'Save runs a live balance check. Lighter is Mainnet only.',
+    ],
+  },
+}
+
+function WalletBindSteps({
+  exchangeType,
+  language,
+}: {
+  exchangeType: 'aster' | 'lighter'
+  language: Language
+}) {
+  const cfg = WALLET_BIND_STEPS[exchangeType]
+  const steps = language === 'zh' ? cfg.zh : cfg.en
+  return (
+    <section className="rounded-xl border border-strand-gold/25 bg-strand-gold/5 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold text-strand-gold">
+          {language === 'zh' ? '绑定步骤' : 'How to connect'}
+        </h4>
+        <a
+          href={cfg.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-xs text-strand-gold hover:underline"
+        >
+          {cfg.linkLabel}
+          <ExternalLink className="h-3 w-3" />
+        </a>
+      </div>
+      <ol className="mt-3 space-y-2">
+        {steps.map((step, i) => (
+          <li key={i} className="flex items-start gap-2.5 text-xs text-strand-text">
+            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-strand-border text-[11px] font-bold text-strand-text-muted">
+              {i + 1}
+            </span>
+            <span>{step}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
 }
 
 interface ExchangeConfigModalProps {
@@ -233,7 +334,6 @@ export function ExchangeConfigModal({
     message: string
   } | null>(null)
   const [loadingIP, setLoadingIP] = useState(false)
-  const [copiedIP, setCopiedIP] = useState(false)
   const [webCryptoStatus, setWebCryptoStatus] =
     useState<WebCryptoCheckStatus>('idle')
   const [showBinanceGuide, setShowBinanceGuide] = useState(false)
@@ -348,30 +448,37 @@ export function ExchangeConfigModal({
     }
   }, [needsWhitelistIP, serverIP])
 
-  const handleCopyIP = async (ip: string) => {
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(ip)
-        setCopiedIP(true)
-        setTimeout(() => setCopiedIP(false), 2000)
-        toast.success(t('ipCopied', language))
-      } else {
-        const textArea = document.createElement('textarea')
-        textArea.value = ip
-        textArea.style.position = 'fixed'
-        textArea.style.left = '-999999px'
-        document.body.appendChild(textArea)
-        textArea.select()
-        document.execCommand('copy')
-        document.body.removeChild(textArea)
-        setCopiedIP(true)
-        setTimeout(() => setCopiedIP(false), 2000)
-        toast.success(t('ipCopied', language))
-      }
-    } catch {
-      toast.error(t('copyIPFailed', language))
-    }
-  }
+  // Field-level format checks for wallet venues (mirror credential_format.go).
+  const walletErrors: AsterFieldErrors & LighterFieldErrors =
+    currentExchangeType === 'aster'
+      ? validateAsterFields(
+          {
+            user: asterUser,
+            signer: asterSigner,
+            privateKey: asterPrivateKey,
+          },
+          language
+        )
+      : currentExchangeType === 'lighter'
+        ? validateLighterFields(
+            {
+              walletAddr: lighterWalletAddr,
+              apiKeyPrivateKey: lighterApiKeyPrivateKey,
+              apiKeyIndex: lighterApiKeyIndex,
+            },
+            language
+          )
+        : {}
+  const walletFormIncomplete =
+    currentExchangeType === 'aster'
+      ? !asterUser.trim() || !asterSigner.trim() || !asterPrivateKey.trim()
+      : currentExchangeType === 'lighter'
+        ? !lighterWalletAddr.trim() || !lighterApiKeyPrivateKey.trim()
+        : false
+  const walletBlocked =
+    Object.keys(walletErrors).length > 0 || walletFormIncomplete
+  const walletTestnetBlocked =
+    testnet && !TESTNET_EXCHANGES.has(currentExchangeType || '')
 
   const secureInputContextLabel =
     secureInputTarget === 'aster'
@@ -554,10 +661,11 @@ export function ExchangeConfigModal({
         )
       }
     } catch (error) {
-      const message =
-        error instanceof Error && error.message
-          ? error.message
-          : 'Connection test failed. Credentials were not saved.'
+      const message = formatAttributedError(
+        error,
+        language,
+        'Connection test failed. Credentials were not saved.'
+      )
       setSaveError(message)
       toast.error(message)
     } finally {
@@ -914,40 +1022,12 @@ export function ExchangeConfigModal({
                   </div>
                 )}
 
-              {currentExchangeType === 'aster' && (
-                <div
-                  className="p-3 rounded-xl text-xs"
-                  style={{
-                    background: 'color-mix(in srgb, var(--strand-accent) 8%, transparent)',
-                    border: '1px solid color-mix(in srgb, var(--strand-accent) 22%, transparent)',
-                    color: 'var(--text-tertiary)',
-                  }}
-                >
-                  {language === 'zh'
-                    ? 'Aster 使用 API Pro（User / Signer / Private Key）。保存前会做余额连通性校验；请确认字段来自同一套 API Pro 凭证。'
-                    : 'Aster uses API Pro (User / Signer / Private Key). Save runs a live balance check — fields must belong to the same API Pro credential set.'}
-                </div>
-              )}
-
-              {currentExchangeType === 'lighter' && (
-                <div
-                  className="p-3 rounded-xl text-xs"
-                  style={{
-                    background: testnet
-                      ? 'var(--binance-red-bg)'
-                      : 'color-mix(in srgb, var(--strand-accent) 8%, transparent)',
-                    border: `1px solid ${
-                      testnet
-                        ? 'var(--binance-red-border)'
-                        : 'color-mix(in srgb, var(--strand-accent) 22%, transparent)'
-                    }`,
-                    color: 'var(--text-tertiary)',
-                  }}
-                >
-                  {language === 'zh'
-                    ? '需要钱包地址 + API Key 私钥 + Index（Lighter 走 Mainnet）。'
-                    : 'Needs wallet address + API key private key + index (Lighter runs on Mainnet).'}
-                </div>
+              {(currentExchangeType === 'aster' ||
+                currentExchangeType === 'lighter') && (
+                <WalletBindSteps
+                  exchangeType={currentExchangeType}
+                  language={language}
+                />
               )}
 
               {/* CEX Fields */}
@@ -1121,57 +1201,17 @@ export function ExchangeConfigModal({
                   )}
 
                   {needsWhitelistIP && (
-                    <div
-                      className="p-4 rounded-xl"
-                      style={{
-                        background: 'color-mix(in srgb, var(--strand-accent) 10%, transparent)',
-                        border: '1px solid color-mix(in srgb, var(--strand-accent) 20%, transparent)',
-                      }}
-                    >
-                      <div
-                        className="text-sm font-semibold mb-2"
-                        style={{ color: 'var(--strand-accent)' }}
-                      >
-                        {t('whitelistIP', language)}
-                      </div>
-                      <div
-                        className="text-xs mb-3"
-                        style={{ color: 'var(--text-tertiary)' }}
-                      >
-                        {t('whitelistIPDesc', language)}
-                      </div>
-                      {loadingIP ? (
-                        <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                          {t('loadingServerIP', language)}
-                        </div>
-                      ) : serverIP?.public_ip ? (
-                        <div
-                          className="flex items-center gap-2 p-3 rounded-lg"
-                          style={{ background: 'var(--background)' }}
-                        >
-                          <code
-                            className="flex-1 text-sm font-mono"
-                            style={{ color: 'var(--strand-accent)' }}
-                          >
-                            {serverIP.public_ip}
-                          </code>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyIP(serverIP.public_ip)}
-                            className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all hover:scale-105"
-                            style={{
-                              background: 'color-mix(in srgb, var(--strand-accent) 20%, transparent)',
-                              color: 'var(--strand-accent)',
-                            }}
-                          >
-                            <Copy className="w-3 h-3" />
-                            {copiedIP
-                              ? t('ipCopied', language)
-                              : t('copyIP', language)}
-                          </button>
-                        </div>
-                      ) : null}
-                    </div>
+                    <IpAllowlistChecklist
+                      language={language}
+                      serverIP={serverIP?.public_ip}
+                      loading={loadingIP}
+                      exchangeType={currentExchangeType}
+                      retestLabel={
+                        language === 'zh'
+                          ? '点击「保存配置」：会先自动测试连接，通过后才保存。'
+                          : 'Click Save: the connection test runs first and saves only on success.'
+                      }
+                    />
                   )}
                 </>
               )}
@@ -1219,14 +1259,14 @@ export function ExchangeConfigModal({
                       value={asterUser}
                       onChange={(e) => setAsterUser(e.target.value)}
                       placeholder={t('enterAsterUser', language)}
-                      className="w-full px-4 py-3 rounded-xl"
-                      style={{
-                        background: 'var(--background)',
-                        border: '1px solid var(--panel-border)',
-                        color: 'var(--text-primary)',
-                      }}
+                      className="w-full px-4 py-3 rounded-xl font-mono"
+                      style={walletInputStyle(walletErrors.user)}
+                      aria-invalid={Boolean(walletErrors.user)}
+                      spellCheck={false}
+                      autoComplete="off"
                       required
                     />
+                    <FieldError message={walletErrors.user} />
                   </div>
                   <div className="space-y-2">
                     <label
@@ -1246,14 +1286,14 @@ export function ExchangeConfigModal({
                       value={asterSigner}
                       onChange={(e) => setAsterSigner(e.target.value)}
                       placeholder={t('enterAsterSigner', language)}
-                      className="w-full px-4 py-3 rounded-xl"
-                      style={{
-                        background: 'var(--background)',
-                        border: '1px solid var(--panel-border)',
-                        color: 'var(--text-primary)',
-                      }}
+                      className="w-full px-4 py-3 rounded-xl font-mono"
+                      style={walletInputStyle(walletErrors.signer)}
+                      aria-invalid={Boolean(walletErrors.signer)}
+                      spellCheck={false}
+                      autoComplete="off"
                       required
                     />
+                    <FieldError message={walletErrors.signer} />
                   </div>
                   <div className="space-y-2">
                     <label
@@ -1272,15 +1312,20 @@ export function ExchangeConfigModal({
                       type="password"
                       value={asterPrivateKey}
                       onChange={(e) => setAsterPrivateKey(e.target.value)}
-                      placeholder={t('enterAsterPrivateKey', language)}
-                      className="w-full px-4 py-3 rounded-xl"
-                      style={{
-                        background: 'var(--background)',
-                        border: '1px solid var(--panel-border)',
-                        color: 'var(--text-primary)',
-                      }}
+                      placeholder={
+                        editingExchangeId && selectedExchange?.has_aster_private_key
+                          ? language === 'zh'
+                            ? '已保存。修改配置需重新填写私钥'
+                            : 'Saved. Re-enter to update this account.'
+                          : t('enterAsterPrivateKey', language)
+                      }
+                      className="w-full px-4 py-3 rounded-xl font-mono"
+                      style={walletInputStyle(walletErrors.privateKey)}
+                      aria-invalid={Boolean(walletErrors.privateKey)}
+                      autoComplete="off"
                       required
                     />
+                    <FieldError message={walletErrors.privateKey} />
                   </div>
                 </>
               )}
@@ -1373,14 +1418,14 @@ export function ExchangeConfigModal({
                       value={lighterWalletAddr}
                       onChange={(e) => setLighterWalletAddr(e.target.value)}
                       placeholder={t('enterLighterWalletAddress', language)}
-                      className="w-full px-4 py-3 rounded-xl"
-                      style={{
-                        background: 'var(--background)',
-                        border: '1px solid var(--panel-border)',
-                        color: 'var(--text-primary)',
-                      }}
+                      className="w-full px-4 py-3 rounded-xl font-mono"
+                      style={walletInputStyle(walletErrors.walletAddr)}
+                      aria-invalid={Boolean(walletErrors.walletAddr)}
+                      spellCheck={false}
+                      autoComplete="off"
                       required
                     />
+                    <FieldError message={walletErrors.walletAddr} />
                   </div>
                   <div className="space-y-2">
                     <label
@@ -1403,15 +1448,21 @@ export function ExchangeConfigModal({
                       onChange={(e) =>
                         setLighterApiKeyPrivateKey(e.target.value)
                       }
-                      placeholder={t('enterLighterApiKeyPrivateKey', language)}
+                      placeholder={
+                        editingExchangeId &&
+                        selectedExchange?.has_lighter_api_key_private_key
+                          ? language === 'zh'
+                            ? '已保存。修改配置需重新填写私钥'
+                            : 'Saved. Re-enter to update this account.'
+                          : t('enterLighterApiKeyPrivateKey', language)
+                      }
                       className="w-full px-4 py-3 rounded-xl font-mono"
-                      style={{
-                        background: 'var(--background)',
-                        border: '1px solid var(--panel-border)',
-                        color: 'var(--text-primary)',
-                      }}
+                      style={walletInputStyle(walletErrors.apiKeyPrivateKey)}
+                      aria-invalid={Boolean(walletErrors.apiKeyPrivateKey)}
+                      autoComplete="off"
                       required
                     />
+                    <FieldError message={walletErrors.apiKeyPrivateKey} />
                   </div>
                   <div className="space-y-2">
                     <label
@@ -1440,12 +1491,10 @@ export function ExchangeConfigModal({
                         setLighterApiKeyIndex(parseInt(e.target.value) || 0)
                       }
                       className="w-full px-4 py-3 rounded-xl"
-                      style={{
-                        background: 'var(--background)',
-                        border: '1px solid var(--panel-border)',
-                        color: 'var(--text-primary)',
-                      }}
+                      style={walletInputStyle(walletErrors.apiKeyIndex)}
+                      aria-invalid={Boolean(walletErrors.apiKeyIndex)}
                     />
+                    <FieldError message={walletErrors.apiKeyIndex} />
                   </div>
                 </>
               )}
@@ -1467,7 +1516,12 @@ export function ExchangeConfigModal({
                 {currentExchangeType !== 'hyperliquid' && (
                   <button
                     type="submit"
-                    disabled={isSaving || !accountName.trim()}
+                    disabled={
+                      isSaving ||
+                      !accountName.trim() ||
+                      walletBlocked ||
+                      walletTestnetBlocked
+                    }
                     className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold transition-all hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed"
                     style={{ background: 'var(--strand-accent)', color: '#fff' }}
                   >
@@ -1485,7 +1539,10 @@ export function ExchangeConfigModal({
                 )}
               </div>
               {saveError ? (
-                <p role="alert" className="text-sm text-red-600 pt-2">
+                <p
+                  role="alert"
+                  className="mt-2 whitespace-pre-line rounded-lg border border-strand-danger/30 bg-strand-danger/10 px-3 py-2 text-sm text-strand-danger"
+                >
                   {saveError}
                 </p>
               ) : null}

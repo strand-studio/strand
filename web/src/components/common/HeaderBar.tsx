@@ -16,6 +16,7 @@ import { t, type Language } from '../../i18n/translations'
 import { OFFICIAL_LINKS } from '../../constants/branding'
 import { getCurrentPageForPath, ROUTES, type Page } from '../../router/paths'
 import { useTheme } from '../../contexts/ThemeContext'
+import { useNetwork } from '../../contexts/NetworkContext'
 import { HyperliquidWalletConnect } from './HyperliquidWalletConnect'
 import { BrandLogo } from './BrandLogo'
 
@@ -53,6 +54,7 @@ export default function HeaderBar({
   onPageChange,
 }: HeaderBarProps) {
   const { theme, resolvedTheme, cycleTheme } = useTheme()
+  const { network, setNetwork } = useNetwork()
   const navigate = useNavigate()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -264,6 +266,50 @@ export default function HeaderBar({
             className="strand-pref-controls"
             aria-label={t('preferences', language)}
           >
+            <div
+              className="inline-flex items-center rounded-lg border border-strand-border/60 bg-strand-bg-deeper p-0.5 text-xs"
+              role="group"
+              aria-label={t('networkSwitchLabel', language)}
+            >
+              <button
+                type="button"
+                aria-pressed={network === 'mainnet'}
+                onClick={() => setNetwork('mainnet')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-medium transition-colors whitespace-nowrap ${
+                  network === 'mainnet'
+                    ? 'bg-emerald-500/15 text-emerald-400 shadow-xs'
+                    : 'text-strand-text-muted hover:text-strand-text'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    network === 'mainnet'
+                      ? 'bg-emerald-400'
+                      : 'bg-strand-text-muted/40'
+                  }`}
+                />
+                {t('networkMainnet', language)}
+              </button>
+              <button
+                type="button"
+                aria-pressed={network === 'testnet'}
+                onClick={() => setNetwork('testnet')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-medium transition-colors whitespace-nowrap ${
+                  network === 'testnet'
+                    ? 'bg-amber-500/20 text-amber-400 shadow-xs'
+                    : 'text-strand-text-muted hover:text-strand-text'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    network === 'testnet'
+                      ? 'bg-amber-400'
+                      : 'bg-strand-text-muted/40'
+                  }`}
+                />
+                {t('networkTestnet', language)}
+              </button>
+            </div>
             <div className="strand-lang-menu" ref={langRef}>
               <button
                 type="button"

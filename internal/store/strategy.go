@@ -33,8 +33,9 @@ const (
 )
 
 const (
-	AutopilotDefaultMaxPositions   = 8
-	AutopilotMaxPositionValueRatio = 5.0
+	AutopilotDefaultMaxPositions   = 4
+	AutopilotMaxPositionValueRatio = 1.0
+	AutopilotAltPositionValueRatio = 0.5
 )
 
 // Default Autopilot universe: the most liquid Hyperliquid markets across
@@ -992,12 +993,12 @@ func GetDefaultStrategyConfig(lang string) StrategyConfig {
 			PriceRankingLimit:      10,
 		},
 		RiskControl: RiskControlConfig{
-			MaxPositions:                 AutopilotDefaultMaxPositions,   // Eight-position default book (CODE ENFORCED)
-			BTCETHMaxLeverage:            10,                             // Moderate leverage: a wide (-5%) stop is ~-50% margin, survivable, not an instant liquidation
-			AltcoinMaxLeverage:           10,                             // Moderate leverage: a wide (-5%) stop is ~-50% margin, survivable, not an instant liquidation
-			BTCETHMaxPositionValueRatio:  AutopilotMaxPositionValueRatio, // Per-position hard cap = equity × 5
-			AltcoinMaxPositionValueRatio: AutopilotMaxPositionValueRatio, // Per-position hard cap = equity × 5
-			MaxMarginUsage:               1.0,                            // Max margin utilization (CODE ENFORCED)
+			MaxPositions:                 AutopilotDefaultMaxPositions,   // Four-position default book (CODE ENFORCED)
+			BTCETHMaxLeverage:            5,                              // Launch default: a 5% adverse move is ~25% of margin at 5×
+			AltcoinMaxLeverage:           3,                              // Lower alt leverage; wider spreads and gaps
+			BTCETHMaxPositionValueRatio:  AutopilotMaxPositionValueRatio, // Per-position hard cap = equity × 1
+			AltcoinMaxPositionValueRatio: AutopilotAltPositionValueRatio, // Per-position hard cap = equity × 0.5
+			MaxMarginUsage:               0.7,                            // Leave free margin for fees and adverse marks (CODE ENFORCED)
 			MinPositionSize:              12,                             // Min 12 USDT per position (CODE ENFORCED)
 			MinRiskRewardRatio:           3.0,                            // Min 3:1 profit/loss ratio (AI guided)
 			MinConfidence:                78,                             // Min 78% confidence (AI guided)

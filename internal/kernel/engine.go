@@ -109,6 +109,8 @@ type Context struct {
 	BTCETHLeverage     int                                `json:"-"`
 	AltcoinLeverage    int                                `json:"-"`
 	Timeframes         []string                           `json:"-"`
+	MarketExchange     string                             `json:"-"` // Venue whose candles Autopilot should read
+	MarketTestnet      bool                               `json:"-"` // Match the trading account's network
 }
 
 // Decision AI trading decision

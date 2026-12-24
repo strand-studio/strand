@@ -78,6 +78,8 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 	authed.Use(requireUserAuth(cfg.API.Token))
 	{
 		authed.PUT("/user/password", concrete.consoleChangePassword)
+		authed.GET("/me", concrete.consoleMe)
+		authed.GET("/exchanges/:id/permissions", concrete.consoleExchangePermissions)
 		// traders
 		authed.GET("/my-traders", concrete.consoleMyTraders)
 		authed.GET("/traders", concrete.consolePublicTraders)
@@ -150,6 +152,7 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 		authed.PUT("/chat/sessions/:id", concrete.consoleChatSessionRename)
 		authed.DELETE("/chat/sessions/:id", concrete.consoleChatSessionDelete)
 
+		authed.GET("/risk-events", concrete.consoleRiskEvents)
 		authed.POST("/launch/preflight", concrete.consoleLaunchPreflight)
 		authed.GET("/traders/:id/preflight", concrete.consoleTraderPreflight)
 		authed.GET("/telegram", concrete.consoleTelegramGet)
@@ -175,6 +178,7 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 		authed.GET("/resources", concrete.consoleResourcesOverview)
 		authed.GET("/resources/defaults", concrete.consoleResourcesDefaultsGet)
 		authed.PUT("/resources/defaults", concrete.consoleResourcesDefaultsPut)
+		authed.PUT("/resources/usage-budget", concrete.consoleResourcesUsageBudgetPut)
 		authed.POST("/resources/:kind/:id/test", concrete.consoleResourceTest)
 		authed.GET("/resources/:kind/:id/detail", concrete.consoleResourceDetail)
 		authed.POST("/resources/:kind/:id/reveal", concrete.consoleResourceReveal)
