@@ -420,6 +420,98 @@ func (s *Service) consoleKlines(c *gin.Context) {
 	writeJSON(c, http.StatusOK, out)
 }
 
+func (s *Service) consoleDepth(c *gin.Context) {
+	symbol := strings.TrimSpace(c.Query("symbol"))
+	if symbol == "" {
+		writeJSON(c, http.StatusBadRequest, gin.H{"error": "symbol required"})
+		return
+	}
+	exchange := normalizeExchangeQuery(c.DefaultQuery("exchange", "hyperliquid"))
+	testnet := parseTestnetQuery(c.Query("testnet"))
+	limit := 20
+	if v := c.Query("limit"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 50 {
+			limit = n
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 12*time.Second)
+	defer cancel()
+
+	bids := make([][]string, 0, limit)
+	asks := make([][]string, 0, limit)
+	switch exchange {
+	case "hyperliquid", "lighter", "aster":
+		client := hyperliquid.NewClient()
+		if testnet && exchange == "hyperliquid" {
+			client = hyperliquid.NewTestnetClient()
+		}
+		rawBids, rawAsks, err := client.GetL2Book(ctx, symbol)
+		if err != nil {
+			market.LogCEXBoardError(exchange+" depth", err)
+			writeJSON(c, http.StatusOK, gin.H{
+				"exchange": exchange,
+				"symbol":   symbol,
+				"bids":     []any{},
+				"asks":     []any{},
+				"source":   "unavailable",
+			})
+			return
+		}
+		for i, level := range rawBids {
+			if i >= limit {
+				break
+			}
+			bids = append(bids, []string{level.Px, level.Sz})
+		}
+		for i, level := range rawAsks {
+			if i >= limit {
+				break
+			}
+			asks = append(asks, []string{level.Px, level.Sz})
+		}
+	case "binance", "bybit", "okx", "gate", "bitget":
+		book, err := market.FetchCEXDepth(ctx, exchange, symbol, limit, testnet)
+		if err != nil && testnet {
+			// Public books stay useful when a venue testnet is slow; fall back to mainnet quotes.
+			book, err = market.FetchCEXDepth(ctx, exchange, symbol, limit, false)
+		}
+		if err != nil {
+			market.LogCEXBoardError(exchange+" depth", err)
+			writeJSON(c, http.StatusOK, gin.H{
+				"exchange": exchange,
+				"symbol":   symbol,
+				"bids":     []any{},
+				"asks":     []any{},
+				"source":   "unavailable",
+			})
+			return
+		}
+		for _, row := range book.Bids {
+			bids = append(bids, []string{row[0], row[1]})
+		}
+		for _, row := range book.Asks {
+			asks = append(asks, []string{row[0], row[1]})
+		}
+	default:
+		writeJSON(c, http.StatusOK, gin.H{
+			"exchange": exchange,
+			"symbol":   symbol,
+			"bids":     []any{},
+			"asks":     []any{},
+			"source":   "unsupported",
+		})
+		return
+	}
+	writeJSON(c, http.StatusOK, gin.H{
+		"exchange": exchange,
+		"symbol":   symbol,
+		"bids":     bids,
+		"asks":     asks,
+		"source":   "live",
+	})
+}
+
 // decodeJSONObject is a tiny helper for chat tool tests / handlers.
 func decodeJSONObject(raw string) map[string]any {
 	out := map[string]any{}

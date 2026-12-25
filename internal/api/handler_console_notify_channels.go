@@ -43,9 +43,9 @@ func (s *Service) consoleNotifyChannelGet(c *gin.Context) {
 	bound := strings.TrimSpace(row.BoundChanID) != "" || strings.TrimSpace(row.BoundGuildID) != ""
 	writeJSON(c, http.StatusOK, gin.H{
 		"channel_type":       channelType,
-		"configured":         strings.TrimSpace(row.BotToken) != "" || strings.TrimSpace(row.WebhookURL) != "",
-		"token_masked":       maskSecret(row.BotToken),
-		"webhook_masked":     maskSecret(row.WebhookURL),
+		"configured":         strings.TrimSpace(string(row.BotToken)) != "" || strings.TrimSpace(string(row.WebhookURL)) != "",
+		"token_masked":       maskSecret(string(row.BotToken)),
+		"webhook_masked":     maskSecret(string(row.WebhookURL)),
 		"is_bound":           bound,
 		"bound_guild_id":     row.BoundGuildID,
 		"bound_channel_id":   row.BoundChanID,

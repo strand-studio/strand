@@ -136,6 +136,7 @@ export const configApi = {
     lighter_private_key?: string
     lighter_api_key_private_key?: string
     lighter_api_key_index?: number
+    paper_balance?: number
   }): Promise<void> {
     const result = await httpClient.request<{ ok?: boolean; error?: string }>(
       `${API_BASE}/exchanges/test`,
@@ -245,6 +246,38 @@ export const configApi = {
     )
     if (!result.success)
       throw new Error(result.message || 'Failed to update exchange configs')
+  },
+
+  async getExchangePermissionMatrix(): Promise<{
+    accounts: Array<{
+      id: string
+      account_name?: string
+      exchange_type?: string
+      testnet?: boolean
+      can_read?: boolean
+      can_trade?: string
+      can_withdraw?: string
+      withdraw_risk?: boolean
+      note?: string
+    }>
+  }> {
+    const result = await httpClient.get<{
+      accounts: Array<{
+        id: string
+        account_name?: string
+        exchange_type?: string
+        testnet?: boolean
+        can_read?: boolean
+        can_trade?: string
+        can_withdraw?: string
+        withdraw_risk?: boolean
+        note?: string
+      }>
+    }>(`${API_BASE}/exchanges/permissions`)
+    if (!result.success || !result.data) {
+      throw new Error('Failed to load exchange permissions')
+    }
+    return result.data
   },
 
   async getServerIP(): Promise<{

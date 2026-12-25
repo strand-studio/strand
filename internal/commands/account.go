@@ -100,5 +100,5 @@ func openAccountStore(c *cli.Context) (*store.Store, error) {
 			return nil, err
 		}
 	}
-	return store.NewWithConfig(dbCfg)
+	return store.OpenWithEncryption(dbCfg, cfg.Data.Dir)
 }

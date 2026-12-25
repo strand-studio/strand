@@ -104,6 +104,18 @@ func (s *Service) traderInfoFromStore(tr *store.Trader, st *store.Store) gin.H {
 	if startupErrorKey != "" {
 		out["startup_error_key"] = startupErrorKey
 	}
+	if st != nil {
+		if act, err := st.Decision().LatestCloseAction(tr.ID, 50); err == nil && act != nil {
+			out["last_exit_action"] = act.Action
+			out["last_exit_symbol"] = act.Symbol
+			if reason := strings.TrimSpace(act.Reasoning); reason != "" {
+				out["last_exit_reason"] = reason
+			}
+			if !act.Timestamp.IsZero() {
+				out["last_exit_at"] = act.Timestamp.UTC().Format(time.RFC3339)
+			}
+		}
+	}
 	return out
 }
 
@@ -247,11 +259,19 @@ func (s *Service) consoleUpdateTrader(c *gin.Context) {
 		writeJSON(c, http.StatusNotFound, gin.H{"error": "trader not found"})
 		return
 	}
-	var body createTraderBody
-	if err := c.ShouldBindJSON(&body); err != nil {
+	raw, err := c.GetRawData()
+	if err != nil {
 		writeErr(c, http.StatusBadRequest, err)
 		return
 	}
+	var body createTraderBody
+	var present map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &body); err != nil {
+		writeErr(c, http.StatusBadRequest, err)
+		return
+	}
+	_ = json.Unmarshal(raw, &present)
+	has := func(key string) bool { _, ok := present[key]; return ok }
 	if name := strings.TrimSpace(body.Name); name != "" {
 		tr.Name = name
 	}
@@ -279,12 +299,26 @@ func (s *Service) consoleUpdateTrader(c *gin.Context) {
 	if body.AltcoinLeverage > 0 {
 		tr.AltcoinLeverage = body.AltcoinLeverage
 	}
-	tr.TradingSymbols = body.TradingSymbols
-	tr.CustomPrompt = body.CustomPrompt
-	tr.OverrideBasePrompt = body.OverrideBasePrompt
-	tr.SystemPromptTemplate = body.SystemPromptTemplate
-	tr.UseAI500 = body.UseAI500
-	tr.UseOITop = body.UseOITop
+	// Partial updates (e.g. the Autopilot strategy switcher) omit these keys;
+	// only overwrite what the client actually sent.
+	if has("trading_symbols") {
+		tr.TradingSymbols = body.TradingSymbols
+	}
+	if has("custom_prompt") {
+		tr.CustomPrompt = body.CustomPrompt
+	}
+	if has("override_base_prompt") {
+		tr.OverrideBasePrompt = body.OverrideBasePrompt
+	}
+	if has("system_prompt_template") {
+		tr.SystemPromptTemplate = body.SystemPromptTemplate
+	}
+	if has("use_ai500") {
+		tr.UseAI500 = body.UseAI500
+	}
+	if has("use_oi_top") {
+		tr.UseOITop = body.UseOITop
+	}
 	tr.UpdatedAt = time.Now().UTC()
 
 	// Detect structural changes that require a full reload vs hot path

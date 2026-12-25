@@ -18,6 +18,7 @@ import { useLanguage } from '../../contexts/LanguageContext'
 import { useNetwork } from '../../contexts/NetworkContext'
 import { t } from '../../i18n/translations'
 import { api } from '../../lib/api'
+import { exchangeOnNetwork } from '../../lib/marketNetwork'
 import {
   resourcesApi,
   type ResourceDefaults,
@@ -62,7 +63,10 @@ function healthDot(row: {
   return { label: 'FAIL', className: 'bg-red-500/10 text-red-500' }
 }
 
-export function ResourcesHubPanel() {
+export function ResourcesHubPanel({ query = '' }: { query?: string }) {
+  const q = query.trim().toLowerCase()
+  const matches = (value: unknown) =>
+    !q || String(value || '').toLowerCase().includes(q)
   const { language } = useLanguage()
   const { isTestnet } = useNetwork()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -80,6 +84,20 @@ export function ResourcesHubPanel() {
   const [configuredModels, setConfiguredModels] = useState<AIModel[]>([])
   const [supportedModels, setSupportedModels] = useState<AIModel[]>([])
   const [exchanges, setExchanges] = useState<Exchange[]>([])
+  const [permissionRows, setPermissionRows] = useState<
+    Array<{
+      id: string
+      account_name?: string
+      exchange_type?: string
+      testnet?: boolean
+      can_read?: boolean
+      can_trade?: string
+      can_withdraw?: string
+      withdraw_risk?: boolean
+      note?: string
+    }>
+  >([])
+  const [permissionLoading, setPermissionLoading] = useState(false)
   const [showModelModal, setShowModelModal] = useState(false)
   const [editingModel, setEditingModel] = useState<string | null>(null)
   const [initialModelId, setInitialModelId] = useState<string | null>(null)
@@ -118,6 +136,15 @@ export function ResourcesHubPanel() {
         refreshConfigs(),
       ])
       setOverview(data)
+      setPermissionLoading(true)
+      try {
+        const matrix = await api.getExchangePermissionMatrix()
+        setPermissionRows(matrix.accounts || [])
+      } catch {
+        setPermissionRows([])
+      } finally {
+        setPermissionLoading(false)
+      }
       setDefaults({
         default_model_id: data.defaults?.default_model_id || '',
         default_agent_id: data.defaults?.default_agent_id || '',
@@ -485,7 +512,8 @@ export function ResourcesHubPanel() {
     lighterWalletAddr?: string,
     lighterPrivateKey?: string,
     lighterApiKeyPrivateKey?: string,
-    lighterApiKeyIndex?: number
+    lighterApiKeyIndex?: number,
+    paperBalance?: number
   ) => {
     try {
       if (exchangeId) {
@@ -506,6 +534,7 @@ export function ResourcesHubPanel() {
               lighter_private_key: lighterPrivateKey || '',
               lighter_api_key_private_key: lighterApiKeyPrivateKey || '',
               lighter_api_key_index: lighterApiKeyIndex || 0,
+              paper_balance: paperBalance,
             },
           },
         })
@@ -528,6 +557,7 @@ export function ResourcesHubPanel() {
           lighter_private_key: lighterPrivateKey || '',
           lighter_api_key_private_key: lighterApiKeyPrivateKey || '',
           lighter_api_key_index: lighterApiKeyIndex || 0,
+          paper_balance: paperBalance,
         })
         toast.success(t('settingsExchangeCreated', language))
       }
@@ -769,7 +799,7 @@ export function ResourcesHubPanel() {
               {(overview?.exchanges || [])
                 .filter(
                   (e) =>
-                    e.enabled !== false && Boolean(e.testnet) === isTestnet
+                    e.enabled !== false && exchangeOnNetwork(e, isTestnet)
                 )
                 .map((e) => (
                   <option key={e.id} value={e.id}>
@@ -834,6 +864,7 @@ export function ResourcesHubPanel() {
         onAdd={openAddModel}
         rows={(overview?.models || [])
           .filter((m) => m.enabled !== false)
+          .filter((m) => matches(`${m.name || ''} ${m.id} ${m.provider || ''}`))
           .map((m) => {
           const provider = String(m.provider || '')
           const parts: string[] = []
@@ -885,7 +916,9 @@ export function ResourcesHubPanel() {
         empty={t('resourcesNoAgents', language)}
         addLabel={t('resourceFlow.addTitle.agent', language)}
         onAdd={() => openAgentConfig()}
-        rows={(overview?.agents || []).map((a) => {
+        rows={(overview?.agents || [])
+          .filter((a) => matches(`${a.name || ''} ${a.id}`))
+          .map((a) => {
           const enabled = a.enabled !== false
           return {
             id: a.id,
@@ -926,7 +959,9 @@ export function ResourcesHubPanel() {
         empty={t('messagingEmpty', language)}
         addLabel={t('messagingAdd', language)}
         onAdd={() => openPlatformFlow()}
-        rows={(overview?.platforms || []).map((p) => ({
+        rows={(overview?.platforms || [])
+          .filter((p) => matches(`${p.name || ''} ${p.id} ${p.platform_type || ''}`))
+          .map((p) => ({
           id: p.id,
           title: String(p.name || p.id),
           subtitle: [
@@ -959,7 +994,10 @@ export function ResourcesHubPanel() {
         addLabel={t('settingsAddExchange', language)}
         onAdd={() => openAddExchange()}
         rows={(overview?.exchanges || [])
-          .filter((e) => Boolean(e.testnet) === isTestnet)
+          .filter((e) => exchangeOnNetwork(e, isTestnet))
+          .filter((e) =>
+            matches(`${e.account_name || ''} ${e.name || ''} ${e.id} ${e.exchange_type || ''}`)
+          )
           .map((e) => ({
           id: e.id,
           title: String(e.account_name || e.name || e.id),
@@ -978,8 +1016,104 @@ export function ResourcesHubPanel() {
         onToggleView={setViewingKey}
         language={language}
       />
+
+      <section className="space-y-3 border-t border-strand-border/40 pt-6">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h4 className="text-sm font-medium text-strand-text">
+              {t('resourcesPermissionMatrix', language)}
+            </h4>
+            <p className="text-xs text-strand-text-muted">
+              {t('resourcesPermissionHint', language)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refresh({ quiet: true })}
+            className="text-xs px-3 py-1.5 rounded-lg bg-strand-gold/10 text-strand-gold font-medium"
+          >
+            {t('resourcesPermissionRefresh', language)}
+          </button>
+        </div>
+        {permissionLoading && permissionRows.length === 0 ? (
+          <p className="text-xs text-strand-text-muted">
+            {t('resourcesTesting', language)}
+          </p>
+        ) : permissionRows.length === 0 ? (
+          <p className="text-xs text-strand-text-muted">
+            {t('resourcesPermissionEmpty', language)}
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-strand-border/40">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-strand-bg-lighter text-strand-text-muted">
+                <tr>
+                  <th className="px-3 py-2 font-medium">
+                    {t('resourcesPermissionAccount', language)}
+                  </th>
+                  <th className="px-3 py-2 font-medium">
+                    {t('resourcesPermissionRead', language)}
+                  </th>
+                  <th className="px-3 py-2 font-medium">
+                    {t('resourcesPermissionTrade', language)}
+                  </th>
+                  <th className="px-3 py-2 font-medium">
+                    {t('resourcesPermissionWithdraw', language)}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {permissionRows.map((row) => (
+                  <tr key={row.id} className="border-t border-strand-border/30">
+                    <td className="px-3 py-2 text-strand-text">
+                      {row.account_name || row.id}
+                      <span className="ml-1 text-strand-text-muted">
+                        {row.exchange_type}
+                        {row.testnet ? ' · testnet' : ''}
+                      </span>
+                      {row.note ? (
+                        <div className="text-[11px] text-strand-text-muted">
+                          {row.exchange_type === 'paper'
+                            ? language === 'zh'
+                              ? '模拟账户。订单留在 Strand 内，不能提现。'
+                              : language === 'id'
+                                ? 'Akun simulasi. Order tetap di Strand dan tidak bisa menarik dana.'
+                                : row.note
+                            : row.note}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-2">
+                      {row.can_read
+                        ? t('resourcesPermissionYes', language)
+                        : t('resourcesPermissionNo', language)}
+                    </td>
+                    <td className="px-3 py-2">
+                      {permissionLabel(row.can_trade, language)}
+                    </td>
+                    <td
+                      className={`px-3 py-2 ${row.withdraw_risk ? 'text-strand-danger' : ''}`}
+                    >
+                      {permissionLabel(row.can_withdraw, language)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   )
+}
+
+function permissionLabel(
+  value: string | undefined,
+  language: 'en' | 'zh' | 'id'
+) {
+  if (value === 'yes') return t('resourcesPermissionYes', language)
+  if (value === 'no') return t('resourcesPermissionNo', language)
+  return t('resourcesPermissionUnknown', language)
 }
 
 function formatUsd(n: number | undefined | null): string {

@@ -18,9 +18,9 @@
   --chat-toggle-bg: color-mix(in srgb, var(--chat-canvas) 55%, var(--chat-surface));
   --chat-chip-bg: color-mix(in srgb, var(--chat-accent) 8%, var(--chat-surface));
   --chat-chip-border: color-mix(in srgb, var(--chat-line) 75%, var(--chat-accent) 25%);
-  --chat-header-offset: 72px;
-  --chat-page-pad-y: 28px;
-  --chat-page-pad-x: 24px;
+  --chat-header-offset: 48px;
+  --chat-page-pad-y: 12px;
+  --chat-page-pad-x: 12px;
   --chat-shell-height: calc(
     100vh - var(--chat-header-offset) - (2 * var(--chat-page-pad-y))
   );
@@ -72,7 +72,7 @@
 
 .ai-chat-brand {
   font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif;
-  font-size: 1.5rem;
+  font-size: 1.15rem;
   font-weight: 650;
   letter-spacing: -0.035em;
   line-height: 1.15;

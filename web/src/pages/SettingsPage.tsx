@@ -11,12 +11,14 @@ import {
   User,
 } from 'lucide-react'
 import { ResourcesHubPanel } from '../components/settings/ResourcesHubPanel'
+import { NotifyChannelsCard } from '../components/settings/NotifyChannelsCard'
 import { IpAllowlistChecklist } from '../components/common/IpAllowlistChecklist'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useTheme, type ThemeMode } from '../contexts/ThemeContext'
 import { t, type Language } from '../i18n/translations'
 import { api } from '../lib/api'
+import { PageSearch } from '../components/common/PageSearch'
 
 type Tab = 'account' | 'resources'
 
@@ -106,6 +108,7 @@ export function SettingsPage() {
   const [activeTab, setActiveTab] = useState<Tab>(() =>
     resolveTab(searchParams.get('tab'))
   )
+  const [pageQuery, setPageQuery] = useState('')
 
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -116,6 +119,25 @@ export function SettingsPage() {
   const [showConfirm, setShowConfirm] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
   const [backupBusy, setBackupBusy] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
+
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    fetch('/api/me', {
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem('auth_token') || ''}`,
+      },
+    })
+      .then((res) => (res.ok ? res.json() : { is_admin: false }))
+      .then((me: { is_admin?: boolean }) => {
+        if (!cancelled) setIsAdmin(Boolean(me.is_admin))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [user])
 
   useEffect(() => {
     const tab = searchParams.get('tab')
@@ -216,13 +238,23 @@ export function SettingsPage() {
   ]
 
   return (
-    <div className="strand-settings min-h-screen bg-strand-bg pt-20 pb-12 px-4">
+    <div className="strand-settings min-h-screen bg-strand-bg pt-4 pb-8 px-4">
       <div
         className={`mx-auto ${activeTab === 'resources' ? 'max-w-3xl' : 'max-w-2xl'}`}
       >
-        <h1 className="text-xl font-bold text-strand-text mb-6">
+        <h1 className="text-xl font-bold text-strand-text mb-3">
           {t('settingsTitle', language)}
         </h1>
+        <div className="strand-page-search-row">
+          <PageSearch
+            value={pageQuery}
+            onChange={(value) => {
+              setPageQuery(value)
+              if (value.trim()) changeTab('resources')
+            }}
+            language={language}
+          />
+        </div>
 
         <div className="flex gap-1 mb-6 bg-strand-bg-lighter border border-strand-border rounded-xl p-1">
           {tabs.map((tab) => (
@@ -243,7 +275,7 @@ export function SettingsPage() {
         </div>
 
         <div className="bg-strand-bg-lighter backdrop-blur-xl border border-strand-border rounded-2xl p-6">
-          {activeTab === 'resources' && <ResourcesHubPanel />}
+          {activeTab === 'resources' && <ResourcesHubPanel query={pageQuery} />}
 
           {activeTab === 'account' && (
             <div className="space-y-6">
@@ -422,6 +454,12 @@ export function SettingsPage() {
               <div className="border-t border-strand-border/40 pt-6">
                 <IpAllowlistChecklist language={language} serverIP={serverIP} />
               </div>
+
+              {isAdmin && (
+                <div className="border-t border-strand-border/40 pt-6">
+                  <NotifyChannelsCard language={language} />
+                </div>
+              )}
 
               <div className="border-t border-strand-border/40 pt-6">
                 <div className="rounded-2xl border border-strand-border/50 bg-strand-bg p-4 sm:p-5">

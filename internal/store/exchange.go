@@ -39,6 +39,7 @@ type Exchange struct {
 	LighterPrivateKey          crypto.EncryptedString `gorm:"column:lighter_private_key;default:''" json:"lighterPrivateKey"`
 	LighterAPIKeyPrivateKey    crypto.EncryptedString `gorm:"column:lighter_api_key_private_key;default:''" json:"lighterAPIKeyPrivateKey"`
 	LighterAPIKeyIndex         int                    `gorm:"column:lighter_api_key_index;default:0" json:"lighterAPIKeyIndex"`
+	PaperBalance               float64                `gorm:"column:paper_balance;default:0" json:"paperBalance"`
 	CreatedAt                  time.Time              `json:"created_at"`
 	UpdatedAt                  time.Time              `json:"updated_at"`
 }
@@ -60,6 +61,9 @@ func (s *ExchangeStore) initTables() error {
 			if err := s.ensureHyperliquidBuilderApprovedColumn(); err != nil {
 				logger.Warnf("Exchange builder approval column migration warning: %v", err)
 			}
+			if err := s.ensurePaperBalanceColumn(); err != nil {
+				logger.Warnf("Exchange paper balance column migration warning: %v", err)
+			}
 			s.migrateToMultiAccount()
 			s.db.Model(&Exchange{}).Where("account_name = '' OR account_name IS NULL").Update("account_name", "Default")
 			if err := s.cleanupIncompleteExchangeConfigs(); err != nil {
@@ -76,6 +80,9 @@ func (s *ExchangeStore) initTables() error {
 	// Run migration to multi-account if needed
 	if err := s.ensureHyperliquidBuilderApprovedColumn(); err != nil {
 		logger.Warnf("Exchange builder approval column migration warning: %v", err)
+	}
+	if err := s.ensurePaperBalanceColumn(); err != nil {
+		logger.Warnf("Exchange paper balance column migration warning: %v", err)
 	}
 	if err := s.migrateToMultiAccount(); err != nil {
 		logger.Warnf("Multi-account migration warning: %v", err)
@@ -95,6 +102,13 @@ func (s *ExchangeStore) ensureHyperliquidBuilderApprovedColumn() error {
 		return nil
 	}
 	return s.db.Migrator().AddColumn(&Exchange{}, "HyperliquidBuilderApproved")
+}
+
+func (s *ExchangeStore) ensurePaperBalanceColumn() error {
+	if s.db.Migrator().HasColumn(&Exchange{}, "PaperBalance") {
+		return nil
+	}
+	return s.db.Migrator().AddColumn(&Exchange{}, "PaperBalance")
 }
 
 func (s *ExchangeStore) cleanupIncompleteExchangeConfigs() error {
@@ -232,6 +246,8 @@ func getExchangeNameAndType(exchangeType string) (name string, typ string) {
 		return "LIGHTER DEX", "dex"
 	case "indodax":
 		return "Indodax", "cex"
+	case "paper":
+		return "Paper Trading", "cex"
 	default:
 		return exchangeType + " Exchange", "cex"
 	}

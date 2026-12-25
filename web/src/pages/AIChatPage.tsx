@@ -19,11 +19,11 @@ import { confirmToast } from '../lib/notify'
 import { useLanguage } from '../contexts/LanguageContext'
 import { t } from '../i18n/translations'
 import {
-  buildMarketSymbolPath,
   buildTradePath,
   ROUTES,
 } from '../router/paths'
 import { pickPreferredModel, selectableResources } from '../lib/preferredModel'
+import { PageSearch } from '../components/common/PageSearch'
 import { isBYOKModel } from '../lib/launch/resolve'
 import './AIChatPage.css'
 
@@ -604,6 +604,12 @@ export function AIChatPage() {
           <div className="ai-chat-intro">
             <h1 className="ai-chat-brand">{t('aiChatTitle', language)}</h1>
             <p>{t('aiChatIntro', language)}</p>
+            <PageSearch
+              value={sessionQuery}
+              onChange={setSessionQuery}
+              language={language}
+              placeholder={t('aiChatSearchPlaceholder', language)}
+            />
           </div>
 
           <section className="ai-chat-section">
@@ -947,10 +953,10 @@ export function AIChatPage() {
                 ))}
               </span>
               <Link
-                to={buildMarketSymbolPath(
-                  marketContext.exchange,
-                  marketContext.symbol
-                )}
+                to={buildTradePath({
+                  venue: marketContext.exchange,
+                  symbol: marketContext.symbol,
+                })}
               >
                 {t('aiChatOpenChart', language)}
               </Link>

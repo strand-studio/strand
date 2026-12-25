@@ -56,3 +56,27 @@ func TestClassifyRuntimeError(t *testing.T) {
 		t.Fatal("hints should not be empty")
 	}
 }
+
+func TestEnrichStatusAttribution(t *testing.T) {
+	st := map[string]any{
+		"last_runtime_error": "failed to get AI decision: status 402 insufficient balance",
+		"last_order_error":   "code=-2019 Margin is insufficient",
+		"last_ai_error":      "status 404: model not found",
+		"trading_error":      "agent not approved for this wallet",
+	}
+	enrichStatusAttribution(st)
+
+	if st["last_runtime_error_code"] != errCodeAIQuota || st["last_runtime_error_source"] != "ai" || st["last_runtime_error_hint"] == "" {
+		t.Fatalf("unexpected runtime attribution: %#v", st)
+	}
+	if st["last_order_error_code"] != errCodeInsufficientMargin || st["last_order_error_hint"] == "" {
+		t.Fatalf("unexpected order attribution: %#v", st)
+	}
+	if st["last_ai_error_code"] != errCodeAIModelNotFound || st["last_ai_error_hint"] == "" {
+		t.Fatalf("unexpected ai attribution: %#v", st)
+	}
+	if st["trading_error_code"] != errCodeAgentNotApproved || st["trading_error_hint"] == "" {
+		t.Fatalf("unexpected trading attribution: %#v", st)
+	}
+}
+

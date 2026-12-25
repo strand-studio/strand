@@ -110,7 +110,7 @@ func openMessagingStore(c *cli.Context) (*store.Store, settings.Settings, error)
 	if dbCfg.Type == store.DBTypeSQLite {
 		_ = os.MkdirAll(filepath.Dir(dbCfg.Path), 0o755)
 	}
-	st, err := store.NewWithConfig(dbCfg)
+	st, err := store.OpenWithEncryption(dbCfg, cfg.Data.Dir)
 	return st, cfg, err
 }
 

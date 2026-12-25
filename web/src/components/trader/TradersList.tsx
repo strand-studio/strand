@@ -15,6 +15,7 @@ import { t } from '../../i18n/translations'
 import { PunkAvatar, getTraderAvatar } from '../common/PunkAvatar'
 import { buildDashboardPath } from '../../router/paths'
 import { setupPathFor } from '../../lib/launch/preflight'
+import { causeHint, causeLabel } from '../../lib/errorAttribution'
 import {
   getModelDisplayName,
   getExchangeDisplayName,
@@ -22,6 +23,12 @@ import {
   getWalletAddress,
   truncateAddress,
 } from './model-constants'
+
+function exitActionLabel(action: string | undefined, language: Language): string {
+  if (action === 'close_long') return language === 'zh' ? '平多' : 'Close long'
+  if (action === 'close_short') return language === 'zh' ? '平空' : 'Close short'
+  return language === 'zh' ? '平仓' : 'Close'
+}
 
 interface TradersListProps {
   traders: TraderInfo[] | undefined
@@ -44,6 +51,8 @@ interface TradersListProps {
   onDeleteTrader: (traderId: string) => void
   onToggleTraderAddress: (traderId: string) => void
   onCopyAddress: (id: string, address: string) => void
+  strategies?: { id: string; name: string }[]
+  onSwitchStrategy?: (traderId: string, strategyId: string) => void
 }
 
 export function TradersList({
@@ -64,6 +73,8 @@ export function TradersList({
   onDeleteTrader,
   onToggleTraderAddress,
   onCopyAddress,
+  strategies,
+  onSwitchStrategy,
 }: TradersListProps) {
   return (
     <div className="binance-card p-4 md:p-6">
@@ -101,6 +112,8 @@ export function TradersList({
               onDeleteTrader={onDeleteTrader}
               onToggleTraderAddress={onToggleTraderAddress}
               onCopyAddress={onCopyAddress}
+              strategies={strategies}
+              onSwitchStrategy={onSwitchStrategy}
             />
           ))}
         </div>
@@ -191,6 +204,8 @@ function TraderRow({
   onDeleteTrader,
   onToggleTraderAddress,
   onCopyAddress,
+  strategies,
+  onSwitchStrategy,
 }: {
   trader: TraderInfo
   allExchanges: Exchange[]
@@ -209,6 +224,8 @@ function TraderRow({
   onDeleteTrader: (traderId: string) => void
   onToggleTraderAddress: (traderId: string) => void
   onCopyAddress: (id: string, address: string) => void
+  strategies?: { id: string; name: string }[]
+  onSwitchStrategy?: (traderId: string, strategyId: string) => void
 }) {
   const exchange = allExchanges.find((e) => e.id === trader.exchange_id)
   const walletAddr = getWalletAddress(exchange)
@@ -262,6 +279,80 @@ function TraderRow({
             )}{' '}
             Model • {getExchangeDisplayName(trader.exchange_id, allExchanges)}
           </div>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+            {strategies && strategies.length > 0 && onSwitchStrategy && (
+              <label
+                className="inline-flex items-center gap-1"
+                style={{ color: 'var(--text-secondary)' }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <span>{language === 'zh' ? '策略' : 'Strategy'}:</span>
+                <select
+                  aria-label={
+                    language === 'zh' ? '切换策略' : 'Switch strategy'
+                  }
+                  value={trader.strategy_id || ''}
+                  disabled={Boolean(trader.is_running)}
+                  title={
+                    trader.is_running
+                      ? language === 'zh'
+                        ? '停止后可切换策略'
+                        : 'Stop trader to switch strategy'
+                      : language === 'zh'
+                        ? '选择策略'
+                        : 'Choose strategy'
+                  }
+                  onChange={(e) =>
+                    onSwitchStrategy(trader.trader_id, e.target.value)
+                  }
+                  className="rounded border px-1.5 py-0.5 text-[11px] bg-transparent disabled:opacity-50"
+                  style={{
+                    borderColor: 'var(--panel-border)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  {!trader.strategy_id && (
+                    <option value="" disabled>
+                      {language === 'zh' ? '未绑定策略' : 'No strategy'}
+                    </option>
+                  )}
+                  {strategies.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {trader.last_exit_action && (
+              <span
+                className="inline-flex min-w-0 max-w-full items-center gap-1 rounded px-1.5 py-0.5"
+                style={{
+                  background: 'rgba(132, 142, 156, 0.12)',
+                  color: 'var(--text-secondary)',
+                }}
+                title={[
+                  trader.last_exit_reason,
+                  trader.last_exit_at
+                    ? new Date(trader.last_exit_at).toLocaleString(
+                        language === 'zh' ? 'zh-CN' : 'en-US'
+                      )
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join('\n')}
+              >
+                <span className="shrink-0">
+                  {language === 'zh' ? '最近出场' : 'Last exit'}:{' '}
+                  {trader.last_exit_symbol ? `${trader.last_exit_symbol} ` : ''}
+                  {exitActionLabel(trader.last_exit_action, language)}
+                </span>
+                {trader.last_exit_reason && (
+                  <span className="truncate">· {trader.last_exit_reason}</span>
+                )}
+              </span>
+            )}
+          </div>
           {startupHint ? (
             <div
               className="mt-1 text-[11px] leading-snug"
@@ -281,11 +372,38 @@ function TraderRow({
             </div>
           ) : (trader.last_runtime_error || trader.startup_warning) && (
             <div
-              className="mt-1 text-[11px] leading-snug line-clamp-2"
+              className="mt-1 text-[11px] leading-snug"
               style={{ color: '#D6433A' }}
               title={trader.last_runtime_error || trader.startup_warning}
             >
-              {trader.last_runtime_error || trader.startup_warning}
+              {trader.last_runtime_error_code &&
+                causeLabel(trader.last_runtime_error_code, language) && (
+                  <span
+                    className="mr-1.5 inline-block rounded border px-1 py-0.2 text-[10px] font-semibold"
+                    style={{ borderColor: '#D6433A' }}
+                  >
+                    {causeLabel(trader.last_runtime_error_code, language)}
+                  </span>
+                )}
+              <span className="line-clamp-2">
+                {trader.last_runtime_error || trader.startup_warning}
+              </span>
+              {trader.last_runtime_error_code && (
+                <div
+                  className="mt-0.5 text-[10px]"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {language === 'zh' ? '处理：' : 'Fix: '}
+                  {causeHint(
+                    trader.last_runtime_error_code,
+                    language,
+                    trader.last_runtime_error_hint,
+                    trader.last_runtime_error_source === 'ai'
+                      ? 'ai'
+                      : 'exchange'
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>

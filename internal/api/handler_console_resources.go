@@ -535,8 +535,11 @@ func (s *Service) testResourceExchange(userID, exchangeID string) error {
 		LighterPrivateKey:         string(ex.LighterPrivateKey),
 		LighterAPIKeyPrivateKey:   string(ex.LighterAPIKeyPrivateKey),
 		LighterAPIKeyIndex:        ex.LighterAPIKeyIndex,
+		PaperBalance:              ex.PaperBalance,
 	}
-	return testExchangeCredentials(exchangeCredentialFromBody(userID, body))
+	in := exchangeCredentialFromBody(userID, body)
+	in.ExchangeID = ex.ID
+	return testExchangeCredentials(in)
 }
 
 func (s *Service) testResourcePlatform(userID, channelID string) error {

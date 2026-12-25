@@ -16,6 +16,7 @@ import (
 	telegramnotify "strand/internal/notify/telegram"
 	"strand/internal/settings"
 	"strand/internal/store"
+	"strand/internal/trader/paper"
 )
 
 // Engine orchestrates messaging bridges, traders, and shared store.
@@ -48,6 +49,7 @@ func (e *Engine) UseStoreForTest(st *store.Store) {
 	e.store = st
 	e.traders = manager.NewTraderManager()
 	e.running = true
+	paper.SetBooks(st)
 }
 
 // Settings returns the active settings snapshot.
@@ -125,6 +127,7 @@ func (e *Engine) Start(ctx context.Context) error {
 		return err
 	}
 	e.store = st
+	paper.SetBooks(st)
 
 	if e.cfg.Trading.Enabled {
 		tm := manager.NewTraderManager()
@@ -140,6 +143,7 @@ func (e *Engine) Start(ctx context.Context) error {
 	if err != nil {
 		_ = st.Close()
 		e.store = nil
+		paper.SetBooks(nil)
 		e.traders = nil
 		return err
 	}
@@ -212,6 +216,7 @@ func (e *Engine) Stop(ctx context.Context) error {
 	if e.store != nil {
 		capture(e.store.Close())
 		e.store = nil
+		paper.SetBooks(nil)
 	}
 
 	e.running = false
@@ -328,7 +333,7 @@ func openStore(cfg settings.Settings) (*store.Store, error) {
 			return nil, err
 		}
 	}
-	return store.NewWithConfig(dbCfg)
+	return store.OpenWithEncryption(dbCfg, cfg.Data.Dir)
 }
 
 func startProjects(cfg settings.Settings) ([]*projectBridge, error) {

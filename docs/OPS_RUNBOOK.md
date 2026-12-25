@@ -4,13 +4,70 @@ Short ops guide for self-hosted Strand (API + web console).
 
 ## Deploy
 
-1. Build / run the Go API (`cmd` / docker as you ship).
-2. Serve `web` dist behind the same origin (or set `VITE_API_BASE`).
-3. Set secrets: JWT / API token, DB path, encryption key for stored credentials.
-4. Confirm `GET /api/config` and `GET /api/crypto/config` respond (`transport_encryption: true` by default; the server key is created at `<data.dir>/transport_rsa.pem` on first start; back it up with the database).
-   - Admin: the API token (`STRAND_API_TOKEN`), `/admin-login` with that token, or the first registered account. Only admins can `PUT /api/competition/rules`.
-5. Create the first account from `/login` → Sign up, or `strand register --email … --password …`.
-6. Forgot password: request a code on `/reset-password` (printed in the Strand log / `strand daemon logs`), or run `strand reset-password --email … [--password …]` on the host.
+### Quick start (single host, Docker Compose)
+
+```bash
+cp .env.example .env          # compose-level overrides (ports / proxy); optional
+docker compose up -d --build  # api :8080 (loopback only) + web :3000 (nginx → /api)
+docker compose logs -f api    # first boot runs `strand config init` into the volume
+```
+
+First boot writes `/data/config.toml` and `/data/.env` (random `JWT_SECRET` + `STRAND_API_TOKEN`) inside the `strand-data` volume.
+
+### Production checklist
+
+| Item | What to do |
+|------|------------|
+| HTTPS | Put a TLS reverse proxy in front of the web container (example below). Do not expose `:3000` or `:8080` directly to the internet. |
+| API port | Compose publishes the API on `127.0.0.1:8080` only; the web container reaches it over the compose network. Keep it that way unless the CLI must reach it remotely. |
+| Secrets | `JWT_SECRET` ≥ 32 bytes (startup refuses the insecure default), `STRAND_API_TOKEN` random. Both live in `<data.dir>/.env`. |
+| Credential encryption | Stored API keys, secrets, wallet private keys, messaging credentials, the Telegram bot token, and Discord/Slack tokens/webhooks are AES-256-GCM encrypted (`ENC:v1:` prefix). The key comes from `DATA_ENCRYPTION_KEY`, or else `<data.dir>/data_key` (generated with mode 0600 on first start). Older plaintext rows are encrypted automatically on startup. |
+| Gin mode | `[api] mode = "release"` (default for new configs) or `STRAND_GIN_MODE=release`. |
+| Admin | The API token, `/admin-login` with that token, or the first registered account. Admin-only: competition rules, Telegram / Discord / Slack alert channels (they are deployment-wide). |
+| Rate limiting | 20 req/s per client IP (burst 40). `X-Forwarded-For` is honored only from loopback / private-network proxies, so put the TLS proxy on the same host or private network. |
+| Database | SQLite (default) is fine for one host and a handful of users. Use Postgres (`DB_TYPE=postgres` + `DB_*`) for multiple API instances; then set `DATA_ENCRYPTION_KEY` explicitly so every instance shares the same key. |
+| Outbound | AI providers / some exchanges may need `HTTPS_PROXY` (see below). Exchange allowlists need the server's egress IP: Settings → Account → Server IP. |
+
+Example Caddyfile (automatic Let's Encrypt):
+
+```caddyfile
+strand.example.com {
+    reverse_proxy 127.0.0.1:3000
+}
+```
+
+### Must back up together
+
+Everything is in the data dir (`/data` in Docker, `~/.strand` locally):
+
+| File | Why |
+|------|-----|
+| `data.db` | Accounts, strategies, traders, encrypted credentials, history |
+| `data_key` (or your `DATA_ENCRYPTION_KEY`) | **Without it every stored API key / private key is unreadable.** Startup refuses to run if the key does not match the database. |
+| `transport_rsa.pem` | Browser → server credential envelope key (regenerated if lost; clients just refetch the public key) |
+| `.env`, `config.toml` | Secrets and settings |
+
+```bash
+# consistent SQLite snapshot while running
+sqlite3 /data/data.db ".backup '/backup/data-$(date +%F).db'"
+cp -p /data/data_key /data/.env /data/config.toml /data/transport_rsa.pem /backup/
+```
+
+Restore drill: stop the API, put the files back, start it, then check the log for `secrets_at_rest` errors and run `POST /api/launch/preflight`.
+
+### Upgrade
+
+```bash
+git pull && docker compose up -d --build
+```
+
+Schema changes run via GORM AutoMigrate on startup. Take a backup first.
+
+### First account / password reset
+
+1. Create the first account from `/login` → Sign up, or `strand register --email … --password …`. The first account is admin.
+2. Forgot password: request a code on `/reset-password` (printed in the Strand log / `strand daemon logs`), or run `strand reset-password --email … [--password …]` on the host.
+3. Confirm `GET /api/config` and `GET /api/crypto/config` respond (`transport_encryption: true` by default).
 
 ### OpenAI / overseas AI endpoints
 
@@ -43,7 +100,7 @@ Follow [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md):
 | Import | `POST /api/backup/import` | Settings → Import backup |
 
 - Default export **omits** API keys and wallet private keys.
-- Secret exports must stay offline; treat like a password vault dump.
+- Secret exports contain the **decrypted** keys (portable to another install without `data_key`). Keep them offline; treat like a password vault dump.
 - Import always recreates strategies as `"(restored)"` copies. Credential restore requires `restore_secrets: true` and a secrets-capable backup.
 
 ## Runtime hot updates
@@ -60,7 +117,7 @@ Structural changes (exchange, AI model, prompt template) still reload the trader
 
 ## Failure attribution
 
-Portfolio (`/portfolio`) shows a **Failure attribution** panel when:
+Portfolio (`/portfolio`) shows a **Failure attribution** panel (each item carries a cause badge such as invalid key / IP not allowlisted / insufficient margin / AI quota, plus a fix step) when:
 
 - Runtime crash / stop (`last_runtime_error`)
 - Trading auth blocked
@@ -71,7 +128,7 @@ Use it before digging through server logs.
 
 ## Alerts
 
-Telegram / Discord / Slack notify channels fan out start/stop/pause/safe-mode/crash when bound (see Chat / Settings notify).
+Telegram / Discord / Slack notify channels fan out start/stop/pause/safe-mode/crash when bound. They are deployment-wide and admin-only: Settings → Account shows the Discord / Slack webhook card to admins. Per-user channels live under Settings → Resources (messaging).
 
 ## Useful smoke curls
 

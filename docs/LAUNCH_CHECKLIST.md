@@ -58,6 +58,8 @@ Run sections 4–5 on a test environment first:
 ## 5b. Security (before sharing the instance)
 
 - [ ] Serve over HTTPS; `GET /api/crypto/config` → `transport_encryption: true`
+- [ ] Back up `~/.strand/data_key` (or your `DATA_ENCRYPTION_KEY`) with `data.db` — without it stored API keys / private keys cannot be decrypted
+- [ ] `sqlite3 ~/.strand/data.db "select substr(api_key,1,7) from exchanges where api_key<>''"` shows only `ENC:v1:`
 - [ ] Back up `~/.strand/transport_rsa.pem` with the database (new key = clients just refetch it)
 - [ ] Set `STRAND_API_TOKEN`; admin login only accepts that token (or an admin password hash)
 - [ ] `PUT /api/competition/rules` as a non-owner account → `403`

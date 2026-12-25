@@ -45,13 +45,26 @@ func (s *Service) traderInitialBalance(st *store.Store, traderID string) float64
 func equityPointsFromSnapshots(snaps []*store.EquitySnapshot, initialBalance float64) []gin.H {
 	out := make([]gin.H, 0, len(snaps))
 	baseline := initialBalance
-	if baseline <= 0 && len(snaps) > 0 {
+	if baseline <= 0 && len(snaps) > 0 && snaps[0] != nil {
 		baseline = snaps[0].TotalEquity
 	}
-	for i, snap := range snaps {
+	var prev *store.EquitySnapshot
+	kept := 0
+	for _, snap := range snaps {
 		if snap == nil {
 			continue
 		}
+		// Restarts and overlapping saves can write the same equity twice
+		// within a couple of seconds. Keep the later point.
+		if prev != nil && snap.Timestamp.Sub(prev.Timestamp) < 2*time.Second && snap.TotalEquity == prev.TotalEquity && snap.PositionCount == prev.PositionCount {
+			if len(out) > 0 {
+				out[len(out)-1]["timestamp"] = snap.Timestamp.UTC().Format(time.RFC3339)
+			}
+			prev = snap
+			continue
+		}
+		prev = snap
+		kept++
 		pnl := 0.0
 		pnlPct := 0.0
 		if baseline > 0 {
@@ -59,17 +72,17 @@ func equityPointsFromSnapshots(snaps []*store.EquitySnapshot, initialBalance flo
 			pnlPct = (pnl / baseline) * 100
 		}
 		out = append(out, gin.H{
-			"timestamp":      snap.Timestamp.UTC().Format(time.RFC3339),
-			"total_equity":   snap.TotalEquity,
-			"balance":        snap.Balance,
-			"available":      snap.AvailableBalance,
-			"unrealized_pnl": snap.UnrealizedPnL,
-			"position_count": snap.PositionCount,
+			"timestamp":       snap.Timestamp.UTC().Format(time.RFC3339),
+			"total_equity":    snap.TotalEquity,
+			"balance":         snap.Balance,
+			"available":       snap.AvailableBalance,
+			"unrealized_pnl":  snap.UnrealizedPnL,
+			"position_count":  snap.PositionCount,
 			"margin_used_pct": snap.MarginUsedPct,
-			"pnl":            pnl,
-			"pnl_pct":        pnlPct,
-			"total_pnl_pct":  pnlPct,
-			"cycle_number":   i + 1,
+			"pnl":             pnl,
+			"pnl_pct":         pnlPct,
+			"total_pnl_pct":   pnlPct,
+			"cycle_number":    kept,
 		})
 	}
 	return out

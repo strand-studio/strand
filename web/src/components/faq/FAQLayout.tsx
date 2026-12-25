@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { HelpCircle } from 'lucide-react'
 import { DeepVoidBackground } from '../common/DeepVoidBackground'
 import { FAQSearchBar } from './FAQSearchBar'
+import { PageSearch } from '../common/PageSearch'
 import { FAQSidebar } from './FAQSidebar'
 import { FAQContent } from './FAQContent'
 import { faqCategories, faqItemSearchText } from '../../data/faqData'
@@ -47,17 +48,17 @@ export function FAQLayout() {
   }
 
   return (
-    <DeepVoidBackground className="py-8" disableAnimation>
+    <DeepVoidBackground className="py-4" disableAnimation>
       <div className="mx-auto w-full max-w-6xl px-4 md:px-8">
         {/* page header — shared workspace title and search */}
-        <div className="mb-8 border-b border-strand-gold/20 pb-6">
+        <div className="mb-4 border-b border-strand-gold/20 pb-3">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div className="flex items-center gap-4">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-strand-gold/30 bg-strand-bg-lighter text-strand-gold md:h-14 md:w-14">
                 <HelpCircle className="h-6 w-6 md:h-7 md:w-7" />
               </div>
               <div>
-                <h1 className="font-sans text-2xl font-bold tracking-tight text-strand-text md:text-3xl">
+                <h1 className="font-sans text-xl font-bold tracking-tight text-strand-text">
                   {t('pageHelpTitle', language)}
                 </h1>
                 <p className="mt-1 font-sans text-xs tracking-normal text-strand-text-muted">
@@ -66,10 +67,18 @@ export function FAQLayout() {
               </div>
             </div>
             <div className="w-full md:w-80">
-              <FAQSearchBar
-                searchTerm={searchTerm}
-                onSearchChange={setSearchTerm}
+              <PageSearch
+                value={searchTerm}
+                onChange={setSearchTerm}
+                language={language}
+                placeholder={t('pageSearchPlaceholder', language)}
               />
+              <div className="sr-only">
+                <FAQSearchBar
+                  searchTerm={searchTerm}
+                  onSearchChange={setSearchTerm}
+                />
+              </div>
             </div>
           </div>
         </div>

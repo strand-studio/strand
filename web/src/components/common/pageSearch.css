@@ -1,0 +1,26 @@
+.strand-page-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: min(280px, 100%);
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line, var(--panel-border));
+  border-radius: 8px;
+  background: var(--surface, var(--panel-bg));
+  color: var(--muted, var(--text-secondary));
+}
+.strand-page-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink, var(--text-primary));
+  font-size: 12px;
+  outline: none;
+}
+.strand-page-search-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 12px;
+}

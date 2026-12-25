@@ -2769,6 +2769,410 @@
 .frontier-draft-stale {
   color: #926a24;
 }
+
+/* Hyperliquid-like Trade terminal: dense strip, chart, book, compact ticket. */
+.trade-terminal {
+  max-width: none;
+  padding: 0 !important;
+  height: calc(100dvh - 48px);
+  min-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--background);
+}
+.trade-market-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-bg);
+  flex-wrap: wrap;
+}
+.trade-pair-trigger {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 32px !important;
+  padding: 4px 10px !important;
+  border-radius: 6px !important;
+  background: var(--panel-bg-hover) !important;
+}
+.trade-pair-trigger b {
+  font-size: 15px;
+  letter-spacing: -0.03em;
+}
+.trade-pair-trigger small {
+  text-transform: capitalize;
+  color: var(--text-secondary);
+}
+.trade-mark-price {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+.trade-strip-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 72px;
+}
+.trade-strip-stat span {
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+.trade-strip-stat b {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.trade-strip-stat b.is-up {
+  color: var(--binance-green);
+}
+.trade-strip-stat b.is-down {
+  color: var(--binance-red);
+}
+.trade-strip-field {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px;
+  margin: 0 !important;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.trade-strip-field select,
+.trade-symbol-form input {
+  min-height: 28px !important;
+  padding: 3px 8px !important;
+  font-size: 12px !important;
+}
+.trade-symbol-form input {
+  width: 110px;
+}
+.trade-market-strip .planning-live,
+.trade-market-strip a {
+  margin-left: auto;
+  font-size: 11px;
+}
+.trade-market-popover {
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-bg);
+  max-height: 280px;
+  overflow: auto;
+}
+.trade-market-popover .frontier-markets {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 8px 10px !important;
+}
+.trade-live-notice {
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border-left: 0;
+  border-right: 0;
+  padding: 6px 10px !important;
+  font-size: 11px !important;
+}
+.trade-terminal .frontier-setup-strip,
+.trade-terminal .frontier-order-blocker,
+.trade-terminal .planning-error,
+.trade-terminal .frontier-order-notice,
+.trade-terminal .frontier-connections {
+  margin: 0;
+}
+.trade-terminal .frontier-connections {
+  display: flex;
+  gap: 8px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.trade-terminal .frontier-connections > button {
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.trade-terminal .planning-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px 300px;
+  gap: 0;
+  margin: 0;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.trade-terminal .planning-chart-pane,
+.trade-terminal .planning-assistant,
+.trade-terminal .frontier-depth {
+  border-radius: 0 !important;
+  border: 0 !important;
+  border-right: 1px solid var(--line) !important;
+  box-shadow: none !important;
+  min-height: 0;
+  overflow: auto;
+}
+.trade-terminal .planning-assistant {
+  position: static;
+  height: auto;
+  min-height: 0;
+  padding: 0 !important;
+  gap: 0 !important;
+  border-right: 0 !important;
+}
+.trade-terminal .planning-chart {
+  height: clamp(260px, calc(100dvh - 280px), 640px);
+}
+.trade-terminal .planning-market,
+.trade-terminal .frontier-sizing {
+  display: none;
+}
+.trade-terminal .planning-legend {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+.trade-terminal .frontier-plan-deck:has(.frontier-deck-empty) {
+  display: none;
+}
+.trade-rail-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--line);
+}
+.trade-rail-tabs button {
+  min-height: 32px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  border-bottom: 2px solid transparent !important;
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  font-size: 12px !important;
+}
+.trade-rail-tabs button[aria-selected='true'] {
+  color: var(--text-primary) !important;
+  border-bottom-color: var(--accent) !important;
+}
+.trade-assistant-body {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.trade-ticket {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+.trade-ticket-sides,
+.trade-ticket-kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.trade-ticket-sides button,
+.trade-ticket-kinds button {
+  min-height: 32px !important;
+  font-size: 12px !important;
+}
+.trade-ticket-sides button.is-long,
+.trade-ticket-submit.is-long {
+  background: color-mix(in srgb, var(--binance-green) 18%, transparent) !important;
+  border-color: var(--binance-green) !important;
+  color: var(--binance-green) !important;
+}
+.trade-ticket-sides button.is-short,
+.trade-ticket-submit.is-short {
+  background: color-mix(in srgb, var(--binance-red) 18%, transparent) !important;
+  border-color: var(--binance-red) !important;
+  color: var(--binance-red) !important;
+}
+.trade-ticket-kinds button[aria-pressed='true'] {
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+}
+.trade-ticket label {
+  margin: 0 !important;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.trade-ticket-check {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px !important;
+}
+.trade-ticket-meta {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.trade-ticket-meta div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+}
+.trade-ticket-meta dt {
+  color: var(--text-secondary);
+}
+.trade-ticket-meta dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.trade-ticket-submit {
+  min-height: 36px !important;
+  font-weight: 650;
+}
+.trade-ticket-note {
+  margin: 0;
+  font-size: 11px !important;
+  line-height: 1.45 !important;
+  color: var(--text-secondary);
+}
+.trade-terminal .planning-market {
+  padding: 8px 10px !important;
+}
+.trade-terminal .planning-market strong {
+  font-size: 20px !important;
+}
+.trade-terminal .frontier-plan-deck {
+  padding: 12px !important;
+}
+.trade-terminal .frontier-deck-heading h2 {
+  font-size: 15px !important;
+}
+.trade-terminal .frontier-portfolio {
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border-left: 0;
+  border-right: 0;
+  flex: 0 0 168px;
+  max-height: 168px;
+  overflow: auto;
+}
+.frontier-depth {
+  background: var(--panel-bg);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.frontier-depth header,
+.frontier-depth-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 10px 4px;
+  font-size: 11px;
+}
+.frontier-depth-tabs {
+  display: flex;
+  gap: 0;
+  padding: 0 !important;
+  border-bottom: 1px solid var(--line);
+}
+.frontier-depth-tabs button {
+  flex: 1;
+  min-height: 32px !important;
+  padding: 6px 8px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  border-bottom: 2px solid transparent !important;
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  font-size: 12px !important;
+}
+.frontier-depth-tabs button[aria-pressed='true'] {
+  color: var(--text-primary) !important;
+  border-bottom-color: var(--accent) !important;
+}
+.frontier-depth header small,
+.frontier-depth-head {
+  color: var(--text-secondary);
+}
+.frontier-depth-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.frontier-depth-head span:nth-child(2),
+.frontier-depth-head span:nth-child(3) {
+  text-align: right;
+}
+.frontier-depth ol {
+  list-style: none;
+  margin: 0;
+  padding: 0 6px;
+}
+.frontier-depth li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  padding: 2px 4px;
+  font-size: 11px;
+}
+.frontier-depth li span {
+  text-align: right;
+}
+.frontier-depth li i {
+  position: absolute;
+  inset: 0 0 0 auto;
+  opacity: 0.16;
+}
+.frontier-depth-asks li,
+.frontier-depth-asks b {
+  color: var(--binance-red);
+}
+.frontier-depth-bids li,
+.frontier-depth-bids b {
+  color: var(--binance-green);
+}
+.frontier-depth-asks i {
+  background: var(--binance-red);
+}
+.frontier-depth-bids i {
+  background: var(--binance-green);
+}
+.frontier-depth-spread {
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 650;
+}
+.frontier-depth-empty {
+  padding: 12px 10px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+.trade-terminal .planning-assistant-title b {
+  font-size: 13px !important;
+}
+.trade-terminal .frontier-welcome h2 {
+  font-size: 18px !important;
+  max-width: none;
+}
+@media (max-width: 1180px) {
+  .trade-terminal .planning-workspace {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+  .trade-terminal .frontier-depth {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .trade-terminal .planning-workspace {
+    display: flex;
+    flex-direction: column;
+  }
+  .trade-terminal .planning-assistant {
+    position: static;
+    height: 560px;
+  }
+  .trade-market-strip .planning-live {
+    display: none;
+  }
+}
 .frontier-plan-hint {
   font-size: 13px;
   line-height: 1.6;

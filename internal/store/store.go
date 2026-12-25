@@ -137,6 +137,9 @@ func (s *Store) initTables() error {
 	if err := s.Exchange().initTables(); err != nil {
 		return fmt.Errorf("failed to initialize exchange tables: %w", err)
 	}
+	if err := s.initPaperTables(); err != nil {
+		return fmt.Errorf("failed to initialize paper tables: %w", err)
+	}
 	if err := s.Trader().initTables(); err != nil {
 		return fmt.Errorf("failed to initialize trader tables: %w", err)
 	}

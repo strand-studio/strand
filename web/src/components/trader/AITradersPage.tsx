@@ -19,6 +19,7 @@ import { useLanguage } from '../../contexts/LanguageContext'
 import { useNetwork } from '../../contexts/NetworkContext'
 import { t } from '../../i18n/translations'
 import { useAuth } from '../../contexts/AuthContext'
+import { exchangeOnNetwork } from '../../lib/marketNetwork'
 import { TraderConfigModal } from './TraderConfigModal'
 import { TradersList } from './TradersList'
 import { AutopilotLaunchPanel } from './AutopilotLaunchPanel'
@@ -32,6 +33,7 @@ import {
 } from 'lucide-react'
 import './ConfigPage.css'
 import { confirmToast } from '../../lib/notify'
+import { PageSearch } from '../common/PageSearch'
 import { toast } from 'sonner'
 import {
   describeLaunchFailures,
@@ -156,10 +158,42 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
     refreshInterval: 5000,
   })
 
+  const { data: strategiesData } = useSWR(
+    user && token ? 'strategies' : null,
+    api.getStrategies
+  )
+  const strategyOptions = (strategiesData || []).map((s) => ({
+    id: s.id,
+    name: s.name,
+  }))
+
+  const handleSwitchStrategy = async (traderId: string, strategyId: string) => {
+    if (!strategyId) return
+    try {
+      await api.updateTrader(traderId, { strategy_id: strategyId })
+      await mutateTraders()
+      toast.success(
+        language === 'zh' ? '策略已切换' : 'Strategy updated'
+      )
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : t('updateTraderFailed', language)
+      )
+    }
+  }
+
+  const [pageQuery, setPageQuery] = useState('')
   const traders = allTraders?.filter((tr) => {
     const ex = allExchanges?.find((e) => e.id === tr.exchange_id)
     if (!ex) return !isTestnet
-    return Boolean(ex.testnet) === isTestnet
+    if (!exchangeOnNetwork(ex, isTestnet)) return false
+    const q = pageQuery.trim().toLowerCase()
+    if (!q) return true
+    return `${tr.trader_name} ${tr.trader_id} ${ex.name || ''} ${ex.exchange_type || ''}`
+      .toLowerCase()
+      .includes(q)
   })
 
   useEffect(() => {
@@ -177,7 +211,7 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
 
   const configuredExchanges =
     allExchanges?.filter((e) => {
-      if (Boolean(e.testnet) !== isTestnet) return false
+      if (!exchangeOnNetwork(e, isTestnet)) return false
       if (e.id === 'aster') {
         return e.asterUser && e.asterUser.trim() !== ''
       }
@@ -199,7 +233,7 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
   )
   const enabledExchanges = selectableResources(
     allExchanges?.filter((e) => {
-      if (!e.enabled || Boolean(e.testnet) !== isTestnet) return false
+      if (!e.enabled || !exchangeOnNetwork(e, isTestnet)) return false
       if (e.id === 'aster') {
         return (
           e.asterUser &&
@@ -516,12 +550,19 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
           <h1>{t('pageAutopilotTitle', language)}</h1>
           <p>{t('pageAutopilotDesc', language)}</p>
         </div>
-        <button
-          className="config-primary"
-          onClick={() => navigate(ROUTES.portfolio)}
-        >
-          {t('pageAutopilotCta', language)} <ArrowUpRight size={15} />
-        </button>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <PageSearch
+            value={pageQuery}
+            onChange={setPageQuery}
+            language={language}
+          />
+          <button
+            className="config-primary"
+            onClick={() => navigate(ROUTES.portfolio)}
+          >
+            {t('pageAutopilotCta', language)} <ArrowUpRight size={15} />
+          </button>
+        </div>
       </header>
       <div className="config-layout">
         <aside className="config-sidebar">
@@ -582,7 +623,17 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
               }}
             >
               <RefreshCw size={14} />{' '}
-              {configsLoading ? 'Refreshing…' : 'Refresh'}
+              {configsLoading
+                ? language === 'zh'
+                  ? '刷新中…'
+                  : language === 'id'
+                    ? 'Memuat…'
+                    : 'Refreshing…'
+                : language === 'zh'
+                  ? '刷新'
+                  : language === 'id'
+                    ? 'Muat ulang'
+                    : 'Refresh'}
             </button>
           </div>
           {configError && (
@@ -598,8 +649,16 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
                   <h3>{t('resourcesTitle', language)}</h3>
                   <p>
                     {configsLoading
-                      ? 'Checking saved connections…'
-                      : `${configuredModels.length} AI · ${configuredExchanges.length} exchange · configure, test, and choose defaults in Settings → Resources.`}
+                      ? language === 'zh'
+                        ? '正在检查已保存的连接…'
+                        : language === 'id'
+                          ? 'Memeriksa koneksi tersimpan…'
+                          : 'Checking saved connections…'
+                      : language === 'zh'
+                        ? `${configuredModels.length} 个 AI · ${configuredExchanges.length} 个交易所 · 可在设置 → 资源中配置、测试并选择默认项。`
+                        : language === 'id'
+                          ? `${configuredModels.length} AI · ${configuredExchanges.length} bursa · atur, uji, dan pilih default di Pengaturan → Sumber daya.`
+                          : `${configuredModels.length} AI · ${configuredExchanges.length} exchange · configure, test, and choose defaults in Settings → Resources.`}
                   </p>
                   {configError && (
                     <p className="config-load-error" role="alert">
@@ -621,25 +680,47 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
               </section>
 
               <section className="config-next">
-                <span className="config-eyebrow">WHAT’S NEXT?</span>
-                <h3>From connections to your first trade.</h3>
+                <span className="config-eyebrow">
+                  {language === 'zh' ? '下一步' : language === 'id' ? 'BERIKUTNYA' : 'WHAT’S NEXT?'}
+                </span>
+                <h3>
+                  {language === 'zh'
+                    ? '从连接到第一笔交易。'
+                    : language === 'id'
+                      ? 'Dari koneksi ke trade pertama Anda.'
+                      : 'From connections to your first trade.'}
+                </h3>
                 <div>
                   <button onClick={() => navigate(ROUTES.planning)}>
                     <span>
-                      <strong>Open Trade</strong>
+                      <strong>
+                        {language === 'zh' ? '打开 Trade' : language === 'id' ? 'Buka Trade' : 'Open Trade'}
+                      </strong>
                       <small>
-                        Build plans with AI. Review and approve each trade
-                        yourself.
+                        {language === 'zh'
+                          ? '用 AI 生成计划。每笔交易都由你自己复核。'
+                          : language === 'id'
+                            ? 'Buat rencana dengan AI. Tinjau setiap trade sendiri.'
+                            : 'Build plans with AI. Review and approve each trade yourself.'}
                       </small>
                     </span>
                     <ArrowUpRight size={18} />
                   </button>
                   <button onClick={() => changeConfigView('autopilot')}>
                     <span>
-                      <strong>Set up Autopilot</strong>
+                      <strong>
+                        {language === 'zh'
+                          ? '设置 Autopilot'
+                          : language === 'id'
+                            ? 'Siapkan Autopilot'
+                            : 'Set up Autopilot'}
+                      </strong>
                       <small>
-                        Choose a strategy and explicitly start an automated
-                        trader.
+                        {language === 'zh'
+                          ? '选择策略，并明确启动一个自动交易员。'
+                          : language === 'id'
+                            ? 'Pilih strategi dan mulai trader otomatis secara eksplisit.'
+                            : 'Choose a strategy and explicitly start an automated trader.'}
                       </small>
                     </span>
                     <ArrowUpRight size={18} />
@@ -654,19 +735,49 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
                 <div>
                   <strong>
                     {isTradersLoading
-                      ? 'Checking Autopilot status…'
+                      ? language === 'zh'
+                        ? '正在检查 Autopilot 状态…'
+                        : language === 'id'
+                          ? 'Memeriksa status Autopilot…'
+                          : 'Checking Autopilot status…'
                       : hasRunningTrader
-                        ? 'Autopilot is running'
-                        : 'No Autopilot is running'}
+                        ? language === 'zh'
+                          ? 'Autopilot 正在运行'
+                          : language === 'id'
+                            ? 'Autopilot sedang berjalan'
+                            : 'Autopilot is running'
+                        : language === 'zh'
+                          ? '当前没有运行中的 Autopilot'
+                          : language === 'id'
+                            ? 'Tidak ada Autopilot yang berjalan'
+                            : 'No Autopilot is running'}
                   </strong>
                   <p>
                     {configsLoading
-                      ? 'Checking saved connections…'
-                      : `${configuredModels.length} AI connection${configuredModels.length === 1 ? '' : 's'} · ${configuredExchanges.length} trading account${configuredExchanges.length === 1 ? '' : 's'}`}
+                      ? language === 'zh'
+                        ? '正在检查已保存的连接…'
+                        : language === 'id'
+                          ? 'Memeriksa koneksi tersimpan…'
+                          : 'Checking saved connections…'
+                      : language === 'zh'
+                        ? `${configuredModels.length} 个 AI 连接 · ${configuredExchanges.length} 个交易账户`
+                        : language === 'id'
+                          ? `${configuredModels.length} koneksi AI · ${configuredExchanges.length} akun trading`
+                          : `${configuredModels.length} AI connection${configuredModels.length === 1 ? '' : 's'} · ${configuredExchanges.length} trading account${configuredExchanges.length === 1 ? '' : 's'}`}
                   </p>
                 </div>
                 <button onClick={() => setShowLaunch((v) => !v)}>
-                  {showLaunch ? 'Hide guided setup' : 'Guided setup'}
+                  {showLaunch
+                    ? language === 'zh'
+                      ? '收起引导设置'
+                      : language === 'id'
+                        ? 'Sembunyikan panduan'
+                        : 'Hide guided setup'
+                    : language === 'zh'
+                      ? '引导设置'
+                      : language === 'id'
+                        ? 'Panduan pengaturan'
+                        : 'Guided setup'}
                 </button>
                 <button
                   className="config-primary"
@@ -677,7 +788,12 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
                     !configuredExchanges.length
                   }
                 >
-                  <Plus size={14} /> Create Autopilot
+                  <Plus size={14} />{' '}
+                  {language === 'zh'
+                    ? '创建 Autopilot'
+                    : language === 'id'
+                      ? 'Buat Autopilot'
+                      : 'Create Autopilot'}
                 </button>
               </div>
               {showLaunch && launchPanel}
@@ -700,6 +816,8 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
                 onDeleteTrader={handleDeleteTrader}
                 onToggleTraderAddress={toggleTraderAddressVisibility}
                 onCopyAddress={handleCopyAddress}
+                strategies={strategyOptions}
+                onSwitchStrategy={handleSwitchStrategy}
               />
             </>
           )}

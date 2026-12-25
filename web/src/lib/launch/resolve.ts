@@ -7,6 +7,7 @@ export function modelHasCredential(model: AIModel) {
 }
 
 export function exchangeHasKey(exchange: Exchange) {
+  if ((exchange.exchange_type || '').toLowerCase() === 'paper') return true
   return Boolean(exchange.has_api_key || exchange.apiKey)
 }
 

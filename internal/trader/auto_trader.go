@@ -19,6 +19,7 @@ import (
 	"strand/internal/trader/kucoin"
 	"strand/internal/trader/lighter"
 	"strand/internal/trader/okx"
+	"strand/internal/trader/paper"
 	"strings"
 	"sync"
 	"time"
@@ -34,7 +35,7 @@ var (
 // (Binance futures testnet, Bybit api-testnet, OKX demo trading, Hyperliquid testnet).
 func TestnetSupported(exchange string) bool {
 	switch strings.ToLower(strings.TrimSpace(exchange)) {
-	case "binance", "bybit", "okx", "hyperliquid":
+	case "binance", "bybit", "okx", "hyperliquid", "paper":
 		return true
 	default:
 		return false
@@ -404,6 +405,15 @@ func NewAutoTrader(config AutoTraderConfig, st *store.Store, userID string) (*Au
 	case "indodax":
 		logger.Infof("🏦 [%s] Using Indodax Spot trading", config.Name)
 		trader = indodax.NewIndodaxTrader(config.IndodaxAPIKey, config.IndodaxSecretKey)
+	case "paper":
+		logger.Infof("🏦 [%s] Using paper trading account", config.Name)
+		start := 0.0
+		if st != nil && config.ExchangeID != "" {
+			if ex, err := st.Exchange().GetByID(userID, config.ExchangeID); err == nil && ex != nil {
+				start = ex.PaperBalance
+			}
+		}
+		trader = paper.New(config.ExchangeID, userID, start, nil)
 	default:
 		return nil, fmt.Errorf("unsupported trading platform: %s", config.Exchange)
 	}

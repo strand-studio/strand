@@ -1,6 +1,7 @@
 import type { DecisionRecord, SystemStatus } from '../../types'
 import type { Language } from '../../i18n/translations'
 import { formatRequestError } from '../../lib/requestErrors'
+import { causeHint, causeLabel } from '../../lib/errorAttribution'
 
 type FailureKind = 'lifecycle' | 'order' | 'ai' | 'risk'
 
@@ -8,6 +9,7 @@ interface FailureItem {
   kind: FailureKind
   title: string
   detail: string
+  causeCode?: string
   at?: string
   hint?: string
 }
@@ -58,15 +60,24 @@ function collectFailures(
   if (!status) return items
 
   if (status.last_runtime_error) {
+    const runtimeCtx =
+      status.last_runtime_error_source === 'ai' ? 'ai' : 'exchange'
     items.push({
       kind: 'lifecycle',
       title: language === 'zh' ? '运行时崩溃 / 停止' : 'Runtime crash / stop',
       detail: formatRequestError(status.last_runtime_error, language),
+      causeCode: status.last_runtime_error_code,
       at: status.last_runtime_error_at,
       hint:
-        language === 'zh'
+        causeHint(
+          status.last_runtime_error_code,
+          language,
+          status.last_runtime_error_hint,
+          runtimeCtx
+        ) ||
+        (language === 'zh'
           ? '检查交易所凭证、网络与策略配置后重新启动。'
-          : 'Check exchange credentials, network, and strategy, then restart.',
+          : 'Check exchange credentials, network, and strategy, then restart.'),
     })
   }
 
@@ -75,11 +86,18 @@ function collectFailures(
       kind: 'order',
       title: language === 'zh' ? '交易授权阻断' : 'Trading authorization blocked',
       detail: formatRequestError(status.trading_error, language),
+      causeCode: status.trading_error_code,
       at: status.trading_checked_at,
       hint:
-        language === 'zh'
+        causeHint(
+          status.trading_error_code,
+          language,
+          status.trading_error_hint,
+          'exchange'
+        ) ||
+        (language === 'zh'
           ? '用主钱包重新签名 Agent / builder 授权。'
-          : 'Re-authorize the agent / builder fee with the main wallet.',
+          : 'Re-authorize the agent / builder fee with the main wallet.'),
     })
   }
 
@@ -97,11 +115,18 @@ function collectFailures(
           ? `最近下单失败${sym}${act}`
           : `Latest order failure${sym}${act}`,
       detail: formatRequestError(status.last_order_error, language),
+      causeCode: status.last_order_error_code,
       at: status.last_order_error_at,
       hint:
-        language === 'zh'
+        causeHint(
+          status.last_order_error_code,
+          language,
+          status.last_order_error_hint,
+          'exchange'
+        ) ||
+        (language === 'zh'
           ? '常见原因：杠杆/保证金不足、符号不可用、最小名义金额。'
-          : 'Common causes: leverage/margin, unavailable symbol, min notional.',
+          : 'Common causes: leverage/margin, unavailable symbol, min notional.'),
     })
   }
 
@@ -113,11 +138,18 @@ function collectFailures(
           ? `AI 决策失败${status.last_ai_error_cycle ? ` · 周期 #${status.last_ai_error_cycle}` : ''}`
           : `AI decision failed${status.last_ai_error_cycle ? ` · cycle #${status.last_ai_error_cycle}` : ''}`,
       detail: formatRequestError(status.last_ai_error, language),
+      causeCode: status.last_ai_error_code,
       at: status.last_ai_error_at,
       hint:
-        language === 'zh'
+        causeHint(
+          status.last_ai_error_code,
+          language,
+          status.last_ai_error_hint,
+          'ai'
+        ) ||
+        (language === 'zh'
           ? '检查 AI 模型密钥、Base URL，以及服务商账户额度。'
-          : 'Check AI keys / Base URL and your provider account quota.',
+          : 'Check AI keys / Base URL and your provider account quota.'),
     })
   } else if (decisions?.length) {
     const failed = [...decisions]
@@ -239,8 +271,31 @@ export function FailureAttributionPanel({
               {kindLabel(item.kind, language)}
             </span>
             <div>
-              <div style={{ color: 'var(--tm-ink)', fontWeight: 600 }}>
-                {item.title}
+              <div
+                style={{
+                  color: 'var(--tm-ink)',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span>{item.title}</span>
+                {item.causeCode && causeLabel(item.causeCode, language) ? (
+                  <span
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 600,
+                      padding: '1px 6px',
+                      border: '1px solid var(--tm-dn)',
+                      color: 'var(--tm-dn)',
+                      borderRadius: 2,
+                    }}
+                  >
+                    {causeLabel(item.causeCode, language)}
+                  </span>
+                ) : null}
               </div>
               <div className="tm-error" style={{ marginTop: 2 }}>
                 {item.detail || '—'}

@@ -1,5 +1,6 @@
 /* STRAND Flow. Shared identity and desktop workspace presentation. */
 :root {
+  --strand-header-height: 48px;
   /* Light-theme token defaults; [data-theme='dark'] in index.css overrides these. */
   --brand: #295be8;
   --brand-hover: #204bc4;
@@ -130,6 +131,14 @@ html {
   letter-spacing: -1.8px;
   padding-bottom: 1px;
 }
+.strand-navigation .strand-brand img {
+  width: 22px;
+  height: 20px;
+}
+.strand-navigation .strand-wordmark {
+  font-size: 18px;
+  letter-spacing: -0.7px;
+}
 .strand-navigation {
   position: fixed;
   inset: 0 0 auto;
@@ -139,13 +148,13 @@ html {
   backdrop-filter: blur(10px);
 }
 .strand-navigation-inner {
-  height: 72px;
-  padding: 0 28px;
+  height: var(--strand-header-height);
+  padding: 0 16px;
   margin: 0 auto;
-  max-width: 1920px;
+  max-width: none;
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 18px;
 }
 .strand-home {
   display: inline-flex;
@@ -162,8 +171,8 @@ html {
 .strand-nav-link {
   position: relative;
   border: 0;
-  padding: 10px 13px;
-  border-radius: 9px;
+  padding: 8px 10px;
+  border-radius: 0;
   color: var(--muted);
   font-size: 13px;
   font-weight: 550;
@@ -172,13 +181,14 @@ html {
   cursor: pointer;
 }
 .strand-nav-link:hover {
-  background: var(--brand-soft);
+  background: transparent;
   color: var(--ink);
 }
 .strand-nav-link[aria-current='page'] {
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: transparent;
+  color: var(--ink);
   font-weight: 650;
+  box-shadow: inset 0 -2px 0 var(--brand);
 }
 .strand-nav-more {
   position: relative;
@@ -225,9 +235,126 @@ html {
 .strand-navigation-actions {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
   margin-left: auto;
   flex-shrink: 0;
+}
+.strand-nav-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.strand-nav-search kbd {
+  font-size: 10px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.strand-market-search-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(15, 20, 27, 0.45);
+  display: grid;
+  place-items: start center;
+  padding-top: calc(var(--strand-header-height) + 16px);
+}
+.strand-market-search {
+  width: min(560px, calc(100vw - 24px));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.strand-market-search header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.strand-market-search header input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  outline: none;
+  font-size: 14px;
+}
+.strand-market-search header button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.strand-market-search-venues {
+  display: flex;
+  gap: 4px;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+}
+.strand-market-search-venues button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: capitalize;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.strand-market-search-venues button[aria-pressed='true'] {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.strand-market-search ul {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: min(420px, 60vh);
+  overflow: auto;
+}
+.strand-market-search li button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.strand-market-search li button:hover {
+  background: var(--brand-soft);
+}
+.strand-market-search li span {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: 11px;
+}
+.strand-market-search li small {
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+}
+.strand-market-search-empty {
+  padding: 16px 10px;
+  color: var(--muted);
+  font-size: 12px;
 }
 .strand-nav-wallet button {
   font-family: var(--font-sans);
@@ -265,7 +392,7 @@ html {
 }
 .strand-lang-select,
 .strand-theme-toggle {
-  height: 34px;
+  height: 30px;
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink);
@@ -447,7 +574,7 @@ html {
     display: flex;
     flex-wrap: wrap;
     position: absolute;
-    inset: 72px 0 auto;
+    inset: var(--strand-header-height) 0 auto;
     padding: 16px;
     background: var(--surface);
     border-bottom: 1px solid var(--line);
@@ -466,8 +593,11 @@ html {
   --accent: var(--brand);
   background: var(--canvas);
   font-family: var(--font-sans);
-  font-size: 14px;
-  padding: 32px 28px 36px;
+  font-size: 13px;
+  padding: 0;
+}
+.strand-shell .planning-page.trade-terminal {
+  min-height: calc(100vh - var(--strand-header-height));
 }
 .strand-shell .planning-heading {
   margin: 0 0 24px;
@@ -600,7 +730,7 @@ html {
   min-height: 32px;
   border-color: var(--line);
 }
-.strand-shell .planning-workspace {
+.strand-shell .planning-page:not(.trade-terminal) .planning-workspace {
   grid-template-columns: minmax(0, 1fr) 368px;
   gap: 20px;
 }
@@ -689,7 +819,7 @@ html {
 .strand-shell .frontier-funding-equation strong {
   color: var(--ink);
 }
-.strand-shell .planning-assistant {
+.strand-shell .planning-page:not(.trade-terminal) .planning-assistant {
   top: 88px;
   height: calc(100dvh - 108px);
   min-height: 650px;
@@ -915,15 +1045,15 @@ html {
   background: var(--canvas);
   color: var(--ink);
   font-family: var(--font-sans);
-  padding: 32px 32px 56px;
-  font-size: 14px;
+  padding: 16px 16px 32px;
+  font-size: 13px;
 }
 .strand-shell .config-page-heading {
   max-width: 1600px;
-  margin: 0 auto 32px;
+  margin: 0 auto 16px;
 }
 .strand-shell .config-page-heading h1 {
-  font-size: 32px;
+  font-size: 20px;
   font-weight: 600;
 }
 .strand-shell .config-page-heading p {
@@ -1152,7 +1282,7 @@ html {
   font-family: var(--font-sans);
 }
 .strand-shell .strand-dashboard {
-  padding: 32px 28px !important;
+  padding: 16px 16px 28px !important;
 }
 .strand-dashboard-heading {
   max-width: 1664px;
@@ -1170,9 +1300,9 @@ html {
   letter-spacing: 1.4px;
 }
 .strand-dashboard-heading h1 {
-  font-size: 29px;
+  font-size: 20px;
   font-weight: 600;
-  letter-spacing: -0.8px;
+  letter-spacing: -0.4px;
 }
 .strand-dashboard-heading p {
   margin-top: 5px;
@@ -1223,19 +1353,19 @@ html {
   font-size: max(11px, 1em);
 }
 .strand-shell .strand-settings {
-  padding-top: 110px;
+  padding-top: 16px;
 }
 .strand-shell .strand-settings > div {
   max-width: 850px;
 }
 .strand-shell .strand-settings h1 {
-  font-size: 30px;
+  font-size: 20px;
   font-weight: 600;
-  margin-bottom: 24px;
+  margin-bottom: 12px;
 }
 .strand-shell .strand-settings > div > div:last-child {
   box-shadow: var(--shadow-sm);
-  padding: 30px;
+  padding: 16px;
 }
 .strand-site-footer {
   border-top: 1px solid var(--line);
@@ -1306,7 +1436,7 @@ html {
 /* Public entry: product first, with an explicitly illustrative preview. */
 .strand-flow-landing {
   background: var(--canvas);
-  padding-top: 72px;
+  padding-top: var(--strand-header-height);
 }
 .flow-hero {
   max-width: 1560px;
@@ -1784,7 +1914,7 @@ html {
 /* —— Pricing page —— */
 .strand-pricing {
   background: var(--canvas);
-  padding-top: 72px;
+  padding-top: var(--strand-header-height);
   color: var(--ink);
 }
 .pricing-hero {
@@ -2144,16 +2274,16 @@ html {
   border-radius: 18px;
 }
 .strand-shell .strand-strategy {
-  padding: 32px 32px 48px;
+  padding: 16px 16px 28px;
 }
 .strand-shell .strand-strategy-heading {
   max-width: 1600px;
   margin: auto;
-  padding: 0 0 24px;
+  padding: 0 0 12px;
   border: 0;
 }
 .strand-shell .strand-strategy-heading h1 {
-  font-size: 28px;
+  font-size: 20px;
   font-weight: 650;
 }
 .strand-shell .strand-strategy-heading button {
@@ -2223,3 +2353,47 @@ html {
   --shadow-md: 0 2px 10px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 8px 28px rgba(0, 0, 0, 0.45);
 }
+
+@media (max-width: 900px) {
+  .strand-nav-search span,
+  .strand-nav-search kbd {
+    display: none;
+  }
+}
+
+.strand-shell .trade-terminal .planning-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px 300px;
+  gap: 0;
+  margin: 0;
+}
+.strand-shell .trade-terminal .planning-chart-pane,
+.strand-shell .trade-terminal .planning-assistant,
+.strand-shell .trade-terminal .frontier-depth {
+  border-radius: 0;
+  box-shadow: none;
+  border-right: 1px solid var(--line);
+}
+.strand-shell .trade-terminal .planning-assistant {
+  top: auto;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  border-left: 1px solid var(--line);
+  gap: 0;
+}
+.strand-shell .trade-terminal .planning-assistant-title b {
+  font-size: 13px;
+}
+@media (max-width: 1180px) {
+  .strand-shell .trade-terminal .planning-workspace {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+  .strand-shell .trade-terminal .frontier-depth {
+    display: none;
+  }
+}
+

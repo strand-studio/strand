@@ -44,7 +44,7 @@ func (s *Service) consoleTelegramGet(c *gin.Context) {
 		return
 	}
 	writeJSON(c, http.StatusOK, gin.H{
-		"token_masked":  maskTelegramToken(cfg.BotToken),
+		"token_masked":  maskTelegramToken(string(cfg.BotToken)),
 		"is_bound":      cfg.ChatID != 0,
 		"bound_chat_id": cfg.ChatID,
 		"username":      cfg.Username,
@@ -115,7 +115,7 @@ func (s *Service) consoleTelegramSetModel(c *gin.Context) {
 		writeJSON(c, http.StatusBadRequest, gin.H{"error": "save a Telegram bot token first"})
 		return
 	}
-	if err := st.TelegramConfig().Save(cfg.BotToken, strings.TrimSpace(body.ModelID)); err != nil {
+	if err := st.TelegramConfig().Save(string(cfg.BotToken), strings.TrimSpace(body.ModelID)); err != nil {
 		writeErr(c, http.StatusInternalServerError, err)
 		return
 	}

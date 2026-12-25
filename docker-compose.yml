@@ -23,12 +23,15 @@ services:
       # Optional: set in .env and uncomment
       # JWT_SECRET: ${JWT_SECRET:-}
       # STRAND_API_TOKEN: ${STRAND_API_TOKEN:-}
+      # DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-}   # else /data/data_key is generated
       # HTTPS_PROXY: ${HTTPS_PROXY:-}
       # HTTP_PROXY: ${HTTP_PROXY:-}
     volumes:
       - strand-data:/data
     ports:
-      - "${STRAND_API_PUBLISH:-8080}:8080"
+      # Loopback only: the web container reaches the API over the compose
+      # network. Set STRAND_API_PUBLISH=8080 to expose it on all interfaces.
+      - "${STRAND_API_PUBLISH:-127.0.0.1:8080}:8080"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/config"]
       interval: 30s

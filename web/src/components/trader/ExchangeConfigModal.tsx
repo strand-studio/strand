@@ -50,6 +50,7 @@ const SUPPORTED_EXCHANGE_TEMPLATES = [
   { exchange_type: 'aster', name: 'Aster DEX', type: 'dex' as const },
   { exchange_type: 'lighter', name: 'Lighter', type: 'dex' as const },
   { exchange_type: 'indodax', name: 'Indodax', type: 'cex' as const },
+  { exchange_type: 'paper', name: 'Paper Trading', type: 'cex' as const },
 ]
 
 // Mirrors trader.TestnetSupported on the server (Hyperliquid testnet is set by its wallet flow).
@@ -182,7 +183,8 @@ interface ExchangeConfigModalProps {
     lighterWalletAddr?: string,
     lighterPrivateKey?: string,
     lighterApiKeyPrivateKey?: string,
-    lighterApiKeyIndex?: number
+    lighterApiKeyIndex?: number,
+    paperBalance?: number
   ) => Promise<void>
   onDelete: (exchangeId: string) => void
   onClose: () => void
@@ -347,6 +349,7 @@ export function ExchangeConfigModal({
   const [lighterWalletAddr, setLighterWalletAddr] = useState('')
   const [lighterApiKeyPrivateKey, setLighterApiKeyPrivateKey] = useState('')
   const [lighterApiKeyIndex, setLighterApiKeyIndex] = useState(0)
+  const [paperBalance, setPaperBalance] = useState('10000')
 
   // Other state
   const [secureInputTarget, setSecureInputTarget] = useState<
@@ -423,6 +426,7 @@ export function ExchangeConfigModal({
       setLighterWalletAddr(selectedExchange.lighterWalletAddr || '')
       setLighterApiKeyPrivateKey('')
       setLighterApiKeyIndex(selectedExchange.lighterApiKeyIndex || 0)
+      setPaperBalance(String(selectedExchange.paper_balance || 10000))
     }
   }, [editingExchangeId, selectedExchange])
 
@@ -478,7 +482,9 @@ export function ExchangeConfigModal({
   const walletBlocked =
     Object.keys(walletErrors).length > 0 || walletFormIncomplete
   const walletTestnetBlocked =
-    testnet && !TESTNET_EXCHANGES.has(currentExchangeType || '')
+    testnet &&
+    currentExchangeType !== 'paper' &&
+    !TESTNET_EXCHANGES.has(currentExchangeType || '')
 
   const secureInputContextLabel =
     secureInputTarget === 'aster'
@@ -500,6 +506,14 @@ export function ExchangeConfigModal({
 
   const handleSelectExchange = (exchangeType: string) => {
     setSelectedExchangeType(exchangeType)
+    if (exchangeType === 'paper') {
+      setTestnet(false)
+      if (!accountName.trim()) {
+        setAccountName(
+          language === 'zh' ? '模拟账户' : language === 'id' ? 'Akun simulasi' : 'Paper account'
+        )
+      }
+    }
     setCurrentStep(1)
   }
 
@@ -548,8 +562,9 @@ export function ExchangeConfigModal({
       const testPayload: Parameters<typeof api.testExchangeConfig>[0] = {
         exchange_id: exchangeId || undefined,
         exchange_type: exchangeType,
-        testnet,
+        testnet: exchangeType === 'paper' ? false : testnet,
       }
+      const startingBalance = Number(paperBalance)
 
       if (
         currentExchangeType === 'binance' ||
@@ -580,6 +595,18 @@ export function ExchangeConfigModal({
         testPayload.lighter_wallet_addr = lighterWalletAddr.trim()
         testPayload.lighter_api_key_private_key = lighterApiKeyPrivateKey.trim()
         testPayload.lighter_api_key_index = lighterApiKeyIndex
+      } else if (currentExchangeType === 'paper') {
+        if (!Number.isFinite(startingBalance) || startingBalance <= 0) {
+          toast.error(
+            language === 'zh'
+              ? '请填写大于 0 的模拟起始资金。'
+              : language === 'id'
+                ? 'Isi saldo awal simulasi lebih besar dari 0.'
+                : 'Enter a paper starting balance greater than 0.'
+          )
+          return
+        }
+        testPayload.paper_balance = startingBalance
       } else {
         if (!apiKey.trim() || !secretKey.trim()) return
         testPayload.api_key = apiKey.trim()
@@ -648,6 +675,25 @@ export function ExchangeConfigModal({
           '',
           lighterApiKeyPrivateKey.trim(),
           lighterApiKeyIndex
+        )
+      } else if (currentExchangeType === 'paper') {
+        await onSave(
+          exchangeId,
+          exchangeType,
+          trimmedAccountName,
+          '',
+          '',
+          '',
+          false,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          startingBalance
         )
       } else {
         await onSave(
@@ -1028,6 +1074,48 @@ export function ExchangeConfigModal({
                   exchangeType={currentExchangeType}
                   language={language}
                 />
+              )}
+
+              {currentExchangeType === 'paper' && (
+                <div className="space-y-3">
+                  <p className="text-sm" style={{ color: 'var(--text-primary)' }}>
+                    {language === 'zh'
+                      ? '模拟账户不需要交易所 API Key。成交使用 Binance 公开合约价格，订单只记在本机，不会发到交易所。'
+                      : language === 'id'
+                        ? 'Akun simulasi tidak memerlukan API key bursa. Pengisian memakai harga futures publik Binance, dan order hanya dicatat di Strand.'
+                        : 'A paper account needs no exchange API key. Fills use public Binance futures prices, and orders stay inside Strand.'}
+                  </p>
+                  <label
+                    className="flex items-center gap-2 text-sm font-semibold"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    {language === 'zh'
+                      ? '起始资金 (USDT)'
+                      : language === 'id'
+                        ? 'Saldo awal (USDT)'
+                        : 'Starting balance (USDT)'}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    step="1"
+                    value={paperBalance}
+                    onChange={(e) => setPaperBalance(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl text-base"
+                    style={{
+                      background: 'var(--background)',
+                      border: '1px solid var(--panel-border)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                  <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
+                    {language === 'zh'
+                      ? 'Autopilot 仍需要你自己的 AI 模型 Key。模拟账户会出现在 Mainnet 和 Testnet 两个视图里。'
+                      : language === 'id'
+                        ? 'Autopilot tetap membutuhkan kunci model AI Anda. Akun simulasi tampil di tampilan Mainnet dan Testnet.'
+                        : 'Autopilot still needs your own AI model key. The paper account appears in both Mainnet and Testnet views.'}
+                  </p>
+                </div>
               )}
 
               {/* CEX Fields */}

@@ -133,6 +133,16 @@ export function EquityChart({ traderId, embedded = false }: EquityChartProps) {
       ? validHistory.slice(-MAX_DISPLAY_POINTS)
       : validHistory
 
+  const firstTs = displayHistory[0]
+    ? new Date(displayHistory[0].timestamp).getTime()
+    : 0
+  const lastTs = displayHistory[displayHistory.length - 1]
+    ? new Date(displayHistory[displayHistory.length - 1].timestamp).getTime()
+    : 0
+  const spansDays = lastTs - firstTs > 20 * 60 * 60 * 1000
+  const timeLocale =
+    language === 'zh' ? 'zh-CN' : language === 'id' ? 'id-ID' : 'en-US'
+
   // Compute the initial balance (prefer the configured value from account, fall back to deriving from history)
   const initialBalance =
     account?.initial_balance || // Read the real initial balance from the trader config
@@ -146,7 +156,8 @@ export function EquityChart({ traderId, embedded = false }: EquityChartProps) {
     const pnl = point.total_equity - initialBalance
     const pnlPct = ((pnl / initialBalance) * 100).toFixed(2)
     return {
-      time: new Date(point.timestamp).toLocaleTimeString('zh-CN', {
+      time: new Date(point.timestamp).toLocaleString(timeLocale, {
+        ...(spansDays ? { month: '2-digit', day: '2-digit' } : {}),
         hour: '2-digit',
         minute: '2-digit',
       }),
@@ -192,7 +203,7 @@ export function EquityChart({ traderId, embedded = false }: EquityChartProps) {
           style={{ background: 'var(--panel-bg)', border: '1px solid var(--panel-border)' }}
         >
           <div className="text-xs mb-1" style={{ color: 'var(--text-tertiary)' }}>
-            Cycle #{data.cycle != null ? data.cycle : '—'}
+            {data.time || '—'} · Cycle #{data.cycle != null ? data.cycle : '—'}
           </div>
           <div className="font-bold mono" style={{ color: 'var(--text-primary)' }}>
             {data.raw_equity.toFixed(2)} USDT

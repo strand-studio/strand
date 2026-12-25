@@ -6,18 +6,20 @@ import (
 	"sync"
 	"time"
 
+	"strand/internal/crypto"
+
 	"gorm.io/gorm"
 )
 
 // TelegramConfig stores the Telegram bot binding (single row, always ID=1)
 type TelegramConfig struct {
-	ID        uint      `gorm:"primaryKey"`
-	BotToken  string    `gorm:"column:bot_token"`
-	ChatID    int64     `gorm:"column:chat_id"`
-	Username  string    `gorm:"column:username"` // @username for display
-	BoundAt   time.Time `gorm:"column:bound_at"`
-	ModelID   string    `gorm:"column:model_id;default:''"` // AI model used for Telegram replies
-	Language  string    `gorm:"column:language;default:''"` // "zh" or "en"; empty = not chosen yet
+	ID        uint                   `gorm:"primaryKey"`
+	BotToken  crypto.EncryptedString `gorm:"column:bot_token"`
+	ChatID    int64                  `gorm:"column:chat_id"`
+	Username  string                 `gorm:"column:username"` // @username for display
+	BoundAt   time.Time              `gorm:"column:bound_at"`
+	ModelID   string                 `gorm:"column:model_id;default:''"` // AI model used for Telegram replies
+	Language  string                 `gorm:"column:language;default:''"` // "zh" or "en"; empty = not chosen yet
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -83,12 +85,12 @@ func (s *telegramConfigStore) Save(botToken, modelID string) error {
 	}
 	cfg.ID = 1
 	// Changing the bot token invalidates any previous chat binding.
-	if cfg.BotToken != "" && cfg.BotToken != botToken {
+	if cfg.BotToken != "" && string(cfg.BotToken) != botToken {
 		cfg.ChatID = 0
 		cfg.Username = ""
 		cfg.BoundAt = time.Time{}
 	}
-	cfg.BotToken = botToken
+	cfg.BotToken = crypto.EncryptedString(botToken)
 	if modelID != "" || result.Error != nil {
 		cfg.ModelID = modelID
 	}

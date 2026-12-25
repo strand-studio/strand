@@ -110,6 +110,10 @@ func (s *Service) consoleStrategyCreate(c *gin.Context) {
 	if len(body.Config) > 0 {
 		cfgJSON = string(body.Config)
 	}
+	if err := validateStrategyConfigJSON(cfgJSON); err != nil {
+		writeJSON(c, http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 	item := &store.Strategy{
 		ID:          uuid.NewString(),
 		UserID:      userID,
@@ -155,6 +159,10 @@ func (s *Service) consoleStrategyUpdate(c *gin.Context) {
 		item.Description = *body.Description
 	}
 	if len(body.Config) > 0 {
+		if err := validateStrategyConfigJSON(string(body.Config)); err != nil {
+			writeJSON(c, http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 		item.Config = string(body.Config)
 	}
 	item.UpdatedAt = time.Now().UTC()

@@ -49,6 +49,39 @@ func (s *Service) consoleExchangePermissions(c *gin.Context) {
 	writeJSON(c, http.StatusOK, report)
 }
 
+func (s *Service) consoleExchangePermissionMatrix(c *gin.Context) {
+	st := s.eng.Store()
+	if st == nil {
+		writeErr(c, http.StatusServiceUnavailable, errStoreUnavailable)
+		return
+	}
+	list, err := st.Exchange().List(currentUserID(c))
+	if err != nil {
+		writeErr(c, http.StatusInternalServerError, err)
+		return
+	}
+	out := make([]gin.H, 0, len(list))
+	for _, ex := range list {
+		if ex == nil {
+			continue
+		}
+		report := probeExchangePermissions(ex)
+		out = append(out, gin.H{
+			"id":            ex.ID,
+			"account_name":  ex.AccountName,
+			"exchange_type": ex.ExchangeType,
+			"testnet":       ex.Testnet,
+			"can_read":      report.CanRead,
+			"can_trade":     report.CanTrade,
+			"can_withdraw":  report.CanWithdraw,
+			"withdraw_risk": report.WithdrawRisk,
+			"source":        report.Source,
+			"note":          report.Note,
+		})
+	}
+	writeJSON(c, http.StatusOK, gin.H{"accounts": out})
+}
+
 func probeExchangePermissions(ex *store.Exchange) ExchangePermissionReport {
 	venue := strings.ToLower(strings.TrimSpace(ex.ExchangeType))
 	report := ExchangePermissionReport{
@@ -74,12 +107,21 @@ func probeExchangePermissions(ex *store.Exchange) ExchangePermissionReport {
 		LighterAPIKeyPrivateKey: string(ex.LighterAPIKeyPrivateKey),
 		LighterAPIKeyIndex:      ex.LighterAPIKeyIndex,
 		UserID:                  ex.UserID,
+		ExchangeID:              ex.ID,
+		PaperBalance:            ex.PaperBalance,
 	}
 	if err := testExchangeCredentials(in); err != nil {
 		report.Note = err.Error()
 		return report
 	}
 	report.CanRead = true
+	if venue == "paper" {
+		report.CanTrade = "yes"
+		report.CanWithdraw = "no"
+		report.Source = "paper"
+		report.Note = "Simulated account. Orders stay in Strand and cannot withdraw funds."
+		return report
+	}
 
 	if venue == "binance" && !ex.Testnet {
 		if flags, err := binanceAPIRestrictions(string(ex.APIKey), string(ex.SecretKey)); err == nil {

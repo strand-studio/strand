@@ -27,6 +27,7 @@ import (
 	"strand/internal/trader/kucoin"
 	"strand/internal/trader/lighter"
 	"strand/internal/trader/okx"
+	"strand/internal/trader/paper"
 	"strand/internal/trader/types"
 )
 
@@ -53,6 +54,8 @@ type exchangeCredentialInput struct {
 	LighterAPIKeyPrivateKey string
 	LighterAPIKeyIndex      int
 	UserID                  string
+	ExchangeID              string
+	PaperBalance            float64
 }
 
 func resolveAIEndpoint(provider, customURL, customModel string) (baseURL, model string) {
@@ -343,6 +346,8 @@ func buildCredentialExchangeTrader(in exchangeCredentialInput) (types.Trader, er
 			return nil, err
 		}
 		return t, nil
+	case "paper":
+		return paper.New(in.ExchangeID, in.UserID, in.PaperBalance, nil), nil
 	default:
 		return nil, fmt.Errorf("unsupported exchange type: %s", exType)
 	}
@@ -414,6 +419,8 @@ func exchangeCredentialFromStore(userID string, ex *store.Exchange) exchangeCred
 		LighterAPIKeyPrivateKey: string(ex.LighterAPIKeyPrivateKey),
 		LighterAPIKeyIndex:      ex.LighterAPIKeyIndex,
 		UserID:                  userID,
+		ExchangeID:              ex.ID,
+		PaperBalance:            ex.PaperBalance,
 	}
 }
 
@@ -436,6 +443,8 @@ func exchangeHasCredentials(ex *store.Exchange) bool {
 		return strings.TrimSpace(string(ex.APIKey)) != "" &&
 			strings.TrimSpace(string(ex.SecretKey)) != "" &&
 			strings.TrimSpace(string(ex.Passphrase)) != ""
+	case "paper":
+		return true
 	default:
 		return strings.TrimSpace(string(ex.APIKey)) != "" &&
 			strings.TrimSpace(string(ex.SecretKey)) != ""

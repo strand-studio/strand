@@ -5,20 +5,22 @@ import (
 	"strings"
 	"time"
 
+	"strand/internal/crypto"
+
 	"gorm.io/gorm"
 )
 
 // NotifyChannel stores Discord / Slack console bindings (one row per channel type).
 type NotifyChannel struct {
-	ID           uint      `gorm:"primaryKey" json:"id"`
-	ChannelType  string    `gorm:"uniqueIndex;size:32;not null" json:"channel_type"` // discord | slack
-	BotToken     string    `gorm:"type:text" json:"-"`
-	WebhookURL   string    `gorm:"type:text" json:"-"`
-	BoundGuildID string    `gorm:"size:128;default:''" json:"bound_guild_id"`
-	BoundChanID  string    `gorm:"size:128;default:''" json:"bound_channel_id"`
-	Username     string    `gorm:"size:128;default:''" json:"username"`
-	ModelID      string    `gorm:"size:128;default:''" json:"model_id"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID           uint                   `gorm:"primaryKey" json:"id"`
+	ChannelType  string                 `gorm:"uniqueIndex;size:32;not null" json:"channel_type"` // discord | slack
+	BotToken     crypto.EncryptedString `gorm:"type:text" json:"-"`
+	WebhookURL   crypto.EncryptedString `gorm:"type:text" json:"-"`
+	BoundGuildID string                 `gorm:"size:128;default:''" json:"bound_guild_id"`
+	BoundChanID  string                 `gorm:"size:128;default:''" json:"bound_channel_id"`
+	Username     string                 `gorm:"size:128;default:''" json:"username"`
+	ModelID      string                 `gorm:"size:128;default:''" json:"model_id"`
+	UpdatedAt    time.Time              `json:"updated_at"`
 }
 
 type NotifyChannelStore struct {
@@ -59,8 +61,8 @@ func (s *NotifyChannelStore) Save(channelType, botToken, webhookURL, modelID str
 	if err == gorm.ErrRecordNotFound {
 		row = NotifyChannel{
 			ChannelType: channelType,
-			BotToken:    botToken,
-			WebhookURL:  webhookURL,
+			BotToken:    crypto.EncryptedString(botToken),
+			WebhookURL:  crypto.EncryptedString(webhookURL),
 			ModelID:     modelID,
 			UpdatedAt:   now,
 		}
@@ -70,10 +72,10 @@ func (s *NotifyChannelStore) Save(channelType, botToken, webhookURL, modelID str
 		return err
 	}
 	if botToken != "" {
-		row.BotToken = botToken
+		row.BotToken = crypto.EncryptedString(botToken)
 	}
 	if webhookURL != "" {
-		row.WebhookURL = webhookURL
+		row.WebhookURL = crypto.EncryptedString(webhookURL)
 	}
 	if modelID != "" {
 		row.ModelID = modelID

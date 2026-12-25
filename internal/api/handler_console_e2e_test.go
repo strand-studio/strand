@@ -158,10 +158,40 @@ func TestE2E_MainPathAndP0Guards(t *testing.T) {
 	if traderID == "" {
 		t.Fatalf("trader id missing: %v", tr)
 	}
+
+	// Partial update keeps fields the client did not send.
+	if code, out := e.do(http.MethodPut, "/api/traders/"+traderID, ownerTok, map[string]any{
+		"custom_prompt": "keep me", "trading_symbols": "BTCUSDT,ETHUSDT", "use_oi_top": true,
+	}); code != http.StatusOK {
+		t.Fatalf("full update: %d %v", code, out)
+	}
+	if code, out := e.do(http.MethodPut, "/api/traders/"+traderID, ownerTok, map[string]any{
+		"name": "E2E renamed",
+	}); code != http.StatusOK {
+		t.Fatalf("partial update: %d %v", code, out)
+	}
+	if saved, err := st.Trader().GetByID(traderID); err != nil || saved.Name != "E2E renamed" ||
+		saved.CustomPrompt != "keep me" || saved.TradingSymbols != "BTCUSDT,ETHUSDT" || !saved.UseOITop {
+		t.Fatalf("partial update wiped fields: %v %+v", err, saved)
+	}
+
 	if code, out := e.do(http.MethodPost, "/api/launch/preflight", ownerTok, map[string]string{
 		"ai_model_id": models[0].ID, "exchange_id": exID,
 	}); code != http.StatusOK || out["checks"] == nil {
 		t.Fatalf("preflight: %d %v", code, out)
+	}
+
+	// Deployment-wide alert channels are admin only.
+	if code, _ := e.do(http.MethodGet, "/api/notify/discord", userTok, nil); code != http.StatusForbidden {
+		t.Fatalf("non-admin GET /notify should be 403, got %d", code)
+	}
+	if code, _ := e.do(http.MethodPost, "/api/notify/slack", userTok,
+		map[string]string{"webhook_url": "https://hooks.slack.com/services/x"}); code != http.StatusForbidden {
+		t.Fatalf("non-admin POST /notify should be 403, got %d", code)
+	}
+	if code, _ := e.do(http.MethodPost, "/api/telegram", userTok,
+		map[string]string{"bot_token": "123:abc"}); code != http.StatusForbidden {
+		t.Fatalf("non-admin POST /telegram should be 403, got %d", code)
 	}
 
 	// Close-position route exists, is owner-scoped and validates input.

@@ -59,10 +59,10 @@ func (b *Binder) Start(parent context.Context) {
 		return
 	}
 	cfg, err := b.store.TelegramConfig().Get()
-	if err != nil || cfg == nil || strings.TrimSpace(cfg.BotToken) == "" {
+	if err != nil || cfg == nil || strings.TrimSpace(string(cfg.BotToken)) == "" {
 		return
 	}
-	b.Restart(parent, cfg.BotToken)
+	b.Restart(parent, string(cfg.BotToken))
 }
 
 // Restart replaces any running poller with one for token.
@@ -114,7 +114,7 @@ func (b *Binder) Notify(text string) error {
 	if cfg.ChatID == 0 {
 		return fmt.Errorf("telegram not bound — send /start to the bot first")
 	}
-	token := strings.TrimSpace(cfg.BotToken)
+	token := strings.TrimSpace(string(cfg.BotToken))
 	if token == "" {
 		return fmt.Errorf("telegram bot token missing")
 	}
@@ -138,7 +138,7 @@ func (b *Binder) pollLoop(ctx context.Context, token string) {
 			if ctx.Err() != nil {
 				return
 			}
-			logger.Warnf("telegram binder getUpdates: %v", err)
+			logger.Warnf("telegram binder getUpdates: %s", strings.ReplaceAll(err.Error(), token, "<redacted>"))
 			timer := time.NewTimer(backoff)
 			select {
 			case <-ctx.Done():

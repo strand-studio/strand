@@ -230,13 +230,25 @@ func (s *Service) consoleBackupImport(c *gin.Context) {
 			if accountName == "" {
 				accountName = "Restored"
 			}
-			if _, err := st.Exchange().Create(
+			id, err := st.Exchange().Create(
 				userID, exType, accountName, true,
 				apiKey, secretKey, passphrase, testnet,
 				hlWallet, false, false,
 				asterUser, asterSigner, asterPK,
 				lighterAddr, "", lighterPK, lighterIdx,
-			); err == nil {
+			)
+			if err == nil {
+				if strings.EqualFold(exType, "paper") {
+					bal, _ := ex["paper_balance"].(float64)
+					if bal <= 0 {
+						bal, _ = ex["paperBalance"].(float64)
+					}
+					if bal <= 0 {
+						bal = 10000
+					}
+					_ = st.Exchange().SetPaperBalance(userID, id, bal)
+					_ = st.SavePaperBook(id, userID, bal, "{}")
+				}
 				restoredExchanges++
 			}
 		}

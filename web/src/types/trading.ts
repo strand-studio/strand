@@ -18,6 +18,8 @@ export interface SystemStatus {
   safe_mode_reason?: string
   trading_blocked?: boolean
   trading_error?: string
+  trading_error_code?: string
+  trading_error_hint?: string
   trading_checked_at?: string
   /** Account hard-gate pause (daily loss / drawdown / manual). */
   paused?: boolean
@@ -33,15 +35,22 @@ export interface SystemStatus {
   /** Last crash / runtime failure for Dashboard persistence. */
   last_runtime_error?: string
   last_runtime_error_at?: string
+  last_runtime_error_code?: string
+  last_runtime_error_hint?: string
+  last_runtime_error_source?: 'ai' | 'exchange'
   /** Latest failed AI cycle (from decision log). */
   last_ai_error?: string
   last_ai_error_at?: string
   last_ai_error_cycle?: number
+  last_ai_error_code?: string
+  last_ai_error_hint?: string
   /** Latest failed order action (from decision log). */
   last_order_error?: string
   last_order_error_at?: string
   last_order_error_symbol?: string
   last_order_error_action?: string
+  last_order_error_code?: string
+  last_order_error_hint?: string
 }
 
 export interface AccountInfo {
@@ -153,6 +162,10 @@ export interface TraderInfo {
   last_runtime_error_code?: string
   last_runtime_error_hint?: string
   last_runtime_error_source?: 'ai' | 'exchange'
+  last_exit_action?: 'close_long' | 'close_short'
+  last_exit_reason?: string
+  last_exit_symbol?: string
+  last_exit_at?: string
   scan_interval?: string
   scan_interval_minutes?: number
   show_in_competition?: boolean

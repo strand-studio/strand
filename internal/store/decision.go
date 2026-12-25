@@ -212,6 +212,45 @@ func (s *DecisionStore) GetLatestRecords(traderID string, n int) ([]*DecisionRec
 	return records, nil
 }
 
+// LatestCloseAction returns the most recent successful close_long / close_short
+// action within the trader's last `scan` decision cycles, or nil when none.
+// Only the decisions column is loaded because prompts can be very large.
+func (s *DecisionStore) LatestCloseAction(traderID string, scan int) (*DecisionAction, error) {
+	if scan <= 0 {
+		scan = 50
+	}
+	var rows []struct {
+		Decisions string
+		Timestamp time.Time
+	}
+	err := s.db.Model(&DecisionRecordDB{}).
+		Select("decisions, timestamp").
+		Where("trader_id = ? AND decisions LIKE ?", traderID, "%close_%").
+		Order("timestamp DESC").
+		Limit(scan).
+		Find(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("failed to query close actions: %w", err)
+	}
+	for _, row := range rows {
+		var actions []DecisionAction
+		if json.Unmarshal([]byte(row.Decisions), &actions) != nil {
+			continue
+		}
+		for i := len(actions) - 1; i >= 0; i-- {
+			a := actions[i]
+			if !a.Success || (a.Action != "close_long" && a.Action != "close_short") {
+				continue
+			}
+			if a.Timestamp.IsZero() {
+				a.Timestamp = row.Timestamp
+			}
+			return &a, nil
+		}
+	}
+	return nil, nil
+}
+
 // GetAllLatestRecords gets the latest N records for all traders
 func (s *DecisionStore) GetAllLatestRecords(n int) ([]*DecisionRecord, error) {
 	var dbRecords []*DecisionRecordDB

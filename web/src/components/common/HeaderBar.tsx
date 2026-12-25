@@ -9,6 +9,7 @@ import {
   Menu,
   Monitor,
   Moon,
+  Search,
   Sun,
   X,
 } from 'lucide-react'
@@ -19,6 +20,7 @@ import { useTheme } from '../../contexts/ThemeContext'
 import { useNetwork } from '../../contexts/NetworkContext'
 import { HyperliquidWalletConnect } from './HyperliquidWalletConnect'
 import { BrandLogo } from './BrandLogo'
+import { MarketSearch } from './MarketSearch'
 
 interface HeaderBarProps {
   isLoggedIn?: boolean
@@ -61,19 +63,14 @@ export default function HeaderBar({
   const [userOpen, setUserOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [langOpen, setLangOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const userRef = useRef<HTMLDivElement>(null)
   const moreRef = useRef<HTMLDivElement>(null)
   const langRef = useRef<HTMLDivElement>(null)
   const resolvedPage = currentPage ?? getCurrentPageForPath(location.pathname)
 
-  // Primary IA: Markets → Trade → Portfolio first; secondary in More.
+  // Primary IA follows Hyperliquid: Trade first; market switching lives on Trade.
   const primaryTabs: NavTab[] = [
-    {
-      page: 'markets',
-      path: ROUTES.markets,
-      label: t('marketsNav', language),
-      auth: false,
-    },
     {
       page: 'planning',
       path: ROUTES.planning,
@@ -146,13 +143,22 @@ export default function HeaderBar({
         setMoreOpen(false)
         setLangOpen(false)
         setMenuOpen(false)
+        setSearchOpen(false)
+      }
+    }
+    const shortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setSearchOpen(true)
       }
     }
     document.addEventListener('mousedown', close)
     document.addEventListener('keydown', escape)
+    document.addEventListener('keydown', shortcut)
     return () => {
       document.removeEventListener('mousedown', close)
       document.removeEventListener('keydown', escape)
+      document.removeEventListener('keydown', shortcut)
     }
   }, [])
 
@@ -161,6 +167,7 @@ export default function HeaderBar({
     setUserOpen(false)
     setMoreOpen(false)
     setLangOpen(false)
+    setSearchOpen(false)
   }, [location.pathname])
 
   const open = (tab: NavTab) => {
@@ -262,6 +269,16 @@ export default function HeaderBar({
         <div id="dash-header-slot" />
 
         <div className="strand-navigation-actions">
+          <button
+            type="button"
+            className="strand-nav-search"
+            aria-label={t('searchMarketsAria', language)}
+            onClick={() => setSearchOpen(true)}
+          >
+            <Search size={14} />
+            <span>{t('searchNav', language)}</span>
+            <kbd>⌘K</kbd>
+          </button>
           <div
             className="strand-pref-controls"
             aria-label={t('preferences', language)}
@@ -482,6 +499,12 @@ export default function HeaderBar({
           </button>
         </div>
       </div>
+      <MarketSearch
+        language={language}
+        isLoggedIn={isLoggedIn}
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+      />
     </nav>
   )
 }

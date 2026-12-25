@@ -12,6 +12,13 @@ import type { AccountCheck } from '../../lib/frontierWorkspace'
 import { HyperliquidWalletConnect } from '../common/HyperliquidWalletConnect'
 import { Link } from 'react-router'
 import { ROUTES, buildResourcesConfigurePath } from '../../router/paths'
+import type { Language } from '../../i18n/translations'
+
+function copy(language: Language, zh: string, en: string, id: string) {
+  if (language === 'zh') return zh
+  if (language === 'id') return id
+  return en
+}
 
 const formatBalance = (value: string | undefined) =>
   Number(value).toLocaleString('en-US', {
@@ -29,6 +36,7 @@ export function FrontierSetup({
   onOpen,
   onRefresh,
   onComplete,
+  language = 'en',
 }: {
   models: AIModel[]
   modelID: string
@@ -44,6 +52,7 @@ export function FrontierSetup({
     accountID?: string
   ) => Promise<void>
   onComplete?: (step: 'ai' | 'exchange') => void
+  language?: Language
 }) {
   const [choice, setChoice] = useState(venue)
   const [check, setCheck] = useState<AccountCheck | null>(null)
@@ -184,34 +193,51 @@ export function FrontierSetup({
   return (
     <>
       {loaded && (
-        <section className="frontier-connections" aria-label="Your connections">
+        <section
+          className="frontier-connections"
+          aria-label={copy(language, '你的连接', 'Your connections', 'Koneksi Anda')}
+        >
           <button onClick={() => onOpen('ai')}>
-            <span>AI & data</span>
-            <b>{selectedModel ? selectedModel.name : 'Add your AI key'}</b>
+            <span>{copy(language, 'AI 与数据', 'AI & data', 'AI & data')}</span>
+            <b>
+              {selectedModel
+                ? selectedModel.name
+                : copy(language, '添加 AI Key', 'Add your AI key', 'Tambah API key AI')}
+            </b>
           </button>
           <button
             className="frontier-account-funds"
             onClick={() => onOpen('exchange')}
           >
-            <span>Trading account</span>
+            <span>{copy(language, '交易账户', 'Trading account', 'Akun trading')}</span>
             <b>
               {!accountID
-                ? 'Connect to trade'
+                ? copy(language, '连接后才能交易', 'Connect to trade', 'Hubungkan untuk trading')
                 : exchangeReady
                   ? currentAccount
                     ? accountLabel(currentAccount, accounts)
-                    : 'Account'
+                    : copy(language, '账户', 'Account', 'Akun')
                   : checked?.status === 'checking'
-                    ? 'Loading balance…'
-                    : 'Balance unavailable · Check connection'}
+                    ? copy(language, '正在读取余额…', 'Loading balance…', 'Memuat saldo…')
+                    : copy(
+                        language,
+                        '余额不可用 · 检查连接',
+                        'Balance unavailable · Check connection',
+                        'Saldo tidak tersedia · Periksa koneksi'
+                      )}
             </b>
             {exchangeReady && (
               <>
                 <span
                   className="frontier-funds-metric"
-                  title="Total account equity, including unrealized profit and loss."
+                  title={copy(
+                    language,
+                    '账户总权益，含未实现盈亏。',
+                    'Total account equity, including unrealized profit and loss.',
+                    'Total ekuitas akun, termasuk laba rugi belum terealisasi.'
+                  )}
                 >
-                  Account equity{' '}
+                  {copy(language, '账户权益', 'Account equity', 'Ekuitas akun')}{' '}
                   <b>
                     {formatBalance(checked.equity)}{' '}
                     {venue === 'hyperliquid' ? 'USDC' : 'USDT'}
@@ -219,9 +245,14 @@ export function FrontierSetup({
                 </span>
                 <span
                   className="frontier-funds-metric"
-                  title="Free margin available for new orders, before leverage and execution costs."
+                  title={copy(
+                    language,
+                    '可用于新开仓的可用保证金，尚未计入杠杆和执行成本。',
+                    'Free margin available for new orders, before leverage and execution costs.',
+                    'Margin bebas untuk order baru, sebelum leverage dan biaya eksekusi.'
+                  )}
                 >
-                  Available to trade{' '}
+                  {copy(language, '可用交易资金', 'Available to trade', 'Tersedia untuk trading')}{' '}
                   <b>
                     {formatBalance(checked.available)}{' '}
                     {venue === 'hyperliquid' ? 'USDC' : 'USDT'}
@@ -230,7 +261,14 @@ export function FrontierSetup({
               </>
             )}
           </button>
-          <small>AI is billed by your own provider; trading funds are separate.</small>
+          <small>
+            {copy(
+              language,
+              'AI 由你自己的服务商计费；交易资金单独计算。',
+              'AI is billed by your own provider; trading funds are separate.',
+              'AI ditagih oleh penyedia Anda; dana trading terpisah.'
+            )}
+          </small>
         </section>
       )}
       {open && (
@@ -245,68 +283,90 @@ export function FrontierSetup({
             <header>
               <div>
                 <small>
-                  {open === 'ai' ? 'ANALYSIS & DATA' : 'YOUR TRADING FUNDS'}
+                  {open === 'ai'
+                    ? copy(language, '分析与数据', 'ANALYSIS & DATA', 'ANALISIS & DATA')
+                    : copy(language, '交易资金', 'YOUR TRADING FUNDS', 'DANA TRADING ANDA')}
                 </small>
                 <h2 id="frontier-setup-title">
                   {open === 'ai'
-                    ? 'Set up your AI'
+                    ? copy(language, '配置 AI', 'Set up your AI', 'Siapkan AI')
                     : currentAccount
-                      ? 'Your trading account'
-                      : 'Connect a trading account'}
+                      ? copy(language, '你的交易账户', 'Your trading account', 'Akun trading Anda')
+                      : copy(language, '连接交易账户', 'Connect a trading account', 'Hubungkan akun trading')}
                 </h2>
               </div>
-              <button aria-label="Close setup" onClick={() => onOpen(null)}>
+              <button
+                aria-label={copy(language, '关闭设置', 'Close setup', 'Tutup pengaturan')}
+                onClick={() => onOpen(null)}
+              >
                 ×
               </button>
             </header>
             {open === 'ai' ? (
               <>
                 <p>
-                  Generate plans first. You only need a trading account when you
-                  want to place an order.
+                  {copy(
+                    language,
+                    '可以先生成计划。只有准备下单时才需要交易账户。',
+                    'Generate plans first. You only need a trading account when you want to place an order.',
+                    'Buat rencana dulu. Akun trading baru diperlukan saat Anda ingin menempatkan order.'
+                  )}
                 </p>
                 {selectedModel ? (
                   <div className="frontier-setup-success">
-                    <b>Your AI is configured</b>
+                    <b>{copy(language, 'AI 已配置', 'Your AI is configured', 'AI Anda sudah dikonfigurasi')}</b>
                     <p>
-                      {selectedModel.name} bills through your own provider API
-                      key. Strand never charges for model calls.
+                      {copy(
+                        language,
+                        `${selectedModel.name} 使用你自己的服务商 API Key 计费，Strand 不收取模型调用费用。`,
+                        `${selectedModel.name} bills through your own provider API key. Strand never charges for model calls.`,
+                        `${selectedModel.name} ditagih melalui API key penyedia Anda. Strand tidak menagih panggilan model.`
+                      )}
                     </p>
                   </div>
                 ) : (
                   <div className="frontier-setup-start">
                     <p>
-                      Add your own API key from DeepSeek, OpenAI, Claude, Qwen,
-                      Gemini, Grok, Kimi or MiniMax. The provider bills you
-                      directly.
+                      {copy(
+                        language,
+                        '添加 DeepSeek、OpenAI、Claude、Qwen、Gemini、Grok、Kimi 或 MiniMax 的自有 API Key。费用由服务商直接结算。',
+                        'Add your own API key from DeepSeek, OpenAI, Claude, Qwen, Gemini, Grok, Kimi or MiniMax. The provider bills you directly.',
+                        'Tambahkan API key milik Anda dari DeepSeek, OpenAI, Claude, Qwen, Gemini, Grok, Kimi, atau MiniMax. Penyedia menagih Anda langsung.'
+                      )}
                     </p>
                     <Link
                       className="planning-primary"
                       to={buildResourcesConfigurePath({ kind: 'model' })}
                     >
-                      Add an AI API key
+                      {copy(language, '添加 AI API Key', 'Add an AI API key', 'Tambah API key AI')}
                     </Link>
                   </div>
                 )}
                 <Link className="frontier-own-ai" to={ROUTES.resources}>
-                  Configure AI models in Resources →
+                  {copy(language, '在资源页配置 AI 模型 →', 'Configure AI models in Resources →', 'Konfigurasi model AI di Sumber daya →')}
                 </Link>
                 <footer>
-                  <button onClick={() => onOpen(null)}>Keep exploring</button>
+                  <button onClick={() => onOpen(null)}>
+                    {copy(language, '继续查看', 'Keep exploring', 'Lanjut menjelajah')}
+                  </button>
                   <button
                     className="planning-primary"
                     disabled={!aiReady}
                     onClick={() => finish('ai')}
                   >
-                    Continue with this AI
+                    {copy(language, '使用这个 AI 继续', 'Continue with this AI', 'Lanjut dengan AI ini')}
                   </button>
                 </footer>
               </>
             ) : (
               <>
                 <p>
-                  Choose where your orders will go. Connecting does not place an
-                  order or start Autopilot.
+                  {copy(
+                    language,
+                    '选择订单将发送到哪里。连接账户不会下单，也不会启动 Autopilot。',
+                    'Choose where your orders will go. Connecting does not place an order or start Autopilot.',
+                    'Pilih tujuan order Anda. Menghubungkan akun tidak menempatkan order atau memulai Autopilot.'
+                  )}
                 </p>
                 <div className="frontier-exchange-choices">
                   <button
@@ -314,7 +374,7 @@ export function FrontierSetup({
                     onClick={() => setChoice('hyperliquid')}
                   >
                     <b>Hyperliquid</b>
-                    <span>Connect your wallet</span>
+                    <span>{copy(language, '连接钱包', 'Connect your wallet', 'Hubungkan dompet')}</span>
                   </button>
                   {apiKeyVenues.map((exchange) => (
                     <button
@@ -324,7 +384,10 @@ export function FrontierSetup({
                     >
                       <b>{venueName(exchange)} Futures</b>
                       <span>
-                        API key{exchange !== 'binance' ? ' + passphrase' : ''}
+                        {copy(language, 'API Key', 'API key', 'API key')}
+                        {exchange !== 'binance'
+                          ? copy(language, ' + 口令', ' + passphrase', ' + passphrase')
+                          : ''}
                       </span>
                     </button>
                   ))}
@@ -341,44 +404,56 @@ export function FrontierSetup({
                     <b>
                       {currentAccount.name} ·{' '}
                       {exchangeReady
-                        ? 'Account verified'
+                        ? copy(language, '账户已校验', 'Account verified', 'Akun terverifikasi')
                         : checked?.status === 'checking'
-                          ? 'Checking the exchange…'
-                          : 'Verification incomplete'}
+                          ? copy(language, '正在检查交易所…', 'Checking the exchange…', 'Memeriksa bursa…')
+                          : copy(language, '校验未完成', 'Verification incomplete', 'Verifikasi belum selesai')}
                     </b>
                     {exchangeReady ? (
                       <>
                         <p>
-                          Equity {Number(checked.equity).toFixed(2)} · Available
-                          margin {Number(checked.available).toFixed(2)}{' '}
+                          {copy(language, '权益', 'Equity', 'Ekuitas')}{' '}
+                          {Number(checked.equity).toFixed(2)} ·{' '}
+                          {copy(language, '可用保证金', 'Available margin', 'Margin tersedia')}{' '}
+                          {Number(checked.available).toFixed(2)}{' '}
                           {venue === 'hyperliquid' ? 'USDC' : 'USDT'}
                         </p>
                         {Number(checked.available) <= 0 && (
                           <p>
-                            No free margin right now. You can still generate
-                            plans; add trading funds or free margin before
-                            placing a new order.
+                            {copy(
+                              language,
+                              '当前没有可用保证金。仍可生成计划；下新单前请补充资金或释放保证金。',
+                              'No free margin right now. You can still generate plans; add trading funds or free margin before placing a new order.',
+                              'Tidak ada margin bebas saat ini. Anda masih bisa membuat rencana; tambahkan dana atau bebaskan margin sebelum order baru.'
+                            )}
                           </p>
                         )}
                       </>
                     ) : (
                       <p>
                         {checked?.error ||
-                          'Checking credentials and reading the live account.'}
+                          copy(
+                            language,
+                            '正在校验凭证并读取账户。',
+                            'Checking credentials and reading the live account.',
+                            'Memeriksa kredensial dan membaca akun.'
+                          )}
                       </p>
                     )}
                     <button
                       onClick={() => void verifyAccount()}
                       disabled={checked?.status === 'checking'}
                     >
-                      Verify account
+                      {copy(language, '校验账户', 'Verify account', 'Verifikasi akun')}
                     </button>
                   </div>
                 )}
                 {choice === 'hyperliquid' ? (
                   currentAccount?.exchange_type === 'hyperliquid' ? (
                     <details className="frontier-wallet-details">
-                      <summary>Wallet permissions & funding</summary>
+                      <summary>
+                        {copy(language, '钱包权限与资金', 'Wallet permissions & funding', 'Izin dompet & dana')}
+                      </summary>
                       <HyperliquidWalletConnect
                         key={currentAccount.id}
                         account={{
@@ -386,7 +461,7 @@ export function FrontierSetup({
                           walletAddress:
                             currentAccount.hyperliquidWalletAddr || '',
                         }}
-                        language="en"
+                        language={language}
                         isLoggedIn
                         variant="inline"
                         onSaved={savedExchange}
@@ -394,7 +469,7 @@ export function FrontierSetup({
                     </details>
                   ) : (
                     <HyperliquidWalletConnect
-                      language="en"
+                      language={language}
                       isLoggedIn
                       variant="inline"
                       onSaved={savedExchange}
@@ -402,14 +477,38 @@ export function FrontierSetup({
                   )
                 ) : (
                   <div className="frontier-setup-start">
-                    <b>Connect {venueName(choice)} USDT Futures</b>
+                    <b>
+                      {copy(
+                        language,
+                        `连接 ${venueName(choice)} USDT 合约`,
+                        `Connect ${venueName(choice)} USDT Futures`,
+                        `Hubungkan ${venueName(choice)} USDT Futures`
+                      )}
+                    </b>
                     <ol>
-                      <li>Create an API key with Futures trading enabled.</li>
                       <li>
-                        Allow this Strand server IP. Keep withdrawals disabled.
+                        {copy(
+                          language,
+                          '创建已开通合约交易的 API Key。',
+                          'Create an API key with Futures trading enabled.',
+                          'Buat API key dengan trading Futures diaktifkan.'
+                        )}
                       </li>
                       <li>
-                        Save the key here. We then verify the live account.
+                        {copy(
+                          language,
+                          '把这台 Strand 服务器 IP 加入白名单，并关闭提现权限。',
+                          'Allow this Strand server IP. Keep withdrawals disabled.',
+                          'Izinkan IP server Strand ini. Biarkan penarikan tetap nonaktif.'
+                        )}
+                      </li>
+                      <li>
+                        {copy(
+                          language,
+                          '在这里保存 Key，随后会校验实盘账户。',
+                          'Save the key here. We then verify the live account.',
+                          'Simpan key di sini. Kami lalu memverifikasi akun live.'
+                        )}
                       </li>
                     </ol>
                     <Link
@@ -424,28 +523,44 @@ export function FrontierSetup({
                       })}
                     >
                       {currentAccount?.exchange_type === choice
-                        ? `Update ${venueName(choice)} in Resources`
-                        : `Connect ${venueName(choice)} in Resources`}
+                        ? copy(
+                            language,
+                            `在资源页更新 ${venueName(choice)}`,
+                            `Update ${venueName(choice)} in Resources`,
+                            `Perbarui ${venueName(choice)} di Sumber daya`
+                          )
+                        : copy(
+                            language,
+                            `在资源页连接 ${venueName(choice)}`,
+                            `Connect ${venueName(choice)} in Resources`,
+                            `Hubungkan ${venueName(choice)} di Sumber daya`
+                          )}
                     </Link>
                     <Link to={ROUTES.resources}>
-                      Manage all exchanges in Resources →
+                      {copy(language, '在资源页管理全部交易所 →', 'Manage all exchanges in Resources →', 'Kelola semua bursa di Sumber daya →')}
                     </Link>
                   </div>
                 )}
                 <p className="frontier-setup-note">
-                  Trading permissions, balances and order details are checked
-                  again before execution. Setup does not approve a trade.
+                  {copy(
+                    language,
+                    '执行前会再次检查交易权限、余额和订单细节。完成设置不等于批准交易。',
+                    'Trading permissions, balances and order details are checked again before execution. Setup does not approve a trade.',
+                    'Izin trading, saldo, dan detail order diperiksa lagi sebelum eksekusi. Pengaturan tidak menyetujui trade.'
+                  )}
                 </p>
                 <footer>
                   <button onClick={() => onOpen(null)}>
-                    {currentAccount ? 'Close' : 'Plan without an account'}
+                    {currentAccount
+                      ? copy(language, '关闭', 'Close', 'Tutup')
+                      : copy(language, '先做计划，暂不连账户', 'Plan without an account', 'Rencanakan tanpa akun')}
                   </button>
                   <button
                     className="planning-primary"
                     disabled={!exchangeReady || choice !== venue}
                     onClick={() => finish('exchange')}
                   >
-                    Return to my plan
+                    {copy(language, '回到我的计划', 'Return to my plan', 'Kembali ke rencana saya')}
                   </button>
                 </footer>
               </>

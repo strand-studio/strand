@@ -26,6 +26,7 @@ import { t } from '../i18n/translations'
 import { AnimatePresence, motion } from 'framer-motion'
 import useSWR from 'swr'
 import { api } from '../lib/api'
+import { exchangeOnNetwork } from '../lib/marketNetwork'
 import HeaderBar from '../components/common/HeaderBar'
 import { SiteFooter } from '../components/common/SiteFooter'
 import { BeginnerOnboardingPage } from '../pages/BeginnerOnboardingPage'
@@ -42,13 +43,15 @@ import { LoginPage } from '../components/auth/LoginPage'
 import { RegisterPage } from '../components/auth/RegisterPage'
 import { ResetPasswordPage } from '../components/auth/ResetPasswordPage'
 import { FAQPage } from '../pages/FAQPage'
-import { MarketsPage } from '../pages/MarketsPage'
-import { MarketSymbolPage } from '../pages/MarketSymbolPage'
+import { MarketsRedirect } from './MarketsRedirect'
 import { SettingsPage } from '../pages/SettingsPage'
 import { CompetitionPage } from '../components/trader/CompetitionPage'
 import { TraderLaunchGuestPage } from '../components/trader/TraderLaunchGuestPage'
 import StrategyStudioPage from '../pages/StrategyStudioPage'
-import { hasCompletedBeginnerOnboarding } from '../lib/onboarding'
+import {
+  getUserMode,
+  hasCompletedBeginnerOnboarding,
+} from '../lib/onboarding'
 
 function LoginRedirect({ returnTo }: { returnTo: string }) {
   useEffect(() => {
@@ -173,9 +176,9 @@ function AppChrome({
       />
 
       {wrapInMain ? (
-        <main className="min-h-screen pt-[72px]">{content}</main>
+        <main className="min-h-screen pt-[var(--strand-header-height,48px)]">{content}</main>
       ) : (
-        <div className="pt-[72px]">{content}</div>
+        <div className="pt-[var(--strand-header-height,48px)]">{content}</div>
       )}
 
       {showFooter ? <SiteFooter language={language} /> : null}
@@ -219,13 +222,24 @@ function TradersRoute({
   )
 }
 
-/** /welcome shows the beginner BYOK guide only until completed, unless ?guide=1. */
+/** Beginner guide stays up until the user finishes or skips it. */
+function shouldShowBeginnerGuide(forceGuide: boolean) {
+  if (forceGuide) return true
+  if (hasCompletedBeginnerOnboarding()) return false
+  return getUserMode() === 'beginner'
+}
+
+/** /welcome shows the beginner guide only until completed, unless ?guide=1. */
 function WelcomeRoute() {
   const [searchParams] = useSearchParams()
   const forceGuide = searchParams.get('guide') === '1'
-  const showOverlay =
-    forceGuide || !hasCompletedBeginnerOnboarding()
-  return <TradersRoute showBeginnerOnboarding={showOverlay} />
+  return (
+    <TradersRoute
+      showBeginnerOnboarding={
+        forceGuide || !hasCompletedBeginnerOnboarding()
+      }
+    />
+  )
 }
 
 function DashboardRoute() {
@@ -268,7 +282,7 @@ function DashboardRoute() {
   const traders = allTraders?.filter((tr) => {
     const ex = dashboardExchanges?.find((e) => e.id === tr.exchange_id)
     if (!ex) return !isTestnet
-    return Boolean(ex.testnet) === isTestnet
+    return exchangeOnNetwork(ex, isTestnet)
   })
 
   useEffect(() => {
@@ -417,7 +431,7 @@ function DashboardRoute() {
 export function AppRoutes() {
   const { user, token, isLoading } = useAuth()
   const { config: systemConfig, loading: configLoading } = useSystemConfig()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
   }, [pathname])
@@ -471,7 +485,7 @@ export function AppRoutes() {
                 <TradingPlanningPage />
               </AppChrome>
             ) : (
-              <LoginRedirect returnTo={ROUTES.planning} />
+              <LoginRedirect returnTo={`${ROUTES.planning}${search}`} />
             )
           }
         />
@@ -503,23 +517,12 @@ export function AppRoutes() {
         />
         <Route
           path={`${ROUTES.markets}/:exchange/:symbol`}
-          element={
-            <AppChrome currentPage="markets" showFooter={false}>
-              <MarketSymbolPage />
-            </AppChrome>
-          }
+          element={<MarketsRedirect />}
         />
-        <Route
-          path={ROUTES.markets}
-          element={
-            <AppChrome currentPage="markets" showFooter={false}>
-              <MarketsPage />
-            </AppChrome>
-          }
-        />
+        <Route path={ROUTES.markets} element={<MarketsRedirect />} />
         <Route
           path={ROUTES.data}
-          element={<Navigate to={ROUTES.markets} replace />}
+          element={<Navigate to={ROUTES.planning} replace />}
         />
         <Route
           path={ROUTES.chat}
@@ -567,7 +570,9 @@ export function AppRoutes() {
           path={ROUTES.autopilot}
           element={
             isAuthenticated ? (
-              <TradersRoute />
+              <TradersRoute
+                showBeginnerOnboarding={shouldShowBeginnerGuide(false)}
+              />
             ) : (
               <AppChrome
                 currentPage="traders"

@@ -13,6 +13,7 @@ import { t } from '../../i18n/translations'
 import { PunkAvatar, getTraderAvatar } from '../common/PunkAvatar'
 import { DeepVoidBackground } from '../common/DeepVoidBackground'
 import { ROUTES } from '../../router/paths'
+import { PageSearch } from '../common/PageSearch'
 
 export function CompetitionPage() {
   const { language } = useLanguage()
@@ -20,6 +21,7 @@ export function CompetitionPage() {
   const isLoggedIn = Boolean(user && token)
   const [selectedTrader, setSelectedTrader] = useState<any>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [pageQuery, setPageQuery] = useState('')
 
   const { data: me } = useSWR(
     isLoggedIn ? 'me' : null,
@@ -242,9 +244,15 @@ export function CompetitionPage() {
   }
 
   // Sort by return percentage
-  const sortedTraders = [...competition.traders].sort(
-    (a, b) => b.total_pnl_pct - a.total_pnl_pct
-  )
+  const sortedTraders = [...competition.traders]
+    .filter((trader) =>
+      !pageQuery.trim()
+        ? true
+        : `${trader.trader_name} ${trader.trader_id}`
+            .toLowerCase()
+            .includes(pageQuery.trim().toLowerCase())
+    )
+    .sort((a, b) => b.total_pnl_pct - a.total_pnl_pct)
 
   // Find the leader
   const leader = sortedTraders[0]
@@ -273,6 +281,11 @@ export function CompetitionPage() {
               </p>
             </div>
           </div>
+          <PageSearch
+            value={pageQuery}
+            onChange={setPageQuery}
+            language={language}
+          />
           <div className="text-left md:text-right w-full md:w-auto">
             <div className="text-xs mb-1 text-strand-text-muted">
               {t('leader', language)}

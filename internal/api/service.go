@@ -43,7 +43,7 @@ func (s *Service) ListTraders(context.Context) ([]map[string]any, error) {
 	all := tm.GetAllTraders()
 	out := make([]map[string]any, 0, len(all))
 	for _, t := range all {
-		out = append(out, t.GetStatus())
+		out = append(out, enrichStatusAttribution(t.GetStatus()))
 	}
 	return out, nil
 }
@@ -57,7 +57,7 @@ func (s *Service) GetTrader(_ context.Context, id string) (map[string]any, error
 	if err != nil {
 		return nil, err
 	}
-	return t.GetStatus(), nil
+	return enrichStatusAttribution(t.GetStatus()), nil
 }
 
 func (s *Service) StartTrader(_ context.Context, id string) error {

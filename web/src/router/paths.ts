@@ -13,8 +13,8 @@ export type Page =
 
 /**
  * Canonical paths match top-nav English labels:
- * Trade · Markets · Portfolio · Autopilot · Strategy · Leaderboard · Chat · Help
- * Legacy paths remain as redirect targets only.
+ * Trade · Portfolio · Autopilot · Strategy · Leaderboard · Chat · Help
+ * `/markets` remains as a redirect into Trade.
  */
 export const ROUTES = {
   planning: '/trade',
@@ -45,7 +45,7 @@ export const ROUTES = {
   traders: '/autopilot',
   competition: '/leaderboard',
   faq: '/help',
-  /** @deprecated use ROUTES.markets */
+  /** @deprecated redirected to Trade */
   data: '/data',
 
   /** literal legacy URLs used only for <Navigate> redirects */
@@ -75,8 +75,8 @@ export const LEGACY_HASH_ROUTES: Record<string, string> = {
   trader: ROUTES.portfolio,
   details: ROUTES.portfolio,
   strategy: ROUTES.strategy,
-  data: ROUTES.markets,
-  markets: ROUTES.markets,
+  data: ROUTES.planning,
+  markets: ROUTES.planning,
   frontier: ROUTES.planning,
   planning: ROUTES.planning,
   dashboard: ROUTES.portfolio,
@@ -151,9 +151,12 @@ export function buildStrategyPath(opts: {
   return s ? `${ROUTES.strategy}?${s}` : ROUTES.strategy
 }
 
-/** Markets detail: /markets/:exchange/:symbol */
+/** Legacy Markets detail now deep-links into Trade. */
 export function buildMarketSymbolPath(exchange: string, symbol: string): string {
-  return `${ROUTES.markets}/${encodeURIComponent(exchange || 'hyperliquid')}/${encodeURIComponent(symbol)}`
+  return buildTradePath({
+    venue: exchange || 'hyperliquid',
+    symbol,
+  })
 }
 
 export function getCurrentPageForPath(pathname: string): Page | undefined {
@@ -162,7 +165,7 @@ export function getCurrentPageForPath(pathname: string): Page | undefined {
     pathname === ROUTES.data ||
     pathname.startsWith(`${ROUTES.markets}/`)
   ) {
-    return 'markets'
+    return 'planning'
   }
   return getCurrentPageForPathExact(pathname)
 }

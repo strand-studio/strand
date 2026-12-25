@@ -30,6 +30,16 @@ export function pickMarketTestnet(
   return Boolean(preferred.testnet)
 }
 
+/** Paper accounts stay visible on both Mainnet and Testnet. */
+export function exchangeOnNetwork(
+  exchange: { exchange_type?: string; testnet?: boolean } | null | undefined,
+  isTestnet: boolean
+): boolean {
+  if (!exchange) return !isTestnet
+  if ((exchange.exchange_type || '').toLowerCase() === 'paper') return true
+  return Boolean(exchange.testnet) === isTestnet
+}
+
 /** Returns whether Markets should read the testnet board/klines for `exchange`. */
 export function useMarketTestnet(exchange: string, loggedIn: boolean): boolean {
   const { data } = useSWR(

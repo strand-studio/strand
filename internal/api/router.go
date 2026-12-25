@@ -17,6 +17,10 @@ import (
 func Handler(svc API, cfg settings.Settings) http.Handler {
 	gin.SetMode(settings.NormalizeGinMode(cfg.API.Mode))
 	r := gin.New()
+	// Only loopback / private-network reverse proxies (bundled nginx, local
+	// Caddy) may set X-Forwarded-For; otherwise clients could spoof it to
+	// dodge the per-IP rate limit.
+	_ = r.SetTrustedProxies(trustedProxyCIDRs)
 	r.Use(gin.Recovery())
 	r.Use(rateLimitMiddleware(newIPRateLimiter(20, 40)))
 
@@ -68,6 +72,7 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 	web.GET("/chains", concrete.consoleChains)
 	web.GET("/symbols", concrete.consoleSymbols)
 	web.GET("/klines", concrete.consoleKlines)
+	web.GET("/depth", concrete.consoleDepth)
 
 	// Public leaderboard (opt-in traders only; no keys / balances secrets).
 	web.GET("/competition", concrete.consoleCompetition)
@@ -79,6 +84,7 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 	{
 		authed.PUT("/user/password", concrete.consoleChangePassword)
 		authed.GET("/me", concrete.consoleMe)
+		authed.GET("/exchanges/permissions", concrete.consoleExchangePermissionMatrix)
 		authed.GET("/exchanges/:id/permissions", concrete.consoleExchangePermissions)
 		// traders
 		authed.GET("/my-traders", concrete.consoleMyTraders)
@@ -155,14 +161,15 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 		authed.GET("/risk-events", concrete.consoleRiskEvents)
 		authed.POST("/launch/preflight", concrete.consoleLaunchPreflight)
 		authed.GET("/traders/:id/preflight", concrete.consoleTraderPreflight)
-		authed.GET("/telegram", concrete.consoleTelegramGet)
-		authed.POST("/telegram", concrete.consoleTelegramSave)
-		authed.DELETE("/telegram/binding", concrete.consoleTelegramUnbind)
-		authed.POST("/telegram/model", concrete.consoleTelegramSetModel)
-		authed.GET("/notify/:type", concrete.consoleNotifyChannelGet)
-		authed.POST("/notify/:type", concrete.consoleNotifyChannelSave)
-		authed.DELETE("/notify/:type/binding", concrete.consoleNotifyChannelUnbind)
-		authed.DELETE("/notify/:type", concrete.consoleNotifyChannelClear)
+		// Telegram, Discord and Slack configs are deployment-wide and receive every trader's alerts.
+		authed.GET("/telegram", concrete.requireAdmin, concrete.consoleTelegramGet)
+		authed.POST("/telegram", concrete.requireAdmin, concrete.consoleTelegramSave)
+		authed.DELETE("/telegram/binding", concrete.requireAdmin, concrete.consoleTelegramUnbind)
+		authed.POST("/telegram/model", concrete.requireAdmin, concrete.consoleTelegramSetModel)
+		authed.GET("/notify/:type", concrete.requireAdmin, concrete.consoleNotifyChannelGet)
+		authed.POST("/notify/:type", concrete.requireAdmin, concrete.consoleNotifyChannelSave)
+		authed.DELETE("/notify/:type/binding", concrete.requireAdmin, concrete.consoleNotifyChannelUnbind)
+		authed.DELETE("/notify/:type", concrete.requireAdmin, concrete.consoleNotifyChannelClear)
 
 		// Unified messaging channels (chat + alerts, Web/CLI configured)
 		authed.GET("/messaging/supported", concrete.consoleMessagingSupported)

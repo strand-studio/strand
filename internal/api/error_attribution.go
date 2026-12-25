@@ -186,3 +186,49 @@ func exchangeErrorHint(code string) string {
 		return ""
 	}
 }
+
+// enrichStatusAttribution attaches structured cause codes and hints to a
+// trader status map so FailureAttributionPanel and callers can render
+// actionable fix steps without re-parsing raw error strings.
+func enrichStatusAttribution(st map[string]any) map[string]any {
+	if st == nil {
+		return nil
+	}
+	if msg, _ := st["last_runtime_error"].(string); msg != "" {
+		code := classifyRuntimeError(msg)
+		st["last_runtime_error_code"] = code
+		hint := runtimeErrorHint(code)
+		if isAIRuntimeError(msg) {
+			st["last_runtime_error_source"] = "ai"
+			hint = aiErrorHint(code)
+		} else {
+			st["last_runtime_error_source"] = "exchange"
+		}
+		if hint != "" {
+			st["last_runtime_error_hint"] = hint
+		}
+	}
+	if msg, _ := st["last_order_error"].(string); msg != "" {
+		code := classifyExchangeError(msg)
+		st["last_order_error_code"] = code
+		if hint := exchangeErrorHint(code); hint != "" {
+			st["last_order_error_hint"] = hint
+		}
+	}
+	if msg, _ := st["last_ai_error"].(string); msg != "" {
+		code := classifyAIError(msg)
+		st["last_ai_error_code"] = code
+		if hint := aiErrorHint(code); hint != "" {
+			st["last_ai_error_hint"] = hint
+		}
+	}
+	if msg, _ := st["trading_error"].(string); msg != "" {
+		code := classifyExchangeError(msg)
+		st["trading_error_code"] = code
+		if hint := exchangeErrorHint(code); hint != "" {
+			st["trading_error_hint"] = hint
+		}
+	}
+	return st
+}
+

@@ -232,7 +232,7 @@ export const traderApi = {
 
   async updateTrader(
     traderId: string,
-    request: CreateTraderRequest
+    request: Partial<CreateTraderRequest>
   ): Promise<TraderInfo> {
     const result = await httpClient.request<TraderInfo>(
       `${API_BASE}/traders/${traderId}`,

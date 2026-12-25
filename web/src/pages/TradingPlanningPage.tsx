@@ -1,13 +1,12 @@
 import { frontierVenues, defaultMarket } from '../lib/frontierAccounts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useNetwork } from '../contexts/NetworkContext'
 import { t } from '../i18n/translations'
 import { api } from '../lib/api'
 import { getAuthHeaders, handleJSONResponse } from '../lib/api/helpers'
 import { type AIModel, type Exchange } from '../types'
-import { ROUTES } from '../router/paths'
 import {
   type Plan,
   type LiveRun,
@@ -25,9 +24,12 @@ import {
 } from '../lib/planning'
 import { formatRequestError } from '../lib/requestErrors'
 import { selectableResources } from '../lib/preferredModel'
+import { exchangeOnNetwork } from '../lib/marketNetwork'
 import { preservePlanningPlans } from '../lib/planningPresentation'
 import { PlanningDataPanel } from '../components/planning/PlanningDataPanel'
 import { FrontierMarkets } from '../components/planning/FrontierMarkets'
+import { FrontierDepth } from '../components/planning/FrontierDepth'
+import { TradeOrderTicket } from '../components/planning/TradeOrderTicket'
 import { ExecutionSchedule } from '../components/planning/ExecutionSchedule'
 import {
   PlanningActivity,
@@ -104,17 +106,23 @@ export function TradingPlanningPage() {
     plan?: Plan
   } | null>(null)
   const [setupOpen, setSetupOpen] = useState<'ai' | 'exchange' | null>(null)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [rail, setRail] = useState<'order' | 'assistant'>('order')
+  const [ticker, setTicker] = useState<{
+    change?: number
+    volume?: number
+  }>({})
   const [configsLoaded, setConfigsLoaded] = useState(false)
   const [accounts, setAccounts] = useState<Exchange[]>([]),
     [models, setModels] = useState<AIModel[]>([]),
     [exchangeID, setExchangeID] = useState(''),
     [modelID, setModelID] = useState('')
-  const [venue, setVenue] = useState('binance')
+  const [venue, setVenue] = useState('hyperliquid')
   const [ai500Symbols, setAI500Symbols] = useState<string[]>([])
-  const requestedVenue = useRef('binance')
+  const requestedVenue = useRef('hyperliquid')
   const marketChosen = useRef(false)
-  const [symbol, setSymbol] = useState('BTCUSDT'),
-    [symbolInput, setSymbolInput] = useState('BTCUSDT'),
+  const [symbol, setSymbol] = useState('BTC'),
+    [symbolInput, setSymbolInput] = useState('BTC'),
     [limits, setLimits] = useState<Constraints>(defaultLimits)
   const marketGroup =
     venue === 'binance' && ai500Symbols.includes(symbol) ? 'ai500' : undefined
@@ -201,7 +209,7 @@ export function TradingPlanningPage() {
     [data, exchangeID, symbol, venue]
   )
   const [checks, setChecks] = useState<PlanCheck[]>([])
-  const [turnPlanIDs, setTurnPlanIDs] = useState<string[]>([])
+  const [, setTurnPlanIDs] = useState<string[]>([])
   const batchKey = workspaceKey(exchangeID, venue, symbol)
   const [batch, setBatch] = useState<{ key: string; value: PlanBatch | null }>(
     () => ({ key: batchKey, value: readBatch(batchKey) })
@@ -300,7 +308,7 @@ export function TradingPlanningPage() {
         const supported = ex.filter(
           (a) =>
             a.enabled &&
-            Boolean(a.testnet) === isTestnet &&
+            exchangeOnNetwork(a, isTestnet) &&
             frontierVenues.includes(a.exchange_type || '')
         )
         const enabled = ai.filter(
@@ -463,7 +471,7 @@ export function TradingPlanningPage() {
       ex.filter(
         (a) =>
           a.enabled &&
-          Boolean(a.testnet) === isTestnet &&
+          exchangeOnNetwork(a, isTestnet) &&
           frontierVenues.includes(a.exchange_type || '')
       )
     )
@@ -510,6 +518,54 @@ export function TradingPlanningPage() {
     }
     setConfigsLoaded(true)
   }
+  function rememberTradeQuery(nextVenue: string, nextSymbol: string) {
+    const next = new URLSearchParams(searchParams)
+    next.set('venue', nextVenue)
+    next.set('symbol', nextSymbol)
+    setSearchParams(next, { replace: true })
+  }
+  useEffect(() => {
+    let active = true
+    const q = new URLSearchParams({
+      exchange: venue,
+      limit: '500',
+    })
+    if (isTestnet) q.set('testnet', 'true')
+    fetch(`/api/symbols?${q.toString()}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error('symbols')
+        return (await res.json()) as {
+          symbols?: Array<{
+            symbol?: string
+            display?: string
+            change_24h_pct?: number
+            volume_24h?: number
+          }>
+        }
+      })
+      .then((data) => {
+        if (!active) return
+        const row = (data.symbols || []).find((item) => {
+          const raw = String(item.symbol || '')
+          const display = String(item.display || '')
+          return (
+            raw === symbol ||
+            display === symbol ||
+            raw.replace(/USDT$/, '').replace(/-USDT-SWAP$/, '') === symbol
+          )
+        })
+        setTicker({
+          change: row?.change_24h_pct,
+          volume: row?.volume_24h,
+        })
+      })
+      .catch(() => {
+        if (active) setTicker({})
+      })
+    return () => {
+      active = false
+    }
+  }, [venue, symbol, isTestnet])
   function openMarket(next: string) {
     marketChosen.current = true
     requestedVenue.current = venue
@@ -524,6 +580,8 @@ export function TradingPlanningPage() {
     setError('')
     setOrderNotice('')
     session.current = crypto.randomUUID()
+    setPickerOpen(false)
+    rememberTradeQuery(venue, next)
   }
   async function choose(p: Plan) {
     setSelected(p.id)
@@ -551,10 +609,11 @@ export function TradingPlanningPage() {
     setOrderNotice('')
     requestedVenue.current = nextVenue
     setVenue(nextVenue)
+    const nextSymbol =
+      nextVenue !== venue ? defaultMarket(nextVenue) : symbol
     if (nextVenue !== venue) {
-      const native = defaultMarket(nextVenue)
-      setSymbol(native)
-      setSymbolInput(native)
+      setSymbol(nextSymbol)
+      setSymbolInput(nextSymbol)
       setPrice('—')
     }
     setSelected('')
@@ -562,6 +621,7 @@ export function TradingPlanningPage() {
     setCompare([])
     setMessages([])
     session.current = crypto.randomUUID()
+    rememberTradeQuery(nextVenue, nextSymbol)
   }
   function viewTrade(trade: LiveRun) {
     marketChosen.current = true
@@ -604,7 +664,7 @@ export function TradingPlanningPage() {
       searchParams.get('venue') || searchParams.get('exchange') || ''
     const compile = searchParams.get('compile') === '1'
     const chartOrder = searchParams.get('chart_order') === '1'
-    if (!symbolQ && !compile && !chartOrder) return
+    if (!symbolQ && !venueQ && !compile && !chartOrder) return
     const seedKey = `${symbolQ || ''}|${venueQ}|${compile ? 1 : 0}|${chartOrder ? 1 : 0}|${sideQ || ''}|${searchParams.get('notional') || ''}`
     if (chartSeedConsumed.current === seedKey) return
     chartSeedConsumed.current = seedKey
@@ -1069,41 +1129,49 @@ export function TradingPlanningPage() {
     </button>
   )
   return (
-    <div className="planning-page">
-      <div className="planning-heading">
-        <div>
-          <span className="frontier-eyebrow">
-            {t('pageTradeEyebrow', language)}
-          </span>
-          <h1>{t('pageTradeTitle', language)}</h1>
-          <p>{t('pageTradeDesc', language)}</p>
-        </div>
-        <nav className="frontier-workflow" aria-label="How Trade works">
-          <span data-active={!current && !turnPlanIDs.length}>
-            <b>1</b> {t('pageTradeStep1', language)}
-          </span>
-          <span data-active={!current && turnPlanIDs.length > 0}>
-            <b>2</b> {t('pageTradeStep2', language)}
-          </span>
-          <span data-active={Boolean(current)}>
-            <b>3</b> {t('pageTradeStep3', language)}
-          </span>
-        </nav>
-        <a
-          className="frontier-account-link"
-          href="#frontier-account"
-          onClick={(event) => {
-            event.preventDefault()
-            showSection('account')
-          }}
+    <div className="planning-page trade-terminal">
+      <div className="trade-market-strip">
+        <button
+          type="button"
+          className="trade-pair-trigger"
+          disabled={busy}
+          aria-expanded={pickerOpen}
+          onClick={() => setPickerOpen((open) => !open)}
         >
-          {t('pageTradeAccount', language)}
-        </a>
-        <Link to={ROUTES.settings}>Settings</Link>
-      </div>
-      <div className="planning-toolbar">
-        <div className="frontier-toolbar-field">
-          <span>Exchange</span>
+          <b>{symbol}</b>
+          <small>{venue}</small>
+        </button>
+        <strong className="trade-mark-price">
+          {price === '—' ? price : format(price)}
+        </strong>
+        <div className="trade-strip-stat">
+          <span>{t('trade24hChange', language)}</span>
+          <b
+            className={
+              (ticker.change || 0) > 0
+                ? 'is-up'
+                : (ticker.change || 0) < 0
+                  ? 'is-down'
+                  : ''
+            }
+          >
+            {ticker.change == null
+              ? '—'
+              : `${ticker.change > 0 ? '+' : ''}${ticker.change.toFixed(2)}%`}
+          </b>
+        </div>
+        <div className="trade-strip-stat">
+          <span>{t('trade24hVolume', language)}</span>
+          <b>
+            {ticker.volume == null
+              ? '—'
+              : ticker.volume.toLocaleString('en-US', {
+                  maximumFractionDigits: 0,
+                })}
+          </b>
+        </div>
+        <label className="trade-strip-field">
+          <span>Market</span>
           <select
             aria-label="Market venue"
             value={venue}
@@ -1115,13 +1183,14 @@ export function TradingPlanningPage() {
               )
             }
           >
-            <option value="binance">Binance · USDT perpetual</option>
-            <option value="hyperliquid">Hyperliquid · perpetual</option>
-            <option value="okx">OKX · USDT perpetual</option>
-            <option value="bitget">Bitget · USDT perpetual</option>
+            {frontierVenues.map((id) => (
+              <option key={id} value={id}>
+                {id}
+              </option>
+            ))}
           </select>
-        </div>
-        <div className="frontier-toolbar-field">
+        </label>
+        <label className="trade-strip-field">
           <span>Account</span>
           <select
             aria-label="Trading account"
@@ -1145,35 +1214,46 @@ export function TradingPlanningPage() {
               ))}
             <option value="__add_account__">+ Add another account…</option>
           </select>
-        </div>
-        <div className="frontier-toolbar-field">
-          <span>Market</span>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              openMarket(
-                symbolInput.trim().includes(':')
-                  ? symbolInput.trim()
-                  : symbolInput.trim().toUpperCase()
-              )
-            }}
-          >
-            <input
-              aria-label="Symbol"
-              value={symbolInput}
-              onChange={(e) => setSymbolInput(e.target.value)}
-              disabled={busy}
-            />
-            <button disabled={busy}>Open market</button>
-          </form>
-        </div>
-        <span className="planning-live">
-          <i /> Planning · review before anything is sent
-        </span>
+        </label>
+        <form
+          className="trade-symbol-form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            openMarket(
+              symbolInput.trim().includes(':')
+                ? symbolInput.trim()
+                : symbolInput.trim().toUpperCase()
+            )
+          }}
+        >
+          <input
+            aria-label="Symbol"
+            value={symbolInput}
+            onChange={(e) => setSymbolInput(e.target.value)}
+            disabled={busy}
+            placeholder="Search pair"
+          />
+        </form>
+        <a
+          className="frontier-account-link"
+          href="#frontier-account"
+          onClick={(event) => {
+            event.preventDefault()
+            showSection('account')
+          }}
+        >
+          {t('pageTradeAccount', language)}
+        </a>
       </div>
-      <p className="frontier-notice" role="status">
-        {t('pageTradeLiveNotice', language)}
-      </p>
+      <div className="trade-market-popover" hidden={!pickerOpen}>
+        <FrontierMarkets
+          venue={venue}
+          disabled={busy}
+          selected={symbol}
+          onSelect={openMarket}
+          onAI500Markets={setAI500Symbols}
+        />
+      </div>
       <FrontierSetup
         models={models}
         modelID={modelID}
@@ -1185,16 +1265,8 @@ export function TradingPlanningPage() {
         onOpen={openSetup}
         onRefresh={refreshSetup}
         onComplete={completeSetup}
+        language={language}
       />
-      {
-        <FrontierMarkets
-          venue={venue}
-          disabled={busy}
-          selected={symbol}
-          onSelect={openMarket}
-          onAI500Markets={setAI500Symbols}
-        />
-      }
       {blockingRun && (
         <FrontierOrderBlocker
           run={blockingRun}
@@ -1566,7 +1638,41 @@ export function TradingPlanningPage() {
             </div>
           </details>
         </section>
-        <aside className="planning-assistant" id="frontier-assistant">
+        <FrontierDepth venue={venue} symbol={symbol} testnet={isTestnet} />
+        <aside className="planning-assistant trade-rail" id="frontier-assistant">
+          <div className="trade-rail-tabs" role="tablist" aria-label="Trade panel">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={rail === 'order'}
+              onClick={() => setRail('order')}
+            >
+              {t('tradeOrderTab', language)}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={rail === 'assistant'}
+              onClick={() => setRail('assistant')}
+            >
+              {t('tradeAssistantTab', language)}
+            </button>
+          </div>
+          <div hidden={rail !== 'order'}>
+            <TradeOrderTicket
+              language={language}
+              venue={venue}
+              symbol={symbol}
+              price={price}
+              leverage={leverage}
+              accountReady={Boolean(exchangeID)}
+              busy={busy}
+              onLeverage={setLeverage}
+              onReview={(side, size) => manualEntry(side, size || undefined)}
+              onConnect={() => setSetupOpen('exchange')}
+            />
+          </div>
+          <div className="trade-assistant-body" hidden={rail !== 'assistant'}>
           <div className="planning-assistant-title">
             <div>
               <span className="frontier-eyebrow">YOUR TRADING COPILOT</span>
@@ -1870,6 +1976,7 @@ export function TradingPlanningPage() {
               </button>
             ))}
           </details>
+          </div>
         </aside>
       </div>
       <div className="frontier-portfolio" id="frontier-account">

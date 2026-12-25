@@ -51,12 +51,12 @@ export default function FlowLanding() {
       ),
       body: copy(
         language,
-        'Markets 汇总 Hyperliquid 与主流 CEX 永续行情；点进标的看 K 线与同所热门——无需登录即可浏览。',
-        'Markets aggregates Hyperliquid and major CEX perps. Open a symbol for candles and related markets — browse without signing in.',
-        'Markets merangkum Hyperliquid dan CEX utama. Buka simbol untuk candle dan pasar terkait — tanpa login.'
+        'Trade 汇总 Hyperliquid 与主流 CEX 永续，可切换市场和币对后看 K 线与计划。',
+        'Trade aggregates Hyperliquid and major CEX perps. Switch venue and pair, then review candles and plans.',
+        'Trade merangkum Hyperliquid dan CEX utama. Ganti venue dan pasangan, lalu tinjau candle dan rencana.'
       ),
-      label: t('marketsNav', language),
-      to: ROUTES.markets,
+      label: t('tradeNav', language),
+      to: ROUTES.planning,
     },
     {
       icon: Layers3,
@@ -151,9 +151,9 @@ export default function FlowLanding() {
       title: copy(language, '浏览行情', 'Browse markets', 'Jelajahi pasar'),
       body: copy(
         language,
-        '打开 Markets，切换交易所，进入标的详情。',
-        'Open Markets, switch venues, open a symbol detail.',
-        'Buka Markets, ganti venue, buka detail simbol.'
+        '打开 Trade，切换交易所和币对。',
+        'Open Trade, switch venues and pairs.',
+        'Buka Trade, ganti venue dan pasangan.'
       ),
     },
     {
@@ -220,8 +220,8 @@ export default function FlowLanding() {
             )}
           </p>
           <div className="flow-hero-actions">
-            <Link to={ROUTES.markets} className="flow-primary">
-              {copy(language, '打开 Markets', 'Open Markets', 'Buka Markets')}{' '}
+            <Link to={ROUTES.planning} className="flow-primary">
+              {copy(language, '打开 Trade', 'Open Trade', 'Buka Trade')}{' '}
               <ArrowRight size={18} />
             </Link>
             <Link to={ROUTES.pricing}>
@@ -266,7 +266,7 @@ export default function FlowLanding() {
         >
           <div className="flow-preview-header">
             <BrandLogo />
-            <span>{t('marketsNav', language)}</span>
+            <span>{t('tradeNav', language)}</span>
             <small>
               {copy(language, '工作区预览', 'Workspace preview', 'Pratinjau')}
             </small>

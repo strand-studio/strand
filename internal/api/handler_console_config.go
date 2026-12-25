@@ -50,27 +50,28 @@ func sanitizeModel(m *store.AIModel) gin.H {
 
 func sanitizeExchange(ex *store.Exchange) gin.H {
 	return gin.H{
-		"id":                            ex.ID,
-		"exchange_type":                 ex.ExchangeType,
-		"account_name":                  ex.AccountName,
-		"name":                          ex.Name,
-		"type":                          ex.Type,
-		"enabled":                       ex.Enabled,
-		"has_api_key":                   strings.TrimSpace(string(ex.APIKey)) != "",
-		"has_secret_key":                strings.TrimSpace(string(ex.SecretKey)) != "",
-		"has_passphrase":                strings.TrimSpace(string(ex.Passphrase)) != "",
-		"testnet":                       ex.Testnet,
-		"hyperliquidWalletAddr":         ex.HyperliquidWalletAddr,
-		"hyperliquidUnifiedAccount":     ex.HyperliquidUnifiedAcct,
-		"hyperliquidBuilderApproved":    ex.HyperliquidBuilderApproved,
-		"has_hyperliquid_secret":        strings.TrimSpace(string(ex.SecretKey)) != "",
-		"asterUser":                     ex.AsterUser,
-		"asterSigner":                   ex.AsterSigner,
-		"has_aster_private_key":         strings.TrimSpace(string(ex.AsterPrivateKey)) != "",
-		"lighterWalletAddr":             ex.LighterWalletAddr,
-		"has_lighter_private_key":       strings.TrimSpace(string(ex.LighterPrivateKey)) != "",
+		"id":                              ex.ID,
+		"exchange_type":                   ex.ExchangeType,
+		"account_name":                    ex.AccountName,
+		"name":                            ex.Name,
+		"type":                            ex.Type,
+		"enabled":                         ex.Enabled,
+		"has_api_key":                     strings.EqualFold(ex.ExchangeType, "paper") || strings.TrimSpace(string(ex.APIKey)) != "",
+		"paper_balance":                   ex.PaperBalance,
+		"has_secret_key":                  strings.TrimSpace(string(ex.SecretKey)) != "",
+		"has_passphrase":                  strings.TrimSpace(string(ex.Passphrase)) != "",
+		"testnet":                         ex.Testnet,
+		"hyperliquidWalletAddr":           ex.HyperliquidWalletAddr,
+		"hyperliquidUnifiedAccount":       ex.HyperliquidUnifiedAcct,
+		"hyperliquidBuilderApproved":      ex.HyperliquidBuilderApproved,
+		"has_hyperliquid_secret":          strings.TrimSpace(string(ex.SecretKey)) != "",
+		"asterUser":                       ex.AsterUser,
+		"asterSigner":                     ex.AsterSigner,
+		"has_aster_private_key":           strings.TrimSpace(string(ex.AsterPrivateKey)) != "",
+		"lighterWalletAddr":               ex.LighterWalletAddr,
+		"has_lighter_private_key":         strings.TrimSpace(string(ex.LighterPrivateKey)) != "",
 		"has_lighter_api_key_private_key": strings.TrimSpace(string(ex.LighterAPIKeyPrivateKey)) != "",
-		"lighterApiKeyIndex":            ex.LighterAPIKeyIndex,
+		"lighterApiKeyIndex":              ex.LighterAPIKeyIndex,
 	}
 }
 
@@ -333,6 +334,7 @@ func (s *Service) consoleSupportedExchanges(c *gin.Context) {
 		{"id": "", "exchange_type": "kucoin", "account_name": "", "name": "KuCoin", "type": "cex", "enabled": false, "chains": []string{"kucoin"}, "assets": []string{"USDT"}},
 		{"id": "", "exchange_type": "lighter", "account_name": "", "name": "Lighter", "type": "dex", "enabled": false, "chains": []string{"ethereum"}, "assets": []string{"USDC"}},
 		{"id": "", "exchange_type": "aster", "account_name": "", "name": "Aster", "type": "dex", "enabled": false, "chains": []string{"ethereum"}, "assets": []string{"USDC"}},
+		{"id": "", "exchange_type": "paper", "account_name": "", "name": "Paper Trading", "type": "cex", "enabled": false, "chains": []string{"binance"}, "assets": []string{"USDT"}},
 	})
 }
 
@@ -353,23 +355,24 @@ func (s *Service) consoleServerIP(c *gin.Context) {
 }
 
 type exchangeWriteBody struct {
-	ExchangeType               string `json:"exchange_type"`
-	AccountName                string `json:"account_name"`
-	Enabled                    bool   `json:"enabled"`
-	APIKey                     string `json:"api_key"`
-	SecretKey                  string `json:"secret_key"`
-	Passphrase                 string `json:"passphrase"`
-	Testnet                    bool   `json:"testnet"`
-	HyperliquidWalletAddr      string `json:"hyperliquid_wallet_addr"`
-	HyperliquidUnifiedAccount  bool   `json:"hyperliquid_unified_account"`
-	HyperliquidBuilderApproved bool   `json:"hyperliquid_builder_approved"`
-	AsterUser                  string `json:"aster_user"`
-	AsterSigner                string `json:"aster_signer"`
-	AsterPrivateKey            string `json:"aster_private_key"`
-	LighterWalletAddr          string `json:"lighter_wallet_addr"`
-	LighterPrivateKey          string `json:"lighter_private_key"`
-	LighterAPIKeyPrivateKey    string `json:"lighter_api_key_private_key"`
-	LighterAPIKeyIndex         int    `json:"lighter_api_key_index"`
+	ExchangeType               string  `json:"exchange_type"`
+	AccountName                string  `json:"account_name"`
+	Enabled                    bool    `json:"enabled"`
+	APIKey                     string  `json:"api_key"`
+	SecretKey                  string  `json:"secret_key"`
+	Passphrase                 string  `json:"passphrase"`
+	Testnet                    bool    `json:"testnet"`
+	HyperliquidWalletAddr      string  `json:"hyperliquid_wallet_addr"`
+	HyperliquidUnifiedAccount  bool    `json:"hyperliquid_unified_account"`
+	HyperliquidBuilderApproved bool    `json:"hyperliquid_builder_approved"`
+	AsterUser                  string  `json:"aster_user"`
+	AsterSigner                string  `json:"aster_signer"`
+	AsterPrivateKey            string  `json:"aster_private_key"`
+	LighterWalletAddr          string  `json:"lighter_wallet_addr"`
+	LighterPrivateKey          string  `json:"lighter_private_key"`
+	LighterAPIKeyPrivateKey    string  `json:"lighter_api_key_private_key"`
+	LighterAPIKeyIndex         int     `json:"lighter_api_key_index"`
+	PaperBalance               float64 `json:"paper_balance"`
 }
 
 func exchangeCredentialFromBody(userID string, body exchangeWriteBody) exchangeCredentialInput {
@@ -389,6 +392,7 @@ func exchangeCredentialFromBody(userID string, body exchangeWriteBody) exchangeC
 		LighterAPIKeyPrivateKey: body.LighterAPIKeyPrivateKey,
 		LighterAPIKeyIndex:      body.LighterAPIKeyIndex,
 		UserID:                  userID,
+		PaperBalance:            body.PaperBalance,
 	}
 }
 
@@ -432,6 +436,9 @@ func mergeExchangeCredentials(existing *store.Exchange, body *exchangeWriteBody)
 	if body.LighterAPIKeyIndex == 0 && existing.LighterAPIKeyIndex != 0 {
 		body.LighterAPIKeyIndex = existing.LighterAPIKeyIndex
 	}
+	if body.PaperBalance <= 0 && existing.PaperBalance > 0 {
+		body.PaperBalance = existing.PaperBalance
+	}
 }
 
 func (s *Service) consoleTestExchange(c *gin.Context) {
@@ -450,8 +457,13 @@ func (s *Service) consoleTestExchange(c *gin.Context) {
 			mergeExchangeCredentials(existing, &body.exchangeWriteBody)
 		}
 	}
+	if strings.EqualFold(body.ExchangeType, "paper") {
+		body.Testnet = false
+	}
+	cred := exchangeCredentialFromBody(userID, body.exchangeWriteBody)
+	cred.ExchangeID = strings.TrimSpace(body.ExchangeID)
 	start := time.Now()
-	err := testExchangeCredentials(exchangeCredentialFromBody(userID, body.exchangeWriteBody))
+	err := testExchangeCredentials(cred)
 	latency := time.Since(start).Milliseconds()
 	if st != nil && strings.TrimSpace(body.ExchangeID) != "" {
 		errMsg := ""
@@ -487,6 +499,12 @@ func (s *Service) consoleCreateExchange(c *gin.Context) {
 		writeJSON(c, http.StatusBadRequest, gin.H{"error": "exchange_type required"})
 		return
 	}
+	if strings.EqualFold(body.ExchangeType, "paper") {
+		body.Testnet = false
+		if body.PaperBalance <= 0 {
+			body.PaperBalance = 10000
+		}
+	}
 	if err := testExchangeCredentials(exchangeCredentialFromBody(userID, body)); err != nil {
 		writeJSON(c, http.StatusBadRequest, gin.H{"ok": false, "error": err.Error()})
 		return
@@ -519,6 +537,10 @@ func (s *Service) consoleCreateExchange(c *gin.Context) {
 		writeErr(c, http.StatusBadRequest, err)
 		return
 	}
+	if strings.EqualFold(body.ExchangeType, "paper") {
+		_ = st.Exchange().SetPaperBalance(userID, id, body.PaperBalance)
+		_ = st.SavePaperBook(id, userID, body.PaperBalance, "{}")
+	}
 	_ = st.Resources().RecordTest(userID, store.ResourceKindExchange, id, true, 0, "")
 	writeJSON(c, http.StatusOK, gin.H{"id": id})
 }
@@ -547,9 +569,19 @@ func (s *Service) consoleUpdateExchanges(c *gin.Context) {
 		}
 		merged := cfg
 		mergeExchangeCredentials(existing, &merged)
-		if err := testExchangeCredentials(exchangeCredentialFromBody(userID, merged)); err != nil {
+		if strings.EqualFold(existing.ExchangeType, "paper") {
+			merged.Testnet = false
+			cfg.Testnet = false
+		}
+		in := exchangeCredentialFromBody(userID, merged)
+		in.ExchangeID = id
+		if err := testExchangeCredentials(in); err != nil {
 			writeJSON(c, http.StatusBadRequest, gin.H{"ok": false, "error": err.Error()})
 			return
+		}
+		if strings.EqualFold(existing.ExchangeType, "paper") {
+			merged.Testnet = false
+			cfg.Testnet = false
 		}
 		if err := st.Exchange().Update(
 			userID,
@@ -575,6 +607,9 @@ func (s *Service) consoleUpdateExchanges(c *gin.Context) {
 		}
 		if name := strings.TrimSpace(cfg.AccountName); name != "" {
 			_ = st.Exchange().UpdateAccountName(userID, id, name)
+		}
+		if strings.EqualFold(existing.ExchangeType, "paper") && merged.PaperBalance > 0 {
+			_ = st.Exchange().SetPaperBalance(userID, id, merged.PaperBalance)
 		}
 		_ = st.Resources().RecordTest(userID, store.ResourceKindExchange, id, true, 0, "")
 	}
@@ -625,9 +660,11 @@ func (s *Service) consoleDeleteExchange(c *gin.Context) {
 		writeErr(c, http.StatusServiceUnavailable, errStoreUnavailable)
 		return
 	}
-	if err := st.Exchange().Delete(currentUserID(c), c.Param("id")); err != nil {
+	id := strings.TrimSpace(c.Param("id"))
+	if err := st.Exchange().Delete(currentUserID(c), id); err != nil {
 		writeErr(c, http.StatusBadRequest, err)
 		return
 	}
+	_ = st.DeletePaperBook(id)
 	writeJSON(c, http.StatusOK, gin.H{"ok": true})
 }

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"strand/internal/crypto"
 	"strand/internal/logger"
 	"strand/internal/store"
 )
@@ -129,14 +130,14 @@ func (a *Alerter) notifyMessagingChannel(ch *store.MessagingChannel, text string
 		)
 	case "discord":
 		return a.notifyDiscord(&store.NotifyChannel{
-			BotToken:    creds["token"],
-			WebhookURL:  creds["webhook_url"],
+			BotToken:    crypto.EncryptedString(creds["token"]),
+			WebhookURL:  crypto.EncryptedString(creds["webhook_url"]),
 			BoundChanID: firstNonEmpty(ch.BoundPeer, creds["channel_id"]),
 		}, text)
 	case "slack":
 		return a.notifySlack(&store.NotifyChannel{
-			BotToken:    creds["token"],
-			WebhookURL:  creds["webhook_url"],
+			BotToken:    crypto.EncryptedString(creds["token"]),
+			WebhookURL:  crypto.EncryptedString(creds["webhook_url"]),
 			BoundChanID: firstNonEmpty(ch.BoundPeer, creds["channel_id"]),
 		}, text)
 	default:
@@ -147,12 +148,12 @@ func (a *Alerter) notifyMessagingChannel(ch *store.MessagingChannel, text string
 }
 
 func (a *Alerter) notifyDiscord(row *store.NotifyChannel, text string) error {
-	if webhook := strings.TrimSpace(row.WebhookURL); webhook != "" {
+	if webhook := strings.TrimSpace(string(row.WebhookURL)); webhook != "" {
 		return a.postJSON(webhook, map[string]any{
 			"content": truncate(text, 1900),
 		})
 	}
-	token := strings.TrimSpace(row.BotToken)
+	token := strings.TrimSpace(string(row.BotToken))
 	channelID := strings.TrimSpace(row.BoundChanID)
 	if token == "" || channelID == "" {
 		return fmt.Errorf("discord needs webhook_url or bot_token+bound_channel_id")
@@ -170,12 +171,12 @@ func (a *Alerter) notifyDiscord(row *store.NotifyChannel, text string) error {
 }
 
 func (a *Alerter) notifySlack(row *store.NotifyChannel, text string) error {
-	if webhook := strings.TrimSpace(row.WebhookURL); webhook != "" {
+	if webhook := strings.TrimSpace(string(row.WebhookURL)); webhook != "" {
 		return a.postJSON(webhook, map[string]any{
 			"text": truncate(text, 3000),
 		})
 	}
-	token := strings.TrimSpace(row.BotToken)
+	token := strings.TrimSpace(string(row.BotToken))
 	channelID := strings.TrimSpace(row.BoundChanID)
 	if token == "" || channelID == "" {
 		return fmt.Errorf("slack needs webhook_url or bot_token+bound_channel_id")

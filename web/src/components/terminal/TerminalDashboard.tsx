@@ -23,6 +23,7 @@ import { DecisionDetailDrawer } from './DecisionDetailDrawer'
 import { PositionReplayModal } from './PositionReplayModal'
 import { RuntimeTuner } from './RuntimeTuner'
 import { FailureAttributionPanel } from './FailureAttributionPanel'
+import { PageSearch } from '../common/PageSearch'
 import { PortfolioAlerts } from './PortfolioAlerts'
 import { EquityChart } from '../charts/EquityChart'
 import { ChartToOrderPanel } from '../charts/ChartToOrderPanel'
@@ -198,6 +199,7 @@ export function TerminalDashboard({
   useTick(1000)
   const clock = new Date().toLocaleTimeString('en-GB', { hour12: false })
   const [closing, setClosing] = useState<string | null>(null)
+  const [pageQuery, setPageQuery] = useState('')
 
   const { data: exchangeStates, isLoading: exchangeStateLoading } = useSWR(
     exchangeId ? ['exchange-account-state', exchangeId] : null,
@@ -302,7 +304,12 @@ export function TerminalDashboard({
 
   const status = on ? sim!.status : propStatus
   const account = on ? sim!.account : propAccount
-  const positions = on ? sim!.positions : propPositions
+  const rawPositions = on ? sim!.positions : propPositions
+  const positions = (rawPositions || []).filter((p) =>
+    !pageQuery.trim()
+      ? true
+      : `${p.symbol} ${p.side}`.toLowerCase().includes(pageQuery.trim().toLowerCase())
+  )
   const decisions = on ? sim!.decisions : propDecisions
   const fullStats = on ? sim!.fullStats : realFullStats
   const history = on ? sim!.history : realHistory
@@ -486,6 +493,20 @@ export function TerminalDashboard({
       className="strand-terminal strand-dashboard"
       style={{ minHeight: '100vh', padding: 0 }}
     >
+      <div className="strand-page-search-row" style={{ padding: '8px 14px 0' }}>
+        <PageSearch
+          value={pageQuery}
+          onChange={setPageQuery}
+          language={language}
+          placeholder={
+            language === 'zh'
+              ? '搜索持仓或交易员'
+              : language === 'id'
+                ? 'Cari posisi atau trader'
+                : 'Search positions or traders'
+          }
+        />
+      </div>
       <PortfolioAlerts
         language={language}
         trader={selectedTrader}
@@ -1480,10 +1501,10 @@ export function TerminalDashboard({
               <span className="tm-sc" style={{ marginLeft: 'auto' }}>
                 {positions?.length ?? 0} open
               </span>
-              {traderId && !on && positions && positions.length > 0 && (
+              {traderId && !on && rawPositions && rawPositions.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => void closeAllPositions(positions)}
+                  onClick={() => void closeAllPositions(rawPositions || [])}
                   disabled={closing !== null}
                   className="tm-mono"
                   style={{

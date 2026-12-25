@@ -6,7 +6,7 @@ import { BrandLogo } from './BrandLogo'
 
 export function SiteFooter({ language }: { language: Language }) {
   const navLinks = [
-    { label: t('marketsNav', language), to: ROUTES.markets },
+    { label: t('tradeNav', language), to: ROUTES.planning },
     { label: t('pricingNav', language), to: ROUTES.pricing },
     { label: t('helpNav', language), to: ROUTES.help },
   ]
