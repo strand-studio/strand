@@ -124,7 +124,7 @@ export function GridRiskPanel({
 
   if (error) {
     return (
-      <div className="p-3 text-center text-xs" style={{ color: '#D6433A' }}>
+      <div className="p-3 text-center text-xs" style={{ color: 'var(--ui-negative, #D6433A)' }}>
         {ts(gridRisk.error, language)}: {error}
       </div>
     )
@@ -386,7 +386,7 @@ export function GridRiskPanel({
               <div className="flex items-center gap-1 mb-2">
                 <AlertTriangle
                   className="w-3 h-3"
-                  style={{ color: '#D6433A' }}
+                  style={{ color: 'var(--ui-negative, #D6433A)' }}
                 />
                 <span
                   className="text-xs font-medium"
@@ -400,7 +400,7 @@ export function GridRiskPanel({
                   <div style={{ color: 'var(--text-tertiary)' }}>
                     {ts(gridRisk.liquidationPrice, language)}
                   </div>
-                  <div className="font-mono" style={{ color: '#D6433A' }}>
+                  <div className="font-mono" style={{ color: 'var(--ui-negative, #D6433A)' }}>
                     {riskInfo.liquidation_price > 0
                       ? formatPrice(riskInfo.liquidation_price)
                       : '-'}
@@ -410,7 +410,7 @@ export function GridRiskPanel({
                   <div style={{ color: 'var(--text-tertiary)' }}>
                     {ts(gridRisk.liquidationDistance, language)}
                   </div>
-                  <div className="font-mono" style={{ color: '#D6433A' }}>
+                  <div className="font-mono" style={{ color: 'var(--ui-negative, #D6433A)' }}>
                     {riskInfo.liquidation_distance > 0
                       ? `${riskInfo.liquidation_distance.toFixed(1)}%`
                       : '-'}

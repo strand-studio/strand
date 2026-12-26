@@ -1,8 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { isGuest, requireGuestLogin } from '../../lib/guest'
+import { useEffect, useMemo, useState } from 'react'
 import { Loader2, Target } from 'lucide-react'
 import { api } from '../../lib/api'
 import { notify } from '../../lib/notify'
 import type { BacktestResult, BacktestTrade } from '../../lib/api/strategies'
+import type { TraderInfo } from '../../types'
 
 const text = (language: string, zh: string, en: string) =>
   language === 'zh' ? zh : en
@@ -207,6 +210,7 @@ export function BacktestPanel({
   strategyId?: string
   language: string
 }) {
+  const navigate = useNavigate()
   const [symbols, setSymbols] = useState('')
   const [exchange, setExchange] = useState<string>('hyperliquid')
   const [interval, setIntervalValue] = useState<string>('1h')
@@ -216,6 +220,24 @@ export function BacktestPanel({
   const [slipBps, setSlipBps] = useState('2')
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState<BacktestResult | null>(null)
+  const [mode, setMode] = useState<'rule' | 'ai'>('rule')
+  const [traderId, setTraderId] = useState('')
+  const [traders, setTraders] = useState<TraderInfo[]>([])
+  const [configOpen, setConfigOpen] = useState(false)
+
+  useEffect(() => {
+    if (isGuest()) return
+    void api
+      .getTraders(true)
+      .then((rows) => {
+        const bound = strategyId
+          ? rows.filter((tr) => !tr.strategy_id || tr.strategy_id === strategyId)
+          : rows
+        setTraders(bound)
+        setTraderId((cur) => cur || bound[0]?.trader_id || '')
+      })
+      .catch(() => setTraders([]))
+  }, [strategyId])
 
   const kpis = useMemo(() => {
     if (!result) return []
@@ -238,6 +260,10 @@ export function BacktestPanel({
 
   async function run() {
     if (!strategyId) return
+    if (isGuest()) {
+      requireGuestLogin(navigate)
+      return
+    }
     setRunning(true)
     try {
       const list = symbols
@@ -252,6 +278,8 @@ export function BacktestPanel({
         initial_balance: Number(initial) || 1000,
         fee_bps: Number(feeBps),
         slippage_bps: Number(slipBps),
+        mode,
+        trader_id: mode === 'ai' ? traderId : undefined,
       })
       setResult(res)
       notify.success(text(language, '回测完成', 'Backtest finished'))
@@ -271,28 +299,83 @@ export function BacktestPanel({
         <div>
           <div className="flex items-center gap-2 text-sm font-semibold text-strand-text">
             <Target className="h-4 w-4 text-strand-gold" />
-            {text(language, '策略回测 · 规则回放', 'Backtest · rule replay')}
+            {mode === 'ai'
+              ? text(language, '策略回测 · AI 决策回放', 'Backtest · AI decision replay')
+              : text(language, '策略回测 · 规则回放', 'Backtest · rule replay')}
           </div>
           <div className="mt-1 max-w-2xl text-xs text-strand-text-muted">
-            {text(
-              language,
-              '按本策略的风控参数逐根 K 线回放：杠杆、仓位比例、保证金上限、最大持仓、ATR 止损与盈亏比止盈、手续费与滑点、日亏与回撤闸门。进场信号使用 EMA 交叉 + RSI 过滤，作为 AI 判断的确定性替身。',
-              "Bar-by-bar replay of this strategy's risk envelope: leverage, sizing, margin cap, max positions, ATR stops with the reward:risk target, fees, slippage, and both hard gates. Entries use EMA cross + RSI filter as a deterministic stand-in for the AI signal."
-            )}
+            {mode === 'ai'
+              ? text(
+                  language,
+                  '按该 Autopilot 已保存的历史 AI 决策逐根 K 线回放。开平仓来自决策记录；若决策带了止损止盈则沿用，否则回退到策略 ATR 与盈亏比。仍计入杠杆、仓位、保证金上限、手续费、滑点和硬闸。',
+                  'Replay stored Autopilot decisions bar by bar. Opens and closes come from the decision log; decision stop-loss and take-profit are used when present, otherwise ATR stops with the strategy reward:risk. Leverage, sizing, margin cap, fees, slippage and hard gates still apply.'
+                )
+              : text(
+                  language,
+                  '按本策略的风控参数逐根 K 线回放：杠杆、仓位比例、保证金上限、最大持仓、ATR 止损与盈亏比止盈、手续费与滑点、日亏与回撤闸门。进场信号使用 EMA 交叉 + RSI 过滤，作为 AI 判断的确定性替身。',
+                  "Bar-by-bar replay of this strategy's risk envelope: leverage, sizing, margin cap, max positions, ATR stops with the reward:risk target, fees, slippage, and both hard gates. Entries use EMA cross + RSI filter as a deterministic stand-in for the AI signal."
+                )}
           </div>
         </div>
-        <button
-          type="button"
-          disabled={running || !strategyId}
-          onClick={() => void run()}
-          className="inline-flex items-center gap-2 rounded-lg bg-strand-gold px-3 py-2 text-sm font-semibold text-strand-bg disabled:opacity-45"
-        >
-          {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Target className="h-4 w-4" />}
-          {text(language, '运行回测', 'Run backtest')}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setConfigOpen((v) => !v)}
+            className="rounded-lg border border-strand-border px-3 py-2 text-sm font-semibold text-strand-text hover:border-strand-gold/40"
+          >
+            {configOpen
+              ? text(language, '收起参数', 'Hide settings')
+              : text(language, '设置回测参数', 'Set backtest options')}
+          </button>
+          <button
+            type="button"
+            disabled={running || !strategyId || (mode === 'ai' && !traderId)}
+            onClick={() => void run()}
+            className="inline-flex items-center gap-2 rounded-lg bg-strand-gold px-3 py-2 text-sm font-semibold text-strand-bg disabled:opacity-45"
+          >
+            {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Target className="h-4 w-4" />}
+            {text(language, '运行回测', 'Run backtest')}
+          </button>
+        </div>
       </div>
 
+      {configOpen ? (
       <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="space-y-1.5">
+          <span className="text-xs text-strand-text-muted">
+            {text(language, '回放方式', 'Replay mode')}
+          </span>
+          <select
+            value={mode}
+            onChange={(e) => setMode(e.target.value as 'rule' | 'ai')}
+            className={input}
+          >
+            <option value="rule">{text(language, '规则回放（EMA/RSI）', 'Rule replay (EMA/RSI)')}</option>
+            <option value="ai">{text(language, 'AI 决策回放', 'AI decision replay')}</option>
+          </select>
+        </label>
+        {mode === 'ai' ? (
+          <label className="space-y-1.5">
+            <span className="text-xs text-strand-text-muted">
+              {text(language, 'Autopilot 账户', 'Autopilot')}
+            </span>
+            <select
+              value={traderId}
+              onChange={(e) => setTraderId(e.target.value)}
+              className={input}
+            >
+              {traders.length === 0 ? (
+                <option value="">{text(language, '还没有可回放的 Autopilot', 'No Autopilot to replay')}</option>
+              ) : (
+                traders.map((tr) => (
+                  <option key={tr.trader_id} value={tr.trader_id}>
+                    {tr.trader_name}
+                  </option>
+                ))
+              )}
+            </select>
+          </label>
+        ) : null}
         <label className="space-y-1.5 sm:col-span-2">
           <span className="text-xs text-strand-text-muted">
             {text(language, '标的（逗号分隔，最多 5 个；留空用策略币池）', 'Symbols (comma separated, up to 5; empty = strategy coins)')}
@@ -346,11 +429,16 @@ export function BacktestPanel({
           <input value={slipBps} onChange={(e) => setSlipBps(e.target.value)} inputMode="decimal" className={input} />
         </label>
       </div>
+      ) : null}
 
       {result ? (
         <div className="space-y-4">
           <div className="text-[11px] text-strand-text-muted">
             {(result.symbols || [result.symbol]).join(' · ')} · {result.exchange} · {result.interval}
+            {result.method === 'ai_decision_replay' && result.decision_cycles != null
+              ? ` · ${text(language, `${result.decision_cycles} 个决策周期`, `${result.decision_cycles} decision cycles`)}`
+              : ''}
+            {result.trader_name ? ` · ${result.trader_name}` : ''}
             {result.window_start && result.window_end
               ? ` · ${new Date(result.window_start).toLocaleDateString()} → ${new Date(result.window_end).toLocaleDateString()}`
               : ''}

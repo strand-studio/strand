@@ -16,3 +16,12 @@ export function chartSurfaceColors() {
     accent: cssVar('--strand-gold', '#295be8'),
   }
 }
+
+export function observeChartTheme(update: () => void): () => void {
+  const observer = new MutationObserver(update)
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  })
+  return () => observer.disconnect()
+}

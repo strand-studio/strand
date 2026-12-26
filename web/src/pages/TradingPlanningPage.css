@@ -67,6 +67,20 @@
   font-size: 12px;
   margin: 12px 0;
 }
+.planning-page #chart-container table,
+.planning-page .tv-lightweight-charts table {
+  margin: 0;
+  width: auto;
+  font-size: inherit;
+}
+.planning-page #chart-container th,
+.planning-page #chart-container td,
+.planning-page .tv-lightweight-charts th,
+.planning-page .tv-lightweight-charts td {
+  padding: 0;
+  border: 0;
+  text-align: inherit;
+}
 .planning-page th,
 .planning-page td {
   text-align: left;
@@ -92,6 +106,11 @@
   background: var(--accent);
   color: #fffaf5;
   font-weight: 700;
+}
+
+:where(html[data-theme='dark']) .planning-page .planning-primary {
+  background: #3459c9;
+  color: #fff;
 }
 .planning-toolbar {
   display: flex;
@@ -217,6 +236,10 @@
 .planning-price-row strong {
   font-size: 19px;
   color: #9b6a14;
+}
+
+:where(html[data-theme='dark']) .planning-price-row strong {
+  color: #efc781;
 }
 .planning-price-row .stop-text {
   color: var(--binance-red);
@@ -511,6 +534,11 @@
   font-size: 11px;
   white-space: nowrap;
 }
+
+:where(html[data-theme='dark']) .planning-toolbar .planning-live {
+  color: var(--text-secondary);
+  border-color: var(--panel-border);
+}
 .planning-chart-pane {
   background: var(--panel-bg);
   border: 1px solid var(--line);
@@ -564,6 +592,11 @@
   border-color: var(--strand-accent);
   background: var(--strand-accent);
   color: #fffaf5;
+}
+
+:where(html[data-theme='dark']) .planning-page .planning-primary {
+  background: #3459c9;
+  color: #fff;
 }
 .planning-page .planning-primary:hover:not(:disabled) {
   background: #c73d32;
@@ -783,6 +816,10 @@
   color: #9b6a14;
   font-size: 11px;
   flex-shrink: 0;
+}
+
+:where(html[data-theme='dark']) .planning-step-dot {
+  color: #efc781;
 }
 .planning-execution-steps li > div {
   z-index: 1;
@@ -1242,6 +1279,11 @@
   font-size: 11px;
   justify-content: center;
 }
+
+:where(html[data-theme='dark']) .frontier-count {
+  background: var(--panel-bg-hover);
+  color: var(--text-secondary);
+}
 .frontier-account header p {
   font-size: 10px;
   margin-top: 2px;
@@ -1330,6 +1372,11 @@
   border-radius: 4px;
   font-size: 10px;
 }
+
+:where(html[data-theme='dark']) .frontier-review-badge {
+  background: color-mix(in srgb, #e0a84a 16%, var(--panel-bg));
+  color: #dbc094;
+}
 .frontier-trade-summary > div {
   padding: 4px 0;
 }
@@ -1338,6 +1385,10 @@
 }
 .frontier-monitor-alert {
   color: #8a672e;
+}
+
+:where(html[data-theme='dark']) .frontier-monitor-alert {
+  color: #dbc094;
 }
 .frontier-welcome {
   padding: 28px 8px;
@@ -1385,11 +1436,20 @@
   background: #f3f1eb;
   border-color: transparent;
 }
+
+:where(html[data-theme='dark']) .planning-message.user {
+  background: var(--panel-bg-hover);
+}
 .planning-assistant .planning-composer textarea {
   padding: 12px;
   background: #f7f6f1;
   border-color: #ddd9cf;
   font-size: 12px;
+}
+
+:where(html[data-theme='dark']) .planning-assistant .planning-composer textarea {
+  background: var(--panel-bg-hover);
+  border-color: var(--panel-border);
 }
 .planning-composer > div > button {
   font-size: 11px;
@@ -1399,6 +1459,11 @@
   background: var(--accent);
   border-color: var(--accent);
   padding-inline: 18px;
+}
+
+:where(html[data-theme='dark']) .planning-composer > div > button[type='submit'] {
+  background: #3459c9;
+  color: #fff;
 }
 @media (max-width: 1100px) {
   .planning-toolbar .planning-live {
@@ -1546,6 +1611,10 @@
 .frontier-setup-dialog .frontier-setup-error {
   color: #b53025;
 }
+
+:where(html[data-theme='dark']) .frontier-setup-dialog .frontier-setup-error {
+  color: #e79088;
+}
 .frontier-wallet-card {
   display: flex;
   gap: 24px;
@@ -1572,6 +1641,11 @@
   border-radius: 10px;
   padding: 18px;
   margin: 18px 0;
+}
+
+:where(html[data-theme='dark']) .frontier-setup-start,
+:where(html[data-theme='dark']) .frontier-setup-success {
+  background: var(--panel-bg-hover);
 }
 .frontier-setup-dialog .frontier-setup-note {
   font-size: 11px;
@@ -1750,6 +1824,10 @@
   font-size: 10px;
   font-weight: 500;
 }
+
+:where(html[data-theme='dark']) .frontier-workflow b {
+  border: 1px solid var(--panel-border);
+}
 .frontier-workflow span:first-child {
   color: var(--text-primary);
 }
@@ -1822,15 +1900,27 @@
   padding: 4px 9px;
 }
 .frontier-market-filters button[aria-pressed='true'] {
-  background: var(--panel-bg-hover);
+  background: var(--brand-soft, var(--panel-bg-hover));
   border-color: transparent;
-  color: #263b30;
+  color: var(--brand, var(--text-primary));
   font-weight: 650;
 }
 .frontier-market-filters input {
   min-height: 28px;
   padding: 4px 9px;
   width: 200px;
+  background: var(--panel-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+}
+.frontier-market-filters input::placeholder {
+  color: var(--text-secondary);
+}
+.frontier-market-filters input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--brand, var(--strand-accent)) 45%, var(--panel-border));
+  box-shadow: none;
 }
 .frontier-market-filters > small {
   font-size: 9px;
@@ -1849,6 +1939,10 @@
   padding: 4px 9px;
   font-size: 11px;
   border-color: #eeeeea;
+}
+
+:where(html[data-theme='dark']) .frontier-market-shortcuts button {
+  border-color: var(--panel-border);
 }
 .frontier-market-shortcuts small {
   font-size: 9px;
@@ -1911,6 +2005,10 @@
   min-height: 29px;
   padding: 4px 8px;
   border-color: #ecece7;
+}
+
+:where(html[data-theme='dark']) .planning-market button {
+  border-color: var(--panel-border);
 }
 .planning-chart {
   height: clamp(320px, calc(100dvh - 450px), 560px);
@@ -2040,6 +2138,11 @@
   font-size: 23px;
   margin-bottom: 15px;
 }
+
+:where(html[data-theme='dark']) .frontier-welcome-icon {
+  background: color-mix(in srgb, var(--binance-green) 16%, var(--panel-bg));
+  color: #6fd3a0;
+}
 .frontier-welcome h2 {
   font-size: 25px;
   line-height: 1.18;
@@ -2078,6 +2181,10 @@
   font-size: 11px;
   padding: 9px 11px;
 }
+
+:where(html[data-theme='dark']) .frontier-starters button {
+  border-color: var(--panel-border);
+}
 .frontier-starters button span {
   color: var(--muted);
 }
@@ -2105,6 +2212,10 @@
   padding: 9px;
   background: var(--panel-bg);
   margin: 0;
+}
+
+:where(html[data-theme='dark']) .planning-assistant .planning-composer {
+  border: 1px solid var(--panel-border);
 }
 .planning-assistant .planning-composer textarea {
   border: 0;
@@ -2250,6 +2361,10 @@
   color: #42563f !important;
   font-size: 11px !important;
 }
+
+:where(html[data-theme='dark']) .frontier-account-link {
+  color: #6fd3a0 !important;
+}
 .frontier-portfolio {
   scroll-margin-top: 86px;
 }
@@ -2260,6 +2375,10 @@
   background: transparent;
   color: inherit;
   border-color: #dddeda;
+}
+
+:where(html[data-theme='dark']) .frontier-workflow span:first-child b {
+  border-color: var(--panel-border);
 }
 .frontier-workflow span[data-active='true'] {
   color: var(--text-primary);
@@ -2344,9 +2463,19 @@
   background: #fceeea;
   color: #af4c42;
 }
+
+:where(html[data-theme='dark']) .frontier-portfolio .frontier-position-badge {
+  background: color-mix(in srgb, var(--binance-red) 16%, var(--panel-bg));
+  color: #d89d97;
+}
 .frontier-portfolio .frontier-position-badge.long {
   background: #ecf5ed;
   color: #367044;
+}
+
+:where(html[data-theme='dark']) .frontier-portfolio .frontier-position-badge.long {
+  background: color-mix(in srgb, var(--binance-green) 16%, var(--panel-bg));
+  color: #97d8a7;
 }
 .frontier-portfolio .frontier-position-badge b {
   font-size: 13px;
@@ -2390,6 +2519,10 @@
   background: var(--panel-bg);
   color: var(--text-primary);
 }
+
+:where(html[data-theme='dark']) .frontier-order-blocker {
+  border: 1px solid #6a5a39;
+}
 .frontier-order-blocker strong {
   font-size: 16px;
 }
@@ -2413,6 +2546,10 @@
   border: 1px solid #ddcfb4;
   color: var(--text-primary);
 }
+
+:where(html[data-theme='dark']) .frontier-blocker-actions button {
+  border: 1px solid #6a5939;
+}
 .frontier-blocker-actions a {
   font-size: 13px;
   padding: 8px;
@@ -2423,6 +2560,11 @@
   color: #285b3a;
   border-radius: 12px;
   margin-bottom: 18px;
+}
+
+:where(html[data-theme='dark']) .frontier-order-notice {
+  background: color-mix(in srgb, var(--binance-green) 16%, var(--panel-bg));
+  color: #97d8ae;
 }
 @media (max-width: 800px) {
   .frontier-order-blocker {
@@ -2512,6 +2654,10 @@
   border-radius: 12px;
   border-color: #dfe5dc;
 }
+
+:where(html[data-theme='dark']) .frontier-plan-deck .planning-structures article {
+  border-color: var(--panel-border);
+}
 .frontier-plan-deck .planning-structures article.selected {
   border-color: #405e43;
   box-shadow: 0 0 0 1px #405e43;
@@ -2556,11 +2702,20 @@
   border-top: 1px solid #e5e9e1;
   border-bottom: 1px solid #e5e9e1;
 }
+
+:where(html[data-theme='dark']) .frontier-funding-compact {
+  border-top: 1px solid var(--panel-border);
+  border-bottom: 1px solid var(--panel-border);
+}
 .frontier-funding-compact > span {
   display: flex;
   justify-content: space-between;
   font-size: 13px;
   color: #63705c;
+}
+
+:where(html[data-theme='dark']) .frontier-funding-compact > span {
+  color: #6fd3a0;
 }
 .frontier-funding-compact > span b {
   font-size: 14px;
@@ -2568,6 +2723,11 @@
   background: #e9f0e4;
   border-radius: 5px;
   padding: 1px 6px;
+}
+
+:where(html[data-theme='dark']) .frontier-funding-compact > span b {
+  color: #6fd3a0;
+  background: color-mix(in srgb, var(--binance-green) 16%, var(--panel-bg));
 }
 .frontier-funding-compact > strong {
   display: block;
@@ -2608,6 +2768,10 @@
   font-size: 14px;
   color: #35563c;
   border-bottom: 1px solid var(--line);
+}
+
+:where(html[data-theme='dark']) .frontier-plans-link {
+  color: #6fd3a0;
 }
 .frontier-plans-link span {
   font-weight: 600;
@@ -2680,6 +2844,10 @@
   border-radius: 10px;
   margin: 16px 0;
 }
+
+:where(html[data-theme='dark']) .frontier-account-check {
+  border: 1px solid var(--panel-border);
+}
 .frontier-ai-options {
   border-top: 1px solid var(--line);
   padding-top: 18px;
@@ -2694,14 +2862,27 @@
   border-color: #d5e5d8;
   color: #284936;
 }
+
+:where(html[data-theme='dark']) .frontier-order-blocker.is-active {
+  border-color: var(--panel-border);
+  color: #6fd3a0;
+}
 .frontier-order-blocker.is-active strong {
   color: #284936;
+}
+
+:where(html[data-theme='dark']) .frontier-order-blocker.is-active strong {
+  color: #6fd3a0;
 }
 .frontier-order-blocker small {
   display: block;
   color: #7f5d21;
   margin-top: 8px;
   font-size: 12px;
+}
+
+:where(html[data-theme='dark']) .frontier-order-blocker small {
+  color: #e2c38e;
 }
 #frontier-chart,
 #frontier-plans,
@@ -2770,6 +2951,9 @@
   color: #926a24;
 }
 
+:where(html[data-theme='dark']) .frontier-draft-stale {
+  color: #e3c38c;
+}
 /* Hyperliquid-like Trade terminal: dense strip, chart, book, compact ticket. */
 .trade-terminal {
   max-width: none;
@@ -2781,15 +2965,86 @@
   overflow: hidden;
   background: var(--background);
 }
+.trade-market-head {
+  position: relative;
+  z-index: 4;
+}
+.trade-status-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-top: 1px solid var(--line);
+  background: var(--panel-bg);
+  color: var(--text-secondary);
+  font-size: 11px;
+  flex: 0 0 28px;
+}
+.trade-status-bar b {
+  color: var(--text-primary);
+  font-weight: 650;
+}
+.trade-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c9a227;
+}
+.trade-status-dot.is-ok {
+  background: var(--binance-green);
+}
+.trade-status-dot.is-bad {
+  background: var(--binance-red);
+}
+.trade-status-right {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.trade-terminal .trade-compare-hint,
+.trade-terminal .planning-legend {
+  display: none;
+}
+.portfolio-alerts {
+  max-width: 1664px;
+  margin: 0 auto 12px;
+  display: grid;
+  gap: 6px;
+}
+.portfolio-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.portfolio-alert.is-warn {
+  background: color-mix(in srgb, #c9a227 12%, transparent);
+  border: 1px solid color-mix(in srgb, #c9a227 35%, transparent);
+}
+.portfolio-alert.is-bad {
+  background: color-mix(in srgb, var(--binance-red) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--binance-red) 35%, transparent);
+}
+.portfolio-alert a {
+  color: var(--accent);
+  font-weight: 650;
+  white-space: nowrap;
+}
 .trade-market-strip {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 6px 10px;
+  gap: 14px;
+  min-height: 48px;
+  padding: 6px 12px;
   border-bottom: 1px solid var(--line);
   background: var(--panel-bg);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
 }
 .trade-pair-trigger {
   display: inline-flex;
@@ -2842,14 +3097,10 @@
   font-size: 11px;
   color: var(--text-secondary);
 }
-.trade-strip-field select,
-.trade-symbol-form input {
+.trade-strip-field select {
   min-height: 28px !important;
   padding: 3px 8px !important;
   font-size: 12px !important;
-}
-.trade-symbol-form input {
-  width: 110px;
 }
 .trade-market-strip .planning-live,
 .trade-market-strip a {
@@ -2885,14 +3136,19 @@
 }
 .trade-terminal .frontier-connections {
   display: flex;
+  align-items: center;
   gap: 8px;
   padding: 4px 10px;
   border-bottom: 1px solid var(--line);
+  margin: 0;
 }
 .trade-terminal .frontier-connections > button {
   min-height: 28px;
-  padding: 4px 8px;
-  border-radius: 6px;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+.trade-terminal .frontier-connections > small {
+  display: none;
 }
 .trade-terminal .planning-workspace {
   display: grid;
@@ -2922,8 +3178,36 @@
   gap: 0 !important;
   border-right: 0 !important;
 }
+.trade-terminal .planning-chart-pane {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.trade-terminal .planning-chart-frame {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .trade-terminal .planning-chart {
-  height: clamp(260px, calc(100dvh - 280px), 640px);
+  height: 100%;
+  min-height: 0;
+  border: 0;
+}
+.trade-terminal .planning-chart-pane details {
+  flex: 0 0 auto;
+}
+.trade-terminal .strand-fallback-toolbar {
+  padding: 4px 8px !important;
+  gap: 4px !important;
+}
+.trade-terminal .strand-fallback-toolbar button {
+  min-height: 26px !important;
+  height: 26px !important;
+  padding: 0 8px !important;
+  font-size: 11px !important;
+  border-radius: 6px !important;
 }
 .trade-terminal .planning-market,
 .trade-terminal .frontier-sizing {
@@ -3047,9 +3331,8 @@
   border-radius: 0 !important;
   border-left: 0;
   border-right: 0;
-  flex: 0 0 168px;
-  max-height: 168px;
   overflow: auto;
+  background: var(--panel-bg);
 }
 .frontier-depth {
   background: var(--panel-bg);
@@ -3155,9 +3438,6 @@
 @media (max-width: 1180px) {
   .trade-terminal .planning-workspace {
     grid-template-columns: minmax(0, 1fr) 300px;
-  }
-  .trade-terminal .frontier-depth {
-    display: none;
   }
 }
 @media (max-width: 850px) {

@@ -5,6 +5,7 @@ import {
 } from '../../lib/frontierAccounts'
 import { accountLabel } from '../../lib/frontierAccounts'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { AIModel, Exchange } from '../../types'
 import { api } from '../../lib/api'
 import { planningAPI } from '../../lib/planning'
@@ -37,6 +38,7 @@ export function FrontierSetup({
   onRefresh,
   onComplete,
   language = 'en',
+  connectionsTarget,
 }: {
   models: AIModel[]
   modelID: string
@@ -53,6 +55,7 @@ export function FrontierSetup({
   ) => Promise<void>
   onComplete?: (step: 'ai' | 'exchange') => void
   language?: Language
+  connectionsTarget?: HTMLDivElement | null
 }) {
   const [choice, setChoice] = useState(venue)
   const [check, setCheck] = useState<AccountCheck | null>(null)
@@ -190,9 +193,7 @@ export function FrontierSetup({
     onComplete?.(step)
     onOpen(null)
   }
-  return (
-    <>
-      {loaded && (
+  const connections = (
         <section
           className="frontier-connections"
           aria-label={copy(language, '你的连接', 'Your connections', 'Koneksi Anda')}
@@ -270,15 +271,28 @@ export function FrontierSetup({
             )}
           </small>
         </section>
-      )}
+  )
+
+  return (
+    <>
+      {loaded &&
+        (connectionsTarget === undefined
+          ? connections
+          : connectionsTarget
+            ? createPortal(connections, connectionsTarget)
+            : null)}
       {open && (
-        <div className="frontier-setup-backdrop">
+        <div
+          className="frontier-setup-backdrop"
+          onClick={() => onOpen(null)}
+        >
           <section
             ref={dialog}
             className="frontier-setup-dialog"
             role="dialog"
             aria-modal="true"
             aria-labelledby="frontier-setup-title"
+            onClick={(event) => event.stopPropagation()}
           >
             <header>
               <div>

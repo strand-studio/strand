@@ -3,7 +3,7 @@ import { buildResourcesConfigurePath, ROUTES } from '../../router/paths'
 import type { LaunchCheck, LaunchPreflightResult, SetupTarget } from './types'
 
 export interface LaunchPreflightRequest {
-  ai_model_id: string
+  ai_model_id?: string
   exchange_id: string
   strategy_id?: string
 }

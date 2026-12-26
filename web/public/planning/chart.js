@@ -17,6 +17,25 @@
     volume: Number(c.volume),
   });
   const ticker = (v, s) => v.toUpperCase() + ":" + s;
+  function chartTheme() {
+    const dark = document.documentElement.getAttribute("data-theme") === "dark";
+    return {
+      name: dark ? "dark" : "light",
+      background: dark ? "#171d27" : "#FFFFFF",
+      grid: dark ? "rgba(232,237,245,0.08)" : "#eef0eb",
+      text: dark ? "#93a0b5" : "#7a8275",
+    };
+  }
+  function chartOverrides() {
+    const theme = chartTheme();
+    return {
+      "paneProperties.backgroundType": "solid",
+      "paneProperties.background": theme.background,
+      "paneProperties.vertGridProperties.color": theme.grid,
+      "paneProperties.horzGridProperties.color": theme.grid,
+      "scalesProperties.textColor": theme.text,
+    };
+  }
   function instrument(name) {
     const at=name.indexOf(":"), venue=name.slice(0,at), symbol=name.slice(at+1);
     if (
@@ -74,9 +93,9 @@
         library_path: "/charting_library/",
         symbol: ticker(venue, symbol),
         interval: this.resolution,
-        locale: "en",
+        locale: ({ "zh-CN": "zh", fr: "fr", ko: "ko", es: "es", id: "id" })[document.documentElement.lang] || "en",
         timezone: "Etc/UTC",
-        theme: "light",
+        theme: chartTheme().name,
         autosize: true,
         datafeed: this.datafeed,
         enabled_features: ["iframe_loading_same_origin"],
@@ -91,11 +110,7 @@
           "save_chart_properties_to_local_storage",
         ],
         overrides: {
-          "paneProperties.backgroundType": "solid",
-          "paneProperties.background": "#FFFFFF",
-          "paneProperties.vertGridProperties.color": "#eef0eb",
-          "paneProperties.horzGridProperties.color": "#eef0eb",
-          "scalesProperties.textColor": "#7a8275",
+          ...chartOverrides(),
           "mainSeriesProperties.candleStyle.upColor": "#2E8B57",
           "mainSeriesProperties.candleStyle.downColor": "#D6433A",
           "mainSeriesProperties.candleStyle.borderUpColor": "#2E8B57",
@@ -104,7 +119,7 @@
           "mainSeriesProperties.candleStyle.wickDownColor": "#D6433A",
         },
         loading_screen: {
-          backgroundColor: "#FFFFFF",
+          backgroundColor: chartTheme().background,
           foregroundColor: "#2E8B57",
         },
         auto_save_delay: 1,
@@ -113,6 +128,28 @@
         clearTimeout(this.readyTimer);
         if (this.disposed) return;
         this.chart = this.widget.activeChart();
+        const applyTheme = async () => {
+          if (this.disposed || !this.widget) return;
+          const theme = chartTheme();
+          try {
+            if (this.appliedTheme !== theme.name && this.widget.changeTheme) {
+              this.appliedTheme = theme.name;
+              await this.widget.changeTheme(theme.name);
+            }
+            if (!this.disposed) this.widget.applyOverrides?.(chartOverrides());
+          } catch {
+            // The chart may have been disposed while changing themes.
+          }
+        };
+        this.appliedTheme = chartTheme().name;
+        this.themeObserver = new MutationObserver(() => {
+          if (chartTheme().name !== this.appliedTheme) void applyTheme();
+        });
+        this.themeObserver.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ["data-theme"],
+        });
+        void applyTheme();
         this.chart.onIntervalChanged().subscribe(null, (r) => {
           if (resolutions[r]) {
             const changed = this.resolution !== r;
@@ -132,6 +169,7 @@
           const raw = localStorage.getItem(this.layoutKey());
           if (raw && raw.length < 2e6) await this.widget.load(JSON.parse(raw));
           this.restoreAutoScale();
+          this.widget.applyOverrides?.(chartOverrides());
         } catch {
           this.onError("Could not restore the saved chart layout. Save the current layout again.");
         }
@@ -195,6 +233,40 @@
     }
     async json(path) {
       const response = await fetch(path, { credentials: "same-origin" });
+      if (
+        response.status === 401 &&
+        path.startsWith("/api/planning/candles?") &&
+        !localStorage.getItem("auth_token")
+      ) {
+        const q = new URLSearchParams(path.split("?")[1]);
+        const publicQuery = new URLSearchParams({
+          exchange: q.get("venue") || "hyperliquid",
+          symbol: q.get("symbol") || "",
+          interval: q.get("interval") || "1h",
+          limit: q.get("limit") || "300",
+        });
+        const fallback = await fetch("/api/klines?" + publicQuery.toString(), {
+          credentials: "same-origin",
+        });
+        const rows = await fallback.json();
+        if (!fallback.ok) throw new Error(rows.error || "Market data request failed");
+        const to = Number(q.get("to") || 0);
+        return {
+          venue: q.get("venue"),
+          symbol: q.get("symbol"),
+          interval: q.get("interval"),
+          candles: (Array.isArray(rows) ? rows : [])
+            .map((c) => ({
+              time: c.openTime > 1e12 ? Math.floor(c.openTime / 1000) : c.openTime,
+              open: c.open,
+              high: c.high,
+              low: c.low,
+              close: c.close,
+              volume: c.volume,
+            }))
+            .filter((c) => !to || c.time < to),
+        };
+      }
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Market data request failed");
       return data;
@@ -853,6 +925,7 @@
     }
     dispose() {
       this.disposed = true;
+      this.themeObserver?.disconnect();
       clearInterval(this.ageTimer);
       clearTimeout(this.readyTimer);
       clearTimeout(this.comparisonViewportTimer);

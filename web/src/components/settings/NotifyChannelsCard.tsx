@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Bell, CheckCircle2, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Language } from '../../i18n/translations'
+import { t } from '../../i18n/translations'
 import {
   clearNotifyChannel,
   getNotifyChannel,
@@ -9,6 +10,7 @@ import {
   type NotifyChannelConfig,
   type NotifyChannelType,
 } from '../../lib/api/notifyChannels'
+import { SettingEditRow } from './SettingEditRow'
 
 const CHANNELS: {
   type: NotifyChannelType
@@ -37,6 +39,7 @@ export function NotifyChannelsCard({ language }: { language: Language }) {
     slack: '',
   })
   const [busy, setBusy] = useState<NotifyChannelType | null>(null)
+  const [editing, setEditing] = useState<NotifyChannelType | null>(null)
 
   const loadAll = async () => {
     const results = await Promise.allSettled(
@@ -55,6 +58,11 @@ export function NotifyChannelsCard({ language }: { language: Language }) {
     void loadAll()
   }, [])
 
+  const closeEditor = (type: NotifyChannelType) => {
+    setEditing(null)
+    setWebhooks((prev) => ({ ...prev, [type]: '' }))
+  }
+
   const handleSave = async (type: NotifyChannelType) => {
     const url = webhooks[type].trim()
     if (!url) {
@@ -66,6 +74,7 @@ export function NotifyChannelsCard({ language }: { language: Language }) {
       await saveNotifyChannel(type, { webhook_url: url })
       setWebhooks((prev) => ({ ...prev, [type]: '' }))
       await loadAll()
+      setEditing(null)
       toast.success(
         isZh
           ? `${type === 'discord' ? 'Discord' : 'Slack'} 告警通道已保存`
@@ -89,6 +98,7 @@ export function NotifyChannelsCard({ language }: { language: Language }) {
     try {
       await clearNotifyChannel(type)
       await loadAll()
+      setEditing(null)
       toast.success(
         isZh
           ? `${type === 'discord' ? 'Discord' : 'Slack'} 告警通道已清除`
@@ -125,38 +135,39 @@ export function NotifyChannelsCard({ language }: { language: Language }) {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="space-y-3">
         {CHANNELS.map((ch) => {
           const cfg = configs[ch.type]
           const isConfigured = Boolean(cfg?.configured)
           const isSaving = busy === ch.type
+          const open = editing === ch.type
           return (
-            <div
+            <SettingEditRow
               key={ch.type}
-              className="rounded-xl border border-strand-border/40 bg-strand-bg-deeper/60 p-3.5 space-y-2.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-strand-text">
-                  {ch.label}
-                </span>
-                {isConfigured ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-500">
+              title={ch.label}
+              value={
+                isConfigured
+                  ? cfg?.webhook_masked || t('settingsConfigured', language)
+                  : t('settingsNotSet', language)
+              }
+              hint={
+                isConfigured ? (
+                  <span className="inline-flex items-center gap-1 text-emerald-500">
                     <CheckCircle2 size={12} />
-                    {isZh ? '已配置' : 'Configured'}
+                    {t('settingsConfigured', language)}
                   </span>
-                ) : (
-                  <span className="rounded-full bg-strand-border/30 px-2 py-0.5 text-[11px] text-strand-text-muted">
-                    {isZh ? '未配置' : 'Not set'}
-                  </span>
-                )}
-              </div>
-
-              {isConfigured && cfg?.webhook_masked && (
-                <div className="truncate font-mono text-[11px] text-strand-text-muted">
-                  {cfg.webhook_masked}
-                </div>
-              )}
-
+                ) : undefined
+              }
+              actionLabel={
+                isConfigured
+                  ? t('settingsChange', language)
+                  : t('settingsConfigure', language)
+              }
+              cancelLabel={t('cancel', language)}
+              open={open}
+              onOpen={() => setEditing(ch.type)}
+              onClose={() => closeEditor(ch.type)}
+            >
               <input
                 type="url"
                 value={webhooks[ch.type]}
@@ -195,7 +206,7 @@ export function NotifyChannelsCard({ language }: { language: Language }) {
                   </button>
                 )}
               </div>
-            </div>
+            </SettingEditRow>
           )
         })}
       </div>

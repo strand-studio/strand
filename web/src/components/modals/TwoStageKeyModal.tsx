@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDismissable } from '../../hooks/useDismissable'
 import { createPortal } from 'react-dom'
 import { t, type Language } from '../../i18n/translations'
 import { toast } from 'sonner'
@@ -48,6 +49,7 @@ export function TwoStageKeyModal({
   contextLabel,
 }: TwoStageKeyModalProps) {
   const [stage, setStage] = useState<1 | 2>(1)
+  useDismissable(isOpen, onCancel)
   const [part1, setPart1] = useState('')
   const [part2, setPart2] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -178,8 +180,14 @@ export function TwoStageKeyModal({
     if (!isOpen) return null
 
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80">
-        <div className="bg-strand-bg-lighter p-8 rounded-xl max-w-lg w-full mx-4 border border-strand-border">
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80"
+        onClick={onCancel}
+      >
+        <div
+          className="bg-strand-bg-lighter p-8 rounded-xl max-w-lg w-full mx-4 border border-strand-border"
+          onClick={(event) => event.stopPropagation()}
+        >
           <div className="text-center mb-6">
             <h2 className="text-xl font-bold text-strand-text mb-2">
               🔐 {t('twoStageKey.title', language)}

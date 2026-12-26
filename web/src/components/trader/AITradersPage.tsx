@@ -33,7 +33,6 @@ import {
 } from 'lucide-react'
 import './ConfigPage.css'
 import { confirmToast } from '../../lib/notify'
-import { PageSearch } from '../common/PageSearch'
 import { toast } from 'sonner'
 import {
   describeLaunchFailures,
@@ -184,16 +183,10 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
     }
   }
 
-  const [pageQuery, setPageQuery] = useState('')
   const traders = allTraders?.filter((tr) => {
     const ex = allExchanges?.find((e) => e.id === tr.exchange_id)
     if (!ex) return !isTestnet
-    if (!exchangeOnNetwork(ex, isTestnet)) return false
-    const q = pageQuery.trim().toLowerCase()
-    if (!q) return true
-    return `${tr.trader_name} ${tr.trader_id} ${ex.name || ''} ${ex.exchange_type || ''}`
-      .toLowerCase()
-      .includes(q)
+    return exchangeOnNetwork(ex, isTestnet)
   })
 
   useEffect(() => {
@@ -551,11 +544,6 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
           <p>{t('pageAutopilotDesc', language)}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <PageSearch
-            value={pageQuery}
-            onChange={setPageQuery}
-            language={language}
-          />
           <button
             className="config-primary"
             onClick={() => navigate(ROUTES.portfolio)}

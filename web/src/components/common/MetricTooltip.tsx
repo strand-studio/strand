@@ -202,6 +202,23 @@ export function MetricTooltip({
 
   const metric = METRIC_DEFINITIONS[metricKey]
 
+  useEffect(() => {
+    if (!show) return
+    const close = (event: MouseEvent) => {
+      if (buttonRef.current?.contains(event.target as Node)) return
+      setShow(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShow(false)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [show])
+
   const calculatePosition = useCallback(() => {
     if (!buttonRef.current) return
 

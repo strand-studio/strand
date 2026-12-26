@@ -18,9 +18,8 @@
           document.documentElement.classList.toggle('dark', dark)
           document.documentElement.style.colorScheme = theme
           var lang = localStorage.getItem('language')
-          if (lang === 'zh' || lang === 'en' || lang === 'id') {
-            document.documentElement.lang =
-              lang === 'zh' ? 'zh-CN' : lang === 'id' ? 'id' : 'en'
+          if (['en', 'fr', 'zh', 'ko', 'es', 'id'].indexOf(lang) !== -1) {
+            document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang
           }
         } catch (e) {}
       })()

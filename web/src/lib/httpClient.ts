@@ -120,6 +120,10 @@ export class HttpClient {
 
     // Handle 401 Unauthorized
     if (status === 401) {
+      const sentAuth = error.config?.headers?.Authorization
+      if (!sentAuth && !localStorage.getItem('auth_token')) {
+        throw new Error('Sign in to continue')
+      }
       if (HttpClient.isHandling401) {
         throw new Error('Session expired')
       }

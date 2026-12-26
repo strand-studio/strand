@@ -1,5 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import { planningAPI } from '../../lib/planning'
+import { isGuest } from '../../lib/guest'
+import { GuestSignIn } from '../auth/GuestSignIn'
 import { formatRequestError } from '../../lib/requestErrors'
 
 export interface PluginManifest {
@@ -48,7 +50,7 @@ export const PlanningDataPanel = memo(function PlanningDataPanel({
     }
   }, [exchangeID, symbol, windowDays])
   useEffect(() => {
-    if (!opened) return
+    if (!opened || isGuest()) return
     let alive = true
     planningAPI<PluginManifest[]>('data-plugins')
       .then((rows) => {
@@ -105,7 +107,12 @@ export const PlanningDataPanel = memo(function PlanningDataPanel({
       onToggle={(e) => setOpened(e.currentTarget.open)}
     >
       <summary>Data plugins · Funding and open interest</summary>
-      {opened && (
+      {opened && isGuest() && (
+        <p>
+          <GuestSignIn />
+        </p>
+      )}
+      {opened && !isGuest() && (
         <>
           <p>
             Enable a source to make it available to the planning assistant.
@@ -126,6 +133,9 @@ export const PlanningDataPanel = memo(function PlanningDataPanel({
               <option value="30d">Last 30 days</option>
             </select>
           </label>
+          {items.length === 0 && !error ? (
+            <p role="status">No data plugins are available for this market yet.</p>
+          ) : null}
           <div className="planning-plugin-switches">
             {items.map((item) => (
               <div key={item.id}>

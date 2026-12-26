@@ -86,34 +86,21 @@ export function PortfolioAlerts({
     })
   }
 
-  if (alerts.length === 0) {
-    return (
-      <div className="mx-4 mt-3 rounded-xl border border-strand-border/40 bg-strand-bg-lighter px-4 py-3 text-xs text-strand-text-muted">
-        {zh ? '告警中心：当前没有爆仓、API 或停机告警。' : 'Alerts: no liquidation, API, or downtime alerts right now.'}
-      </div>
-    )
-  }
+  if (alerts.length === 0) return null
 
   return (
-    <section className="mx-4 mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3">
-      <h2 className="text-xs font-semibold text-strand-text">
-        {zh ? '告警中心' : 'Alert center'}
-      </h2>
-      <ul className="mt-2 space-y-1.5">
-        {alerts.map((alert) => (
-          <li key={alert.id} className="text-xs leading-5 text-strand-text">
-            {alert.text}
-            {alert.href ? (
-              <>
-                {' '}
-                <Link to={alert.href} className="text-strand-gold underline">
-                  {zh ? '去修复' : 'Fix'}
-                </Link>
-              </>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+    <section className="portfolio-alerts" role="status">
+      {alerts.map((alert) => (
+        <div
+          key={alert.id}
+          className={`portfolio-alert ${alert.level === 'bad' ? 'is-bad' : 'is-warn'}`}
+        >
+          <span>{alert.text}</span>
+          {alert.href ? (
+            <Link to={alert.href}>{zh ? '去修复' : 'Fix'}</Link>
+          ) : null}
+        </div>
+      ))}
     </section>
   )
 }

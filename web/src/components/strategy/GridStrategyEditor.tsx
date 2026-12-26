@@ -88,9 +88,9 @@ export function GridStrategyEditor({
       <p className="text-sm leading-6 text-strand-text-muted">
         {text(
           language,
-          '网格策略按价格区间挂单，运行时不调用 AI。启动仍走 Autopilot，因此需要已配置的模型和交易所账户。',
-          'A grid strategy places orders across a price range and does not call the AI while running. Launch still goes through Autopilot, so a configured model and exchange account are required.',
-          'Strategi grid memasang order pada rentang harga dan tidak memanggil AI saat berjalan. Peluncuran tetap melalui Autopilot, jadi model dan akun bursa harus sudah dikonfigurasi.'
+          '网格策略按价格区间挂单，运行时不调用 AI。启动仍走 Autopilot，只需已配置的交易所账户，模拟盘即可。',
+          'A grid strategy places orders across a price range and does not call the AI while running. Launch still goes through Autopilot and only needs a configured exchange account, including paper.',
+          'Strategi grid memasang order pada rentang harga dan tidak memanggil AI saat berjalan. Peluncuran tetap melalui Autopilot dan hanya membutuhkan akun bursa, termasuk akun simulasi.'
         )}
       </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -155,6 +155,7 @@ export function GridStrategyEditor({
       </label>
 
       {value.use_atr_bounds ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label={text(language, 'ATR 倍数', 'ATR multiplier', 'Pengali ATR')}>
           <input
             className={inputClass}
@@ -167,6 +168,7 @@ export function GridStrategyEditor({
             }
           />
         </Field>
+        </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={text(language, '下沿价格', 'Lower price', 'Harga bawah')}>

@@ -5,11 +5,20 @@
 # Build only the API:
 #   docker build -t strand-api -f Dockerfile .
 
-FROM golang:1.27-bookworm AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-bookworm AS build
+ARG BUILDARCH
+ARG TARGETARCH
 WORKDIR /src
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends gcc libc6-dev libsqlite3-dev \
+  && if [ "$BUILDARCH" != "$TARGETARCH" ]; then \
+       case "$TARGETARCH" in \
+         amd64) apt-get install -y --no-install-recommends gcc-x86-64-linux-gnu libc6-dev-amd64-cross ;; \
+         arm64) apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross ;; \
+         *) echo "Unsupported cross-compilation target: $TARGETARCH" >&2; exit 1 ;; \
+       esac; \
+     fi \
   && rm -rf /var/lib/apt/lists/*
 
 COPY go.mod go.sum ./
@@ -20,10 +29,17 @@ COPY internal/ ./internal/
 COPY pkg/ ./pkg/
 
 ARG VERSION=0.1.0
-RUN CGO_ENABLED=1 GOOS=linux go build \
-  -ldflags "-s -w -X main.version=${VERSION}" \
-  -o /out/strand \
-  ./cmd/strand
+RUN cc=gcc; \
+  if [ "$BUILDARCH" != "$TARGETARCH" ]; then \
+    case "$TARGETARCH" in \
+      amd64) cc=x86_64-linux-gnu-gcc ;; \
+      arm64) cc=aarch64-linux-gnu-gcc ;; \
+    esac; \
+  fi; \
+  CC="$cc" CGO_ENABLED=1 GOOS=linux GOARCH="$TARGETARCH" go build \
+    -ldflags "-s -w -X main.version=${VERSION}" \
+    -o /out/strand \
+    ./cmd/strand
 
 FROM debian:bookworm-slim
 RUN apt-get update \

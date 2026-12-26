@@ -310,7 +310,7 @@ export function ChartTabs({
                             value={searchFilter}
                             onChange={(e) => setSearchFilter(e.target.value)}
                             placeholder="Search symbol..."
-                            className="flex-1 bg-transparent text-[11px] text-strand-text placeholder-strand-text-muted focus:outline-hidden font-mono"
+                            className="chart-symbol-search min-w-0 flex-1 bg-transparent text-[11px] text-strand-text placeholder-strand-text-muted focus:outline-hidden font-mono"
                             autoFocus
                           />
                         </div>

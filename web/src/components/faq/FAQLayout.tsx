@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { HelpCircle } from 'lucide-react'
 import { DeepVoidBackground } from '../common/DeepVoidBackground'
-import { FAQSearchBar } from './FAQSearchBar'
 import { PageSearch } from '../common/PageSearch'
 import { FAQSidebar } from './FAQSidebar'
 import { FAQContent } from './FAQContent'
@@ -23,14 +22,15 @@ export function FAQLayout() {
     const filtered: FAQCategory[] = []
     faqCategories.forEach((category) => {
       const matchingItems = category.items.filter((item) =>
-        faqItemSearchText(item).includes(term)
+        faqItemSearchText(item).includes(term) ||
+        faqItemSearchText(item, language).includes(term)
       )
       if (matchingItems.length > 0) {
         filtered.push({ ...category, items: matchingItems })
       }
     })
     return filtered
-  }, [searchTerm])
+  }, [searchTerm, language])
 
   const totalItems = useMemo(
     () =>
@@ -71,14 +71,8 @@ export function FAQLayout() {
                 value={searchTerm}
                 onChange={setSearchTerm}
                 language={language}
-                placeholder={t('pageSearchPlaceholder', language)}
+                placeholder={t('helpSearchPlaceholder', language)}
               />
-              <div className="sr-only">
-                <FAQSearchBar
-                  searchTerm={searchTerm}
-                  onSearchChange={setSearchTerm}
-                />
-              </div>
             </div>
           </div>
         </div>

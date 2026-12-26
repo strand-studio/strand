@@ -1,3 +1,4 @@
+import { localeFor } from '../../i18n/languages'
 import { useState } from 'react'
 import {
   LineChart,
@@ -87,9 +88,9 @@ export function EquityChart({ traderId, embedded = false }: EquityChartProps) {
             border: '1px solid rgba(214, 67, 58, 0.2)',
           }}
         >
-          <AlertTriangle className="w-6 h-6" style={{ color: '#D6433A' }} />
+          <AlertTriangle className="w-6 h-6" style={{ color: 'var(--ui-negative, #D6433A)' }} />
           <div>
-            <div className="font-semibold" style={{ color: '#D6433A' }}>
+            <div className="font-semibold" style={{ color: 'var(--ui-negative, #D6433A)' }}>
               {t('loadingError', language)}
             </div>
             <div className="text-sm" style={{ color: 'var(--text-tertiary)' }}>
@@ -141,7 +142,7 @@ export function EquityChart({ traderId, embedded = false }: EquityChartProps) {
     : 0
   const spansDays = lastTs - firstTs > 20 * 60 * 60 * 1000
   const timeLocale =
-    language === 'zh' ? 'zh-CN' : language === 'id' ? 'id-ID' : 'en-US'
+    localeFor(language)
 
   // Compute the initial balance (prefer the configured value from account, fall back to deriving from history)
   const initialBalance =
@@ -240,7 +241,7 @@ export function EquityChart({ traderId, embedded = false }: EquityChartProps) {
               className="text-2xl sm:text-3xl font-bold mono"
               style={{ color: 'var(--text-primary)' }}
             >
-              {account?.total_equity.toFixed(2) || '0.00'}
+              {(account?.total_equity ?? 0).toFixed(2)}
               <span
                 className="text-base sm:text-lg ml-1"
                 style={{ color: 'var(--text-tertiary)' }}

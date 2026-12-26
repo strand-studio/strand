@@ -40,29 +40,18 @@ import { useAuth } from '../contexts/AuthContext'
 import { TradingPlanningPage } from '../pages/TradingPlanningPage'
 import { AIChatPage } from '../pages/AIChatPage'
 import { LoginPage } from '../components/auth/LoginPage'
+import { GuestSignIn } from '../components/auth/GuestSignIn'
 import { RegisterPage } from '../components/auth/RegisterPage'
 import { ResetPasswordPage } from '../components/auth/ResetPasswordPage'
 import { FAQPage } from '../pages/FAQPage'
 import { MarketsRedirect } from './MarketsRedirect'
 import { SettingsPage } from '../pages/SettingsPage'
 import { CompetitionPage } from '../components/trader/CompetitionPage'
-import { TraderLaunchGuestPage } from '../components/trader/TraderLaunchGuestPage'
 import StrategyStudioPage from '../pages/StrategyStudioPage'
 import {
   getUserMode,
   hasCompletedBeginnerOnboarding,
 } from '../lib/onboarding'
-
-function LoginRedirect({ returnTo }: { returnTo: string }) {
-  useEffect(() => {
-    try {
-      sessionStorage.setItem('returnUrl', returnTo)
-    } catch {
-      /* ignore */
-    }
-  }, [returnTo])
-  return <Navigate to={ROUTES.login} replace />
-}
 
 function getTraderSlug(trader: TraderInfo) {
   const idPrefix = trader.trader_id.slice(0, 4)
@@ -147,6 +136,13 @@ function AppChrome({
   const { language, setLanguage } = useLanguage()
   const { user, token, logout } = useAuth()
   const isLoggedIn = Boolean(user && token)
+  const guestBanner =
+    !isLoggedIn &&
+    (currentPage === 'trader' ||
+      currentPage === 'traders' ||
+      currentPage === 'strategy') ? (
+      <GuestSignIn banner />
+    ) : null
 
   const content = animateContent ? (
     <AnimatePresence mode="wait">
@@ -176,9 +172,15 @@ function AppChrome({
       />
 
       {wrapInMain ? (
-        <main className="min-h-screen pt-[var(--strand-header-height,48px)]">{content}</main>
+        <main className="min-h-screen pt-[var(--strand-header-height,48px)]">
+          {guestBanner}
+          {content}
+        </main>
       ) : (
-        <div className="pt-[var(--strand-header-height,48px)]">{content}</div>
+        <div className="pt-[var(--strand-header-height,48px)]">
+          {guestBanner}
+          {content}
+        </div>
       )}
 
       {showFooter ? <SiteFooter language={language} /> : null}
@@ -211,6 +213,7 @@ function TradersRoute({
       extraContent={showBeginnerOnboarding ? <BeginnerOnboardingPage /> : null}
     >
       <AITradersPage
+        key={user && token ? user.id : 'guest'}
         onTraderSelect={(traderId) => {
           const trader = traders?.find((item) => item.trader_id === traderId)
           navigate(
@@ -431,7 +434,7 @@ function DashboardRoute() {
 export function AppRoutes() {
   const { user, token, isLoading } = useAuth()
   const { config: systemConfig, loading: configLoading } = useSystemConfig()
-  const { pathname, search } = useLocation()
+  const { pathname } = useLocation()
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
   }, [pathname])
@@ -476,17 +479,13 @@ export function AppRoutes() {
         <Route
           path={ROUTES.planning}
           element={
-            isAuthenticated ? (
-              <AppChrome
-                currentPage="planning"
-                showFooter={false}
-                wrapInMain={false}
-              >
-                <TradingPlanningPage />
-              </AppChrome>
-            ) : (
-              <LoginRedirect returnTo={`${ROUTES.planning}${search}`} />
-            )
+            <AppChrome
+              currentPage="planning"
+              showFooter={false}
+              wrapInMain={false}
+            >
+              <TradingPlanningPage key={isAuthenticated ? user!.id : 'guest'} />
+            </AppChrome>
           }
         />
 
@@ -527,35 +526,23 @@ export function AppRoutes() {
         <Route
           path={ROUTES.chat}
           element={
-            isAuthenticated ? (
-              <AppChrome currentPage="chat" showFooter={false} wrapInMain={false}>
-                <AIChatPage />
-              </AppChrome>
-            ) : (
-              <LoginRedirect returnTo={ROUTES.chat} />
-            )
+            <AppChrome currentPage="chat" showFooter={false} wrapInMain={false}>
+              <AIChatPage key={isAuthenticated ? user!.id : 'guest'} />
+            </AppChrome>
           }
         />
         <Route
           path={ROUTES.settings}
           element={
-            isAuthenticated ? (
-              <AppChrome showFooter={false}>
-                <SettingsPage />
-              </AppChrome>
-            ) : (
-              <LoginRedirect returnTo={ROUTES.settings} />
-            )
+            <AppChrome showFooter={false}>
+              <SettingsPage key={isAuthenticated ? user!.id : 'guest'} />
+            </AppChrome>
           }
         />
         <Route
           path={ROUTES.welcome}
           element={
-            isAuthenticated ? (
-              <WelcomeRoute />
-            ) : (
-              <LoginRedirect returnTo={ROUTES.welcome} />
-            )
+            <WelcomeRoute key={isAuthenticated ? user!.id : 'guest'} />
           }
         />
         <Route
@@ -569,41 +556,25 @@ export function AppRoutes() {
         <Route
           path={ROUTES.autopilot}
           element={
-            isAuthenticated ? (
-              <TradersRoute
-                showBeginnerOnboarding={shouldShowBeginnerGuide(false)}
-              />
-            ) : (
-              <AppChrome
-                currentPage="traders"
-                showFooter={false}
-                animateContent
-              >
-                <TraderLaunchGuestPage />
-              </AppChrome>
-            )
+            <TradersRoute
+              showBeginnerOnboarding={
+                isAuthenticated && shouldShowBeginnerGuide(false)
+              }
+            />
           }
         />
         <Route
           path={ROUTES.portfolio}
           element={
-            isAuthenticated ? (
-              <DashboardRoute />
-            ) : (
-              <LoginRedirect returnTo={ROUTES.portfolio} />
-            )
+            <DashboardRoute key={isAuthenticated ? user!.id : 'guest'} />
           }
         />
         <Route
           path={ROUTES.strategy}
           element={
-            isAuthenticated ? (
-              <AppChrome currentPage="strategy" animateContent>
-                <StrategyStudioPage />
-              </AppChrome>
-            ) : (
-              <LoginRedirect returnTo={ROUTES.strategy} />
-            )
+            <AppChrome currentPage="strategy" animateContent>
+              <StrategyStudioPage key={isAuthenticated ? user!.id : 'guest'} />
+            </AppChrome>
           }
         />
         <Route path="*" element={<Navigate to={ROUTES.home} replace />} />

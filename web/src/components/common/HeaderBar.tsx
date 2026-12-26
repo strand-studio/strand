@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { t, type Language } from '../../i18n/translations'
+import { LANGUAGE_OPTIONS } from '../../i18n/languages'
 import { OFFICIAL_LINKS } from '../../constants/branding'
 import { getCurrentPageForPath, ROUTES, type Page } from '../../router/paths'
 import { useTheme } from '../../contexts/ThemeContext'
@@ -21,6 +22,7 @@ import { useNetwork } from '../../contexts/NetworkContext'
 import { HyperliquidWalletConnect } from './HyperliquidWalletConnect'
 import { BrandLogo } from './BrandLogo'
 import { MarketSearch } from './MarketSearch'
+import { rememberGuestReturn } from '../../lib/guest'
 
 interface HeaderBarProps {
   isLoggedIn?: boolean
@@ -40,11 +42,6 @@ type NavTab = {
   auth: boolean
 }
 
-const LANGUAGE_OPTIONS: Array<{ value: Language; label: string }> = [
-  { value: 'en', label: 'English' },
-  { value: 'zh', label: '中文' },
-  { value: 'id', label: 'Bahasa Indonesia' },
-]
 
 export default function HeaderBar({
   isLoggedIn = false,
@@ -67,6 +64,7 @@ export default function HeaderBar({
   const userRef = useRef<HTMLDivElement>(null)
   const moreRef = useRef<HTMLDivElement>(null)
   const langRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLElement>(null)
   const resolvedPage = currentPage ?? getCurrentPageForPath(location.pathname)
 
   // Primary IA follows Hyperliquid: Trade first; market switching lives on Trade.
@@ -75,13 +73,13 @@ export default function HeaderBar({
       page: 'planning',
       path: ROUTES.planning,
       label: t('tradeNav', language),
-      auth: true,
+      auth: false,
     },
     {
       page: 'trader',
       path: ROUTES.portfolio,
       label: t('portfolioNav', language),
-      auth: true,
+      auth: false,
     },
     {
       page: 'traders',
@@ -94,7 +92,7 @@ export default function HeaderBar({
       page: 'strategy',
       path: ROUTES.strategy,
       label: t('strategyNav', language),
-      auth: true,
+      auth: false,
     },
     {
       page: 'competition',
@@ -110,7 +108,7 @@ export default function HeaderBar({
       page: 'chat',
       path: ROUTES.chat,
       label: t('chatNav', language),
-      auth: true,
+      auth: false,
     },
     {
       page: 'pricing',
@@ -136,6 +134,7 @@ export default function HeaderBar({
       if (userRef.current && !userRef.current.contains(target)) setUserOpen(false)
       if (moreRef.current && !moreRef.current.contains(target)) setMoreOpen(false)
       if (langRef.current && !langRef.current.contains(target)) setLangOpen(false)
+      if (menuRef.current && !menuRef.current.contains(target)) setMenuOpen(false)
     }
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -171,19 +170,6 @@ export default function HeaderBar({
   }, [location.pathname])
 
   const open = (tab: NavTab) => {
-    if (tab.auth && !isLoggedIn) {
-      // Soft gate: send users to login and restore the tab after auth.
-      // Avoid "ACCESS DENIED" overlays — needing an account is not an error.
-      try {
-        sessionStorage.setItem('returnUrl', tab.path)
-      } catch {
-        /* ignore quota / private mode */
-      }
-      navigate(ROUTES.login)
-      setMoreOpen(false)
-      setMenuOpen(false)
-      return
-    }
     onPageChange?.(tab.page)
     navigate(tab.path)
     setMoreOpen(false)
@@ -191,7 +177,11 @@ export default function HeaderBar({
   }
 
   return (
-    <nav className="header-bar strand-navigation" aria-label="Main navigation">
+    <nav
+      className="header-bar strand-navigation"
+      aria-label="Main navigation"
+      ref={menuRef}
+    >
       <div className="strand-navigation-inner">
         <button
           className="strand-home"
@@ -245,6 +235,19 @@ export default function HeaderBar({
                     {tab.label}
                   </button>
                 ))}
+                {!isLoggedIn && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      navigate(ROUTES.settings)
+                      setMoreOpen(false)
+                      setMenuOpen(false)
+                    }}
+                  >
+                    {t('settingsTitle', language)}
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -365,7 +368,7 @@ export default function HeaderBar({
                           setLangOpen(false)
                         }}
                       >
-                        <span>{opt.label}</span>
+                        <span translate="no">{opt.label}</span>
                         {selected && <Check size={14} />}
                       </button>
                     )
@@ -482,7 +485,17 @@ export default function HeaderBar({
             resolvedPage !== 'register' && (
               <button
                 className="strand-sign-in"
-                onClick={() => navigate(ROUTES.login)}
+                onClick={() => {
+                  if (location.pathname !== ROUTES.home) rememberGuestReturn()
+                  else {
+                    try {
+                      sessionStorage.removeItem('returnUrl')
+                    } catch {
+                      /* Storage may be unavailable. */
+                    }
+                  }
+                  navigate(ROUTES.login)
+                }}
               >
                 {t('signIn', language)}
               </button>
@@ -501,7 +514,6 @@ export default function HeaderBar({
       </div>
       <MarketSearch
         language={language}
-        isLoggedIn={isLoggedIn}
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
       />

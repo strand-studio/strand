@@ -60,6 +60,7 @@ export function IpAllowlistChecklist({
   exchangeType,
   retestLabel,
   className = '',
+  embedded = false,
 }: {
   language: Language
   serverIP?: string | null
@@ -69,6 +70,8 @@ export function IpAllowlistChecklist({
   /** Override step 3 text (e.g. "Save runs the connection test"). */
   retestLabel?: string
   className?: string
+  /** Hide the heading when the parent already names this checklist. */
+  embedded?: boolean
 }) {
   const [copied, setCopied] = useState(false)
   const [allowlisted, setAllowlisted] = useState(false)
@@ -92,13 +95,17 @@ export function IpAllowlistChecklist({
       className={`rounded-xl border border-strand-gold/25 bg-strand-gold/5 p-4 ${className}`}
       aria-label={t('settingsIpChecklistTitle', language)}
     >
-      <h4 className="text-sm font-semibold text-strand-gold">
-        {t('settingsIpChecklistTitle', language)}
-      </h4>
-      <p className="mt-1 text-xs text-strand-text-muted">
-        {t('settingsIpChecklistDesc', language)}
-      </p>
-      <ol className="mt-3 space-y-3">
+      {embedded ? null : (
+        <>
+          <h4 className="text-sm font-semibold text-strand-gold">
+            {t('settingsIpChecklistTitle', language)}
+          </h4>
+          <p className="mt-1 text-xs text-strand-text-muted">
+            {t('settingsIpChecklistDesc', language)}
+          </p>
+        </>
+      )}
+      <ol className={`${embedded ? '' : 'mt-3 '}space-y-3`}>
         <li className="flex items-start gap-2.5">
           <StepBadge index={1} state={copied ? 'done' : 'todo'} />
           <div className="min-w-0 flex-1">

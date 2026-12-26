@@ -23,7 +23,6 @@ import { DecisionDetailDrawer } from './DecisionDetailDrawer'
 import { PositionReplayModal } from './PositionReplayModal'
 import { RuntimeTuner } from './RuntimeTuner'
 import { FailureAttributionPanel } from './FailureAttributionPanel'
-import { PageSearch } from '../common/PageSearch'
 import { PortfolioAlerts } from './PortfolioAlerts'
 import { EquityChart } from '../charts/EquityChart'
 import { ChartToOrderPanel } from '../charts/ChartToOrderPanel'
@@ -199,7 +198,6 @@ export function TerminalDashboard({
   useTick(1000)
   const clock = new Date().toLocaleTimeString('en-GB', { hour12: false })
   const [closing, setClosing] = useState<string | null>(null)
-  const [pageQuery, setPageQuery] = useState('')
 
   const { data: exchangeStates, isLoading: exchangeStateLoading } = useSWR(
     exchangeId ? ['exchange-account-state', exchangeId] : null,
@@ -305,11 +303,7 @@ export function TerminalDashboard({
   const status = on ? sim!.status : propStatus
   const account = on ? sim!.account : propAccount
   const rawPositions = on ? sim!.positions : propPositions
-  const positions = (rawPositions || []).filter((p) =>
-    !pageQuery.trim()
-      ? true
-      : `${p.symbol} ${p.side}`.toLowerCase().includes(pageQuery.trim().toLowerCase())
-  )
+  const positions = rawPositions || []
   const decisions = on ? sim!.decisions : propDecisions
   const fullStats = on ? sim!.fullStats : realFullStats
   const history = on ? sim!.history : realHistory
@@ -364,9 +358,17 @@ export function TerminalDashboard({
     const dec = new Map<string, 'long' | 'short'>()
     ;(latest?.decisions ?? []).forEach((d) => {
       const b = baseLabel(d.symbol)
-      if (d.action === 'open_long' || d.action === 'close_short')
+      if (
+        d.action === 'open_long' ||
+        d.action === 'close_short' ||
+        d.action === 'place_buy_limit'
+      )
         dec.set(b, 'long')
-      else if (d.action === 'open_short' || d.action === 'close_long')
+      else if (
+        d.action === 'open_short' ||
+        d.action === 'close_long' ||
+        d.action === 'place_sell_limit'
+      )
         dec.set(b, 'short')
     })
     const held = new Map<string, 'long' | 'short'>()
@@ -493,27 +495,6 @@ export function TerminalDashboard({
       className="strand-terminal strand-dashboard"
       style={{ minHeight: '100vh', padding: 0 }}
     >
-      <div className="strand-page-search-row" style={{ padding: '8px 14px 0' }}>
-        <PageSearch
-          value={pageQuery}
-          onChange={setPageQuery}
-          language={language}
-          placeholder={
-            language === 'zh'
-              ? '搜索持仓或交易员'
-              : language === 'id'
-                ? 'Cari posisi atau trader'
-                : 'Search positions or traders'
-          }
-        />
-      </div>
-      <PortfolioAlerts
-        language={language}
-        trader={selectedTrader}
-        status={status}
-        exchangeState={exchangeState}
-        exchangeId={exchangeId}
-      />
       {/* discreet showcase toggle (Shift+D also works) */}
       <button
         type="button"
@@ -659,6 +640,13 @@ export function TerminalDashboard({
         </div>
         <span>{t('pagePortfolioBadge', language)}</span>
       </div>
+      <PortfolioAlerts
+        language={language}
+        trader={selectedTrader}
+        status={status}
+        exchangeState={exchangeState}
+        exchangeId={exchangeId}
+      />
       <div
         className="tm-box strand-dashboard-body"
         style={{ maxWidth: 1280, margin: '0 auto', border: 'none' }}

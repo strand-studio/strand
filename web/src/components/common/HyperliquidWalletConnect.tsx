@@ -1,3 +1,4 @@
+import { localeFor } from '../../i18n/languages'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Check,
@@ -83,7 +84,7 @@ function copy(text: string, label: string) {
 
 function formatAgentExpiry(validUntil: number, language: Language) {
   const dateStr = new Date(validUntil).toLocaleString(
-    language === 'zh' ? 'zh-CN' : language === 'id' ? 'id-ID' : 'en-US',
+    localeFor(language),
     {
       year: 'numeric',
       month: '2-digit',
@@ -128,6 +129,7 @@ export function HyperliquidWalletConnect({
 }: HyperliquidWalletConnectProps) {
   const inline = variant === 'inline'
   const [open, setOpen] = useState(inline)
+  const panelRef = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [state, setState] = useState<FlowState>(() =>
@@ -139,6 +141,21 @@ export function HyperliquidWalletConnect({
       : getSavedState()
   )
   const currentMainWalletRef = useRef(state.mainWallet)
+  useEffect(() => {
+    if (inline || !open) return
+    const close = (event: MouseEvent) => {
+      if (!panelRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [inline, open])
   const reconciliationGenerationRef = useRef(0)
   const agentRefreshGenerationRef = useRef(0)
   const serverProofGenerationRef = useRef(0)
@@ -1177,7 +1194,7 @@ export function HyperliquidWalletConnect({
   }
 
   return (
-    <div className={inline ? 'relative w-full' : 'relative'}>
+    <div className={inline ? 'relative w-full' : 'relative'} ref={panelRef}>
       {!inline && (
         <button
           type="button"

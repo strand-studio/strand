@@ -23,7 +23,9 @@ export function workspaceKey(account: string, venue: string, symbol: string) {
   // Scope browser presentation preferences to the signed-in user as well as market.
   let user = ''
   try {
-    user = localStorage.getItem('user_id') || ''
+    user = localStorage.getItem('auth_token')
+      ? localStorage.getItem('user_id') || ''
+      : 'guest'
   } catch {
     /* Private browsing may disable storage. */
   }

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { Search, X } from 'lucide-react'
 import { t, type Language } from '../../i18n/translations'
 import { useNetwork } from '../../contexts/NetworkContext'
-import { buildTradePath, ROUTES } from '../../router/paths'
+import { buildTradePath } from '../../router/paths'
 import type { MarketSymbol, SymbolListResponse } from '../../lib/api/data'
+import { useDismissable } from '../../hooks/useDismissable'
 
 const VENUES = [
   'hyperliquid',
@@ -19,12 +21,10 @@ type Hit = MarketSymbol & { venue: string }
 
 export function MarketSearch({
   language,
-  isLoggedIn,
   open,
   onClose,
 }: {
   language: Language
-  isLoggedIn: boolean
   open: boolean
   onClose: () => void
 }) {
@@ -35,6 +35,8 @@ export function MarketSearch({
   const [venue, setVenue] = useState<(typeof VENUES)[number]>('hyperliquid')
   const [rows, setRows] = useState<Hit[]>([])
   const [loading, setLoading] = useState(false)
+
+  useDismissable(open, onClose)
 
   useEffect(() => {
     if (!open) return
@@ -93,20 +95,11 @@ export function MarketSearch({
 
   const go = (hit: Hit) => {
     const path = buildTradePath({ venue: hit.venue, symbol: hit.symbol })
-    if (!isLoggedIn) {
-      try {
-        sessionStorage.setItem('returnUrl', path)
-      } catch {
-        /* ignore */
-      }
-      navigate(ROUTES.login)
-    } else {
-      navigate(path)
-    }
+    navigate(path)
     onClose()
   }
 
-  return (
+  return createPortal(
     <div
       className="strand-market-search-backdrop"
       role="presentation"
@@ -155,23 +148,33 @@ export function MarketSearch({
               {t('searchMarketsEmpty', language)}
             </li>
           ) : null}
-          {filtered.map((hit) => (
-            <li key={`${hit.venue}-${hit.symbol}`}>
-              <button type="button" onClick={() => go(hit)}>
-                <b>{hit.display || hit.symbol}</b>
-                <span>{hit.name}</span>
-                <small>
-                  {hit.mark_price != null
-                    ? hit.mark_price.toLocaleString(undefined, {
-                        maximumFractionDigits: 4,
-                      })
-                    : '—'}
-                </small>
-              </button>
-            </li>
-          ))}
+          {filtered.map((hit) => {
+            const title = hit.display || hit.symbol
+            const subtitle =
+              hit.name && hit.name !== title && hit.name !== hit.symbol
+                ? hit.name
+                : hit.symbol !== title
+                  ? hit.symbol
+                  : ''
+            return (
+              <li key={`${hit.venue}-${hit.symbol}`}>
+                <button type="button" onClick={() => go(hit)}>
+                  <b>{title}</b>
+                  {subtitle ? <span>{subtitle}</span> : null}
+                  <small>
+                    {hit.mark_price != null
+                      ? hit.mark_price.toLocaleString(undefined, {
+                          maximumFractionDigits: 4,
+                        })
+                      : '—'}
+                  </small>
+                </button>
+              </li>
+            )
+          })}
         </ul>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

@@ -2,8 +2,10 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import type { Plugin } from 'vite'
 
 const webRoot = dirname(fileURLToPath(import.meta.url))
 const chartJsPath = join(webRoot, 'public/planning/chart.js')
@@ -33,6 +35,31 @@ function syncLightweightChartsVendor() {
   copyFileSync(lwcSrc, lwcDest)
 }
 
+function ipv6Loopback(): Plugin {
+  return {
+    name: 'strand-ipv6-loopback',
+    configureServer(server) {
+      const extra = createServer()
+      const attach = () => {
+        const primary = server.httpServer
+        if (!primary) return
+        extra.removeAllListeners('request')
+        extra.removeAllListeners('upgrade')
+        extra.on('request', (req, res) => {
+          primary.emit('request', req, res)
+        })
+        extra.on('upgrade', (req, socket, head) => {
+          primary.emit('upgrade', req, socket, head)
+        })
+        extra.listen(server.config.server.port ?? 3000, '::1')
+      }
+      if (server.httpServer?.listening) attach()
+      else server.httpServer?.once('listening', attach)
+      server.httpServer?.once('close', () => extra.close())
+    },
+  }
+}
+
 function vendorLightweightCharts() {
   return {
     name: 'strand-vendor-lightweight-charts',
@@ -46,7 +73,7 @@ function vendorLightweightCharts() {
 }
 
 export default defineConfig({
-  plugins: [react(), vendorLightweightCharts()],
+  plugins: [react(), vendorLightweightCharts(), ipv6Loopback()],
   define: {
     __PLANNING_CHART_VERSION__: JSON.stringify(chartRevision),
     __HAS_CHARTING_LIBRARY__: JSON.stringify(hasChartingLibrary),

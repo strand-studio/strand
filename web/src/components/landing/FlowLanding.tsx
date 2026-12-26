@@ -2,28 +2,23 @@ import {
   ArrowRight,
   ArrowUpRight,
   BarChart3,
-  Bell,
-  Layers3,
+  Check,
+  FlaskConical,
   MessageSquare,
+  Settings,
   ShieldCheck,
   SlidersHorizontal,
   Terminal,
   Trophy,
   Wallet,
-  Check,
 } from 'lucide-react'
 import { Link } from 'react-router'
 import { ROUTES } from '../../router/paths'
 import { OFFICIAL_LINKS } from '../../constants/branding'
 import { BrandLogo } from '../common/BrandLogo'
+import { useAuth } from '../../contexts/AuthContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { t } from '../../i18n/translations'
-
-function copy(lang: string, zh: string, en: string, id?: string) {
-  if (lang === 'zh') return zh
-  if (lang === 'id' && id) return id
-  return en
-}
 
 const VENUES = [
   'Hyperliquid',
@@ -37,144 +32,169 @@ const VENUES = [
   'Aster',
 ] as const
 
+const ZH: Record<string, string> = {
+  "Open source · Self-hosted · AI and grid trading": "开源 · 自托管 · AI 与网格交易",
+  "Plan your trades.": "先规划交易，",
+  "Strand is a self-hosted trading terminal. Analyze markets and build trade plans with AI, create and backtest AI or grid strategies, then run them with Autopilot on a paper account, a testnet, or your exchange.": "Strand 是自托管的交易终端。你可以分析行情并与 AI 一起制定交易计划，创建和回测 AI 策略或网格策略，再通过 Autopilot 在模拟账户、测试网或交易所上运行。",
+  "Browse markets as a guest": "免登录浏览行情",
+  "Open Trade": "打开 Trade",
+  "Explore strategies": "探索策略与回测",
+  "No sign-in needed to browse": "访客可直接浏览",
+  "Paper trading and testnets": "支持模拟盘与测试网",
+  "Six languages and dark mode": "六种语言与深色模式",
+  "Trading workspace preview": "交易工作区示意图",
+  "Illustrative preview": "功能示意图",
+  "Charts · Order book · Trade plans": "图表 · 订单簿 · 交易计划",
+  "Arrange your workspace your way.": "按你的习惯安排交易工作区。",
+  "Chart": "图表",
+  "Order book": "订单簿",
+  "Trade plans": "交易计划",
+  "Account": "账户",
+  "Candles": "K 线",
+  "Depth": "深度",
+  "Review": "复核",
+  "Positions": "持仓",
+  "Illustrative price curve": "示意价格曲线",
+  "Market order": "市价单",
+  "Limit order": "限价单",
+  "Price ladder": "分批挂单",
+  "TWAP": "TWAP",
+  "Single entry": "一次入场",
+  "Set a price": "指定价格",
+  "Multiple prices": "多个价位",
+  "Over time": "分时执行",
+  "Move and resize every panel": "每个面板都可移动和调整大小",
+  "Market data sources": "行情数据来源",
+  "View perpetual markets across exchanges.": "查看多个交易所的永续合约行情。",
+  "Getting started": "开始使用",
+  "From market view to running strategy": "从查看行情到运行策略",
+  "Start by browsing. Sign in when you want to save your work, use AI, or connect an account.": "先直接浏览，需要保存内容、使用 AI 或连接账户时再登录。",
+  "Analyze and plan": "分析行情，制定计划",
+  "Open Trade to view candles and the order book. Create a plan yourself or ask AI to compare entry, stop-loss, and take-profit options.": "打开 Trade 查看 K 线和订单簿。你可以手动创建计划，也可以让 AI 生成并比较不同的入场、止损和止盈方案。",
+  "Build and test a strategy": "创建策略，先行验证",
+  "Choose an AI or grid strategy and set your risk limits. Backtest it, then try it with a paper account or a supported testnet.": "选择 AI 策略或网格策略，设置风险限制。先进行回测，再用模拟账户或受支持的测试网试运行。",
+  "Run and monitor": "启动运行，持续监控",
+  "Complete the pre-launch checks and start Autopilot. Follow positions, decisions, and risk alerts in Portfolio.": "完成启动前检查后开启 Autopilot，在 Portfolio 中跟踪持仓、决策和风险告警。",
+  "One workspace": "一个工作区",
+  "Every step of your trading workflow": "覆盖交易流程的每一步",
+  "Plan in Trade, automate with Autopilot, and review the results in Portfolio.": "在 Trade 中规划，用 Autopilot 自动运行，在 Portfolio 中复盘结果。",
+  "A customizable planning workspace": "可自定义的行情与规划工作区",
+  "View charts, order books, and watchlists across exchanges, and arrange the panels as you like. Manually create or use AI to compare market, limit, ladder, and TWAP plans. Trade is for planning and review; automated execution runs through Autopilot.": "查看多个交易所的图表、订单簿和自选市场，并自由排列面板。手动创建或使用 AI 比较市价、限价、分批和 TWAP 计划。Trade 用于规划与复核，自动执行由 Autopilot 负责。",
+  "AI and grid strategies": "AI 策略与网格策略",
+  "Create AI strategies that analyze selected markets, or grid strategies that place orders across a price range without AI. Backtest rules on historical candles or replay saved AI decisions, including fees and slippage.": "创建由 AI 分析所选市场的策略，或在价格区间内自动挂单、无需 AI 的网格策略。可使用历史 K 线回测规则，或回放已保存的 AI 决策，并计入手续费和滑点。",
+  "Automated trading within your limits": "在你的限制内自动交易",
+  "Run strategies on paper, testnet, or exchange accounts. Autopilot checks your setup before starting, and independent risk limits control leverage, daily loss, and drawdown. Safe Mode blocks new positions while keeping existing ones.": "在模拟账户、测试网或交易所账户上运行策略。Autopilot 启动前会检查配置，独立的风控规则会限制杠杆、每日亏损和回撤。安全模式会阻止开新仓并保留现有持仓。",
+  "Monitor and review every decision": "监控运行，复盘每次决策",
+  "Track equity, positions, and risk alerts in one place. Pause or resume Autopilot, inspect the details behind each decision, and replay closed trades against historical price charts.": "集中查看权益、持仓和风险告警。可暂停或恢复 Autopilot，查看每次决策的详情，并结合历史价格图表回放已平仓交易。",
+  "Ask AI about the market": "结合行情向 AI 提问",
+  "Use your own AI model to discuss markets and review account information across saved conversations. Attach a market to include its candles and technical indicators. Chat provides read-only analysis.": "使用自己的 AI 模型讨论行情、查看账户信息，并保存多个对话。附加指定市场后，对话会结合该市场的 K 线和技术指标。Chat 提供只读分析。",
+  "Connections, usage, and alerts": "统一管理连接、用量与告警",
+  "Manage AI models and exchange accounts in one place, check exchange permissions, and track AI spending. Back up your workspace and configure alerts for Telegram, Discord, Slack, and other messaging channels.": "集中管理 AI 模型和交易所账户，检查交易所权限并跟踪 AI 费用。可备份工作区，并配置 Telegram、Discord、Slack 等消息通道接收告警。",
+  "Paper trading": "模拟交易",
+  "Create a paper account with 10,000 virtual USDT and no exchange API key.": "创建拥有 10,000 虚拟 USDT 的模拟账户，无需交易所 API Key。",
+  "Compare traders who choose to share their performance.": "比较自愿公开表现的交易者。",
+  "Guides for setup, connections, strategies, and self-hosting.": "查看安装、连接、策略和自托管指南。",
+  "Free self-hosting and available plans.": "免费自托管及可用方案。",
+  "Your server, your control": "你的服务器，由你掌控",
+  "Run Strand on your own machine.": "在你自己的机器上运行 Strand。",
+  "Deploy Strand locally or with Docker Compose. API credentials are stored encrypted on your server, and your funds remain in your own exchange or wallet accounts. Bring your own AI provider key; your provider bills AI usage separately from trading margin.": "可在本地部署 Strand，或使用 Docker Compose 部署。API 凭证加密保存在你的服务器上，资金始终留在你自己的交易所或钱包账户中。使用你自己的 AI 服务商密钥，AI 费用由服务商单独计费，与交易保证金分开。",
+  "View source": "查看源码",
+  "Read the getting started guide": "阅读入门指南",
+  "How Strand works": "Strand 的使用流程",
+  "More ways to explore Strand": "更多 Strand 功能",
+  "Run your strategies.": "再运行你的策略。",
+}
+
 export default function FlowLanding() {
   const { language } = useLanguage()
+  const { user, token } = useAuth()
+  const isLoggedIn = Boolean(user && token)
+  const c = (en: string) => (language === 'zh' ? ZH[en] || en : en)
 
   const features = [
     {
       icon: BarChart3,
-      title: copy(
-        language,
-        '先看清市场',
-        'Read the board first',
-        'Baca papan dulu'
-      ),
-      body: copy(
-        language,
-        'Trade 汇总 Hyperliquid 与主流 CEX 永续，可切换市场和币对后看 K 线与计划。',
-        'Trade aggregates Hyperliquid and major CEX perps. Switch venue and pair, then review candles and plans.',
-        'Trade merangkum Hyperliquid dan CEX utama. Ganti venue dan pasangan, lalu tinjau candle dan rencana.'
-      ),
-      label: t('tradeNav', language),
-      to: ROUTES.planning,
-    },
-    {
-      icon: Layers3,
-      title: copy(
-        language,
-        '确认后再下单',
-        'Approve before you send',
-        'Setujui sebelum kirim'
-      ),
-      body: copy(
-        language,
-        'Trade 对比市价 / 限价 / Ladder / TWAP，看清入场与退出；Markets / Portfolio 可用 Chart-to-order 把思路交给 Autopilot。',
-        'Trade compares market / limit / Ladder / TWAP entries and exits side by side. Chart-to-order from Markets or Portfolio hands your bias to Autopilot.',
-        'Trade membandingkan entry dan exit market / limit / Ladder / TWAP. Chart-to-order dari Markets atau Portfolio meneruskan bias Anda ke Autopilot.'
-      ),
+      title: c("A customizable planning workspace"),
+      body: c("View charts, order books, and watchlists across exchanges, and arrange the panels as you like. Manually create or use AI to compare market, limit, ladder, and TWAP plans. Trade is for planning and review; automated execution runs through Autopilot."),
       label: t('tradeNav', language),
       to: ROUTES.planning,
     },
     {
       icon: SlidersHorizontal,
-      title: copy(
-        language,
-        '或交给自动驾驶',
-        'Or let Autopilot run',
-        'Atau biarkan Autopilot'
-      ),
-      body: copy(
-        language,
-        '添加自有 AI API Key 与交易所，Preflight 绿灯后再启动。按策略规则运行，日亏 / 回撤硬闸在模型之外。',
-        'Add your own AI API key and your venue, pass Preflight, then launch. Your strategy rules drive; daily-loss and drawdown gates sit outside the model.',
-        'Tambahkan API key AI sendiri dan bursa, lulus Preflight, lalu jalankan. Aturan strategi Anda mengarahkan; hard gate di luar model.'
-      ),
+      title: c("AI and grid strategies"),
+      body: c("Create AI strategies that analyze selected markets, or grid strategies that place orders across a price range without AI. Backtest rules on historical candles or replay saved AI decisions, including fees and slippage."),
+      label: t('strategyNav', language),
+      to: ROUTES.strategy,
+    },
+    {
+      icon: ShieldCheck,
+      title: c("Automated trading within your limits"),
+      body: c("Run strategies on paper, testnet, or exchange accounts. Autopilot checks your setup before starting, and independent risk limits control leverage, daily loss, and drawdown. Safe Mode blocks new positions while keeping existing ones."),
       label: t('autopilotNav', language),
       to: ROUTES.autopilot,
     },
     {
-      icon: Bell,
-      title: copy(
-        language,
-        '状态跟到你的 IM',
-        'Alerts meet you in chat',
-        'Peringatan di chat Anda'
-      ),
-      body: copy(
-        language,
-        'Telegram / Discord / Slack / 飞书 / 钉钉 / 微信等可收硬闸与崩溃告警；可选绑对话 Agent。交易仍在本机执行——不是聊天下单。',
-        'Telegram, Discord, Slack, Feishu, DingTalk, WeChat and more for hard-gate and crash alerts; optional conversation agents. Execution stays on your machine — not chat-to-trade.',
-        'Telegram, Discord, Slack, Feishu, DingTalk, WeChat untuk peringatan hard gate; agen percakapan opsional. Eksekusi tetap di mesin Anda.'
-      ),
-      label: t('pricingNav', language),
-      to: ROUTES.pricing,
-    },
-    {
       icon: Wallet,
-      title: copy(
-        language,
-        '仓位、费用与规则一处看清',
-        'Positions, fees, and rules',
-        'Posisi, biaya, dan aturan'
-      ),
-      body: copy(
-        language,
-        'Portfolio 看权益与决策；Strategy 管杠杆与日亏硬闸；AI 费用由你自己的服务商结算，与交易保证金分开。',
-        'Portfolio tracks equity and decisions; Strategy owns leverage and daily-loss gates. AI is billed by your own provider, apart from trading margin.',
-        'Portfolio melacak ekuitas dan keputusan; Strategy mengatur leverage dan batas rugi. Biaya AI ditagih provider Anda, terpisah dari margin.'
-      ),
+      title: c("Monitor and review every decision"),
+      body: c("Track equity, positions, and risk alerts in one place. Pause or resume Autopilot, inspect the details behind each decision, and replay closed trades against historical price charts."),
       label: t('portfolioNav', language),
       to: ROUTES.portfolio,
     },
     {
-      icon: ShieldCheck,
-      title: copy(
-        language,
-        '启动前先过 Preflight',
-        'Preflight before you go live',
-        'Preflight sebelum live'
-      ),
-      body: copy(
-        language,
-        'AI 模型 Key、交易所余额、交易授权未就绪则拒绝启动；Safe Mode 可只平仓不开新仓。',
-        'Start is refused until the AI model key, exchange balance, and trade auth are ready. Safe Mode can close-only when gates trip.',
-        'Start ditolak sampai kunci model AI, saldo, dan otorisasi siap. Safe Mode bisa close-only saat hard gate aktif.'
-      ),
-      label: t('helpNav', language),
-      to: ROUTES.help,
+      icon: MessageSquare,
+      title: c("Ask AI about the market"),
+      body: c("Use your own AI model to discuss markets and review account information across saved conversations. Attach a market to include its candles and technical indicators. Chat provides read-only analysis."),
+      label: t('chatNav', language),
+      to: ROUTES.chat,
+    },
+    {
+      icon: Settings,
+      title: c("Connections, usage, and alerts"),
+      body: c("Manage AI models and exchange accounts in one place, check exchange permissions, and track AI spending. Back up your workspace and configure alerts for Telegram, Discord, Slack, and other messaging channels."),
+      label: t('settingsTitle', language),
+      to: ROUTES.resources,
     },
   ]
 
   const steps = [
     {
-      n: '01',
-      title: copy(language, '浏览行情', 'Browse markets', 'Jelajahi pasar'),
-      body: copy(
-        language,
-        '打开 Trade，切换交易所和币对。',
-        'Open Trade, switch venues and pairs.',
-        'Buka Trade, ganti venue dan pasangan.'
-      ),
+      title: c("Analyze and plan"),
+      body: c("Open Trade to view candles and the order book. Create a plan yourself or ask AI to compare entry, stop-loss, and take-profit options."),
     },
     {
-      n: '02',
-      title: copy(language, '选路径', 'Choose a path', 'Pilih jalur'),
-      body: copy(
-        language,
-        'Trade 规划复核，Autopilot 按策略规则自动执行。',
-        'Plan and review in Trade; Autopilot executes on your strategy rules.',
-        'Rencanakan dan tinjau di Trade; Autopilot mengeksekusi sesuai aturan strategi.'
-      ),
+      title: c("Build and test a strategy"),
+      body: c("Choose an AI or grid strategy and set your risk limits. Backtest it, then try it with a paper account or a supported testnet."),
     },
     {
-      n: '03',
-      title: copy(language, '守住风控与触达', 'Keep gates & reach', 'Jaga gate & jangkauan'),
-      body: copy(
-        language,
-        '设硬闸、盯 Portfolio，把告警绑到日常 IM；密钥始终在本机。',
-        'Set hard gates, watch Portfolio, bind alerts to the apps you already use — keys stay on your machine.',
-        'Atur hard gate, pantau Portfolio, ikat peringatan ke IM Anda — kunci tetap lokal.'
-      ),
+      title: c("Run and monitor"),
+      body: c("Complete the pre-launch checks and start Autopilot. Follow positions, decisions, and risk alerts in Portfolio."),
+    },
+  ]
+
+  const paths = [
+    {
+      icon: FlaskConical,
+      to: ROUTES.resources,
+      title: c("Paper trading"),
+      body: c("Create a paper account with 10,000 virtual USDT and no exchange API key."),
+    },
+    {
+      icon: Trophy,
+      to: ROUTES.leaderboard,
+      title: t('leaderboardNav', language),
+      body: c("Compare traders who choose to share their performance."),
+    },
+    {
+      icon: Terminal,
+      to: ROUTES.help,
+      title: t('helpNav', language),
+      body: c("Guides for setup, connections, strategies, and self-hosting."),
+    },
+    {
+      icon: Wallet,
+      to: ROUTES.pricing,
+      title: t('pricingNav', language),
+      body: c("Free self-hosting and available plans."),
     },
   ]
 
@@ -187,119 +207,62 @@ export default function FlowLanding() {
           </p>
           <span className="flow-eyebrow">
             <span />
-            {copy(
-              language,
-              '开源 · 自托管 · 非托管资金',
-              'Open source · Self-hosted · Non-custodial',
-              'Open source · Self-hosted · Non-kustodi'
-            )}
+            {c("Open source · Self-hosted · AI and grid trading")}
           </span>
           <h1>
-            {copy(
-              language,
-              '会交易的智能，',
-              'Intelligence that can trade.',
-              'Kecerdasan yang bisa trading.'
-            )}
+            {c("Plan your trades.")}
             <br />
-            <em>
-              {copy(
-                language,
-                '控制权在你手里。',
-                'Control that stays yours.',
-                'Kendali tetap milik Anda.'
-              )}
-            </em>
+            <em>{c("Run your strategies.")}</em>
           </h1>
           <p>
-            {copy(
-              language,
-              'Strand 是跑在你机器上的 AI 交易终端：Autopilot 按策略规则与行情信号由 AI 决策并下单，Trade 让你并排对比交易计划；硬风控在模型之外，告警可跟到 Telegram / 飞书 / 钉钉等——密钥与资金不离开本机。',
-              'Strand is the AI trading terminal on your machine: Autopilot lets AI trade within your strategy rules and market signals, Trade lets you compare plans side by side. Hard gates sit outside the model; alerts can meet you in Telegram, Feishu, DingTalk and more — keys and funds never leave your server.',
-              'Strand adalah terminal trading AI di mesin Anda: Autopilot membiarkan AI trading sesuai aturan strategi dan sinyal pasar, Trade membandingkan rencana berdampingan. Hard gate di luar model; peringatan bisa ke Telegram/Feishu — kunci tidak meninggalkan server Anda.'
-            )}
+            {c("Strand is a self-hosted trading terminal. Analyze markets and build trade plans with AI, create and backtest AI or grid strategies, then run them with Autopilot on a paper account, a testnet, or your exchange.")}
           </p>
           <div className="flow-hero-actions">
             <Link to={ROUTES.planning} className="flow-primary">
-              {copy(language, '打开 Trade', 'Open Trade', 'Buka Trade')}{' '}
+              {isLoggedIn ? c("Open Trade") : c("Browse markets as a guest")}{' '}
               <ArrowRight size={18} />
             </Link>
-            <Link to={ROUTES.pricing}>
-              {copy(language, '查看定价', 'See pricing', 'Lihat harga')}{' '}
-              <ArrowUpRight size={16} />
+            <Link to={ROUTES.strategy}>
+              {c("Explore strategies")} <ArrowUpRight size={16} />
             </Link>
           </div>
           <div className="flow-hero-trust">
-            <span>
-              <Check size={14} />{' '}
-              {copy(language, '本机运行', 'Runs on your machine', 'Berjalan di mesin Anda')}
-            </span>
-            <span>
-              <Check size={14} />{' '}
-              {copy(
-                language,
-                'AI 费与保证金分离',
-                'AI fees ≠ trading margin',
-                'Biaya AI ≠ margin trading'
-              )}
-            </span>
-            <span>
-              <Check size={14} />{' '}
-              {copy(
-                language,
-                '告警跟到 IM',
-                'Alerts in your IM',
-                'Peringatan di IM'
-              )}
-            </span>
+            {[
+              c("No sign-in needed to browse"),
+              c("Paper trading and testnets"),
+              c("Six languages and dark mode"),
+            ].map((item) => (
+              <span key={item}>
+                <Check size={14} /> {item}
+              </span>
+            ))}
           </div>
         </div>
 
         <div
           className="flow-product-preview"
-          aria-label={copy(
-            language,
-            '控制台工作区示意',
-            'Console workspace preview',
-            'Pratinjau ruang kerja konsol'
-          )}
+          aria-label={c("Trading workspace preview")}
         >
           <div className="flow-preview-header">
             <BrandLogo />
             <span>{t('tradeNav', language)}</span>
-            <small>
-              {copy(language, '工作区预览', 'Workspace preview', 'Pratinjau')}
-            </small>
+            <small>{c("Illustrative preview")}</small>
           </div>
           <div className="flow-preview-content">
             <div className="flow-preview-market">
-              <span>
-                {copy(
-                  language,
-                  '多所永续 · 策略规则 · 硬风控',
-                  'Multi-venue perps · strategy rules · hard gates',
-                  'Perp multi-venue · aturan strategi · hard gate'
-                )}
-              </span>
-              <b>
-                {copy(
-                  language,
-                  '从行情到执行，状态跟到 IM。',
-                  'From board to execution — status follows you.',
-                  'Dari papan ke eksekusi — status mengikuti Anda.'
-                )}
-              </b>
+              <span>{c("Charts · Order book · Trade plans")}</span>
+              <b>{c("Arrange your workspace your way.")}</b>
             </div>
             <div className="flow-preview-board" aria-hidden>
               {[
-                ['BTC', '+1.24%', '↑'],
-                ['ETH', '-0.62%', '↓'],
-                ['SOL', '+2.18%', '↑'],
-                ['XRP', '+0.41%', '↑'],
-              ].map(([sym, chg, dir]) => (
-                <div key={sym} data-dir={dir === '↑' ? 'up' : 'down'}>
-                  <strong>{sym}</strong>
-                  <span>{chg}</span>
+                [c("Chart"), c("Candles")],
+                [c("Order book"), c("Depth")],
+                [c("Trade plans"), c("Review")],
+                [c("Account"), c("Positions")],
+              ].map(([title, detail]) => (
+                <div key={title}>
+                  <strong>{title}</strong>
+                  <span>{detail}</span>
                 </div>
               ))}
             </div>
@@ -307,12 +270,7 @@ export default function FlowLanding() {
               className="flow-preview-chart"
               viewBox="0 0 600 180"
               role="img"
-              aria-label={copy(
-                language,
-                '示意价格曲线',
-                'Illustrative price curve',
-                'Kurva harga ilustratif'
-              )}
+              aria-label={c("Illustrative price curve")}
             >
               <defs>
                 <linearGradient
@@ -343,84 +301,50 @@ export default function FlowLanding() {
             </svg>
             <div className="flow-preview-plans">
               {[
-                {
-                  title: t('tradeNav', language),
-                  tip: copy(language, '对比计划', 'Compare plans', 'Bandingkan'),
-                },
-                {
-                  title: t('autopilotNav', language),
-                  tip: copy(language, '策略驱动', 'Rule-driven', 'Ikuti aturan'),
-                },
-                {
-                  title: copy(language, '消息通道', 'Messaging', 'Pesan'),
-                  tip: copy(language, '告警跟到 IM', 'IM alerts', 'Peringatan IM'),
-                },
-                {
-                  title: t('leaderboardNav', language),
-                  tip: copy(language, '公开排名', 'Public ranks', 'Peringkat'),
-                },
-              ].map((item, i) => (
-                <div key={item.title} data-selected={i === 0}>
+                [c("Market order"), c("Single entry")],
+                [c("Limit order"), c("Set a price")],
+                [c("Price ladder"), c("Multiple prices")],
+                [c("TWAP"), c("Over time")],
+              ].map(([title, tip], i) => (
+                <div key={title} data-selected={i === 1}>
                   <span>0{i + 1}</span>
-                  <strong>{item.title}</strong>
-                  <small>{item.tip}</small>
+                  <strong>{title}</strong>
+                  <small>{tip}</small>
                 </div>
               ))}
             </div>
             <div className="flow-preview-bottom">
               <span>
-                <Check size={14} />{' '}
-                {copy(language, '密钥留在本机', 'Keys stay local', 'Kunci tetap lokal')}
+                <Check size={14} /> {c("Move and resize every panel")}
               </span>
-              <Link to={ROUTES.autopilot}>
-                {copy(language, '设置 Autopilot', 'Set up Autopilot', 'Siapkan Autopilot')}{' '}
-                <ArrowUpRight size={14} />
+              <Link to={ROUTES.planning}>
+                {c("Open Trade")} <ArrowUpRight size={14} />
               </Link>
             </div>
           </div>
         </div>
       </section>
 
-      <section
-        className="flow-exchanges"
-        aria-label={copy(
-          language,
-          '支持的交易场所',
-          'Supported trading venues',
-          'Venue trading yang didukung'
-        )}
-      >
-        <span>
-          {copy(
-            language,
-            '你的市场，连上即可。',
-            'Your markets. Connected.',
-            'Pasar Anda. Terhubung.'
-          )}
-        </span>
+      <section className="flow-exchanges" aria-label={c("Market data sources")}>
+        <span>{c("View perpetual markets across exchanges.")}</span>
         {VENUES.map((name) => (
-          <b key={name}>{name}</b>
+          <b key={name} translate="no">
+            {name}
+          </b>
         ))}
       </section>
 
-      <section className="flow-steps" aria-label="How Strand works">
+      <section className="flow-steps" aria-label={c("How Strand works")}>
         <div className="flow-section-heading">
-          <span className="flow-eyebrow">
-            {copy(language, '怎么用', 'How it works', 'Cara kerja')}
-          </span>
-          <h2>{copy(language, '三步上手', 'Three steps', 'Tiga langkah')}</h2>
+          <span className="flow-eyebrow">{c("Getting started")}</span>
+          <h2>{c("From market view to running strategy")}</h2>
           <p>
-            {copy(
-              language,
-              '从公开行情开始，再选人工交易或自动驾驶，并把告警绑到 IM。',
-              'Start from the public board, pick Trade or Autopilot, then bind alerts to your IM.',
-              'Mulai dari papan publik, pilih Trade atau Autopilot, lalu ikat peringatan ke IM.'
-            )}
+            {c("Start by browsing. Sign in when you want to save your work, use AI, or connect an account.")}
           </p>
         </div>
-        {steps.map((step) => (
-          <article key={step.n} className="flow-step">
-            <span>{step.n}</span>
+        {steps.map((step, i) => (
+          <article key={step.title} className="flow-step">
+            <span>0{i + 1}</span>
             <h3>{step.title}</h3>
             <p>{step.body}</p>
           </article>
@@ -429,21 +353,10 @@ export default function FlowLanding() {
 
       <section className="flow-features">
         <div className="flow-section-heading">
-          <span className="flow-eyebrow">
-            {copy(language, '一个控制台', 'One console', 'Satu konsol')}
-          </span>
-          <h2>
-            {copy(language, '少切换。', 'Less switching.', 'Lebih sedikit berpindah.')}
-            <br />
-            {copy(language, '多一点清楚。', 'More clarity.', 'Lebih jelas.')}
-          </h2>
+          <span className="flow-eyebrow">{c("One workspace")}</span>
+          <h2>{c("Every step of your trading workflow")}</h2>
           <p>
-            {copy(
-              language,
-              '行情、计划、自动驾驶、风控与消息触达在同一套导航里——按意图选入口即可。',
-              'Markets, plans, Autopilot, risk and messaging live in one nav — pick the door that matches your intent.',
-              'Markets, rencana, Autopilot, risiko, dan pesan dalam satu navigasi.'
-            )}
+            {c("Plan in Trade, automate with Autopilot, and review the results in Portfolio.")}
           </p>
         </div>
         {features.map((item) => (
@@ -459,92 +372,30 @@ export default function FlowLanding() {
         ))}
       </section>
 
-      <section className="flow-paths" aria-label="Quick paths">
-        <Link to={ROUTES.pricing} className="flow-path">
-          <Wallet size={18} />
-          <div>
-            <strong>{t('pricingNav', language)}</strong>
-            <span>
-              {copy(
-                language,
-                '开源免费 · Cloud / Pro / 团队分档',
-                'Free self-host · Cloud / Pro / Team tiers',
-                'Self-host gratis · Cloud / Pro / Tim'
-              )}
-            </span>
-          </div>
-          <ArrowUpRight size={16} />
-        </Link>
-        <Link to={ROUTES.leaderboard} className="flow-path">
-          <Trophy size={18} />
-          <div>
-            <strong>{t('leaderboardNav', language)}</strong>
-            <span>
-              {copy(
-                language,
-                '公开浏览 opt-in 排名',
-                'Browse opt-in rankings',
-                'Lihat peringkat opt-in'
-              )}
-            </span>
-          </div>
-          <ArrowUpRight size={16} />
-        </Link>
-        <Link to={ROUTES.chat} className="flow-path">
-          <MessageSquare size={18} />
-          <div>
-            <strong>{t('chatNav', language)}</strong>
-            <span>
-              {copy(
-                language,
-                '只读问行情（需登录，不下单）',
-                'Read-only market Q&A (sign-in, no orders)',
-                'Tanya pasar baca-saja (perlu masuk, tanpa order)'
-              )}
-            </span>
-          </div>
-          <ArrowUpRight size={16} />
-        </Link>
-        <Link to={ROUTES.help} className="flow-path">
-          <Terminal size={18} />
-          <div>
-            <strong>{t('helpNav', language)}</strong>
-            <span>
-              {copy(
-                language,
-                '钱包、启动与自托管清单',
-                'Wallets, launch & self-host checklist',
-                'Dompet, peluncuran & checklist host'
-              )}
-            </span>
-          </div>
-          <ArrowUpRight size={16} />
-        </Link>
+      <section
+        className="flow-paths"
+        aria-label={c("More ways to explore Strand")}
+      >
+        {paths.map((item) => (
+          <Link key={item.to} to={item.to} className="flow-path">
+            <item.icon size={18} />
+            <div>
+              <strong>{item.title}</strong>
+              <span>{item.body}</span>
+            </div>
+            <ArrowUpRight size={16} />
+          </Link>
+        ))}
       </section>
 
       <section className="flow-local">
         <div>
           <span className="flow-eyebrow">
-            <Terminal size={14} />{' '}
-            {copy(
-              language,
-              '为本地运行而建',
-              'Built to run locally',
-              'Dirancang untuk lokal'
-            )}
+            <Terminal size={14} /> {c("Your server, your control")}
           </span>
-          <h2>
-            {copy(language, '你的工作区。', 'Your workspace.', 'Ruang kerja Anda.')}
-            <br />
-            {copy(language, '按你的规则。', 'On your terms.', 'Dengan aturan Anda.')}
-          </h2>
+          <h2>{c("Run Strand on your own machine.")}</h2>
           <p>
-            {copy(
-              language,
-              '在本机跑 Go API 与 Web 控制台，连接你的账户与消息通道，再选 Trade 或 Autopilot——密钥不离开你的服务器。不想自己运维？看 Pricing 的 Cloud / 团队档。',
-              'Run the Go API and web console on your machine, connect accounts and messaging, then choose Trade or Autopilot — keys never leave your server. Prefer not to operate it yourself? See Cloud and Team on Pricing.',
-              'Jalankan Go API dan konsol web di mesin Anda, hubungkan akun dan pesan, lalu pilih Trade atau Autopilot. Tidak ingin mengelola sendiri? Lihat Cloud dan Tim di Pricing.'
-            )}
+            {c("Deploy Strand locally or with Docker Compose. API credentials are stored encrypted on your server, and your funds remain in your own exchange or wallet accounts. Bring your own AI provider key; your provider bills AI usage separately from trading margin.")}
           </p>
         </div>
         <div className="flow-local-actions">
@@ -554,13 +405,11 @@ export default function FlowLanding() {
               target="_blank"
               rel="noopener noreferrer"
             >
-              {copy(language, '查看源码', 'View source', 'Lihat sumber')}{' '}
-              <ArrowUpRight size={18} />
+              {c("View source")} <ArrowUpRight size={18} />
             </a>
           ) : null}
-          <Link to={ROUTES.pricing}>
-            {copy(language, '对比方案', 'Compare plans', 'Bandingkan paket')}{' '}
-            <ArrowUpRight size={18} />
+          <Link to={ROUTES.help}>
+            {c("Read the getting started guide")} <ArrowUpRight size={18} />
           </Link>
         </div>
       </section>

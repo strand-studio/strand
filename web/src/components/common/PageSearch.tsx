@@ -21,7 +21,7 @@ export function PageSearch({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder || t('pageSearchPlaceholder', language)}
-        aria-label={t('pageSearchAria', language)}
+        aria-label={placeholder || t('pageSearchAria', language)}
       />
     </label>
   )

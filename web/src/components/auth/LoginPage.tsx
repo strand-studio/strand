@@ -1,3 +1,4 @@
+import { AuthPreferences } from './AuthPreferences'
 import { BrandLogo } from '../common/BrandLogo'
 import React, { useState, useEffect } from 'react'
 import { Eye, EyeOff, Loader2, ArrowRight } from 'lucide-react'
@@ -72,6 +73,7 @@ export function LoginPage() {
         {/* ───────── RIGHT: form panel ───────── */}
         <section className="flex items-center justify-center p-6 sm:p-12 relative">
           <div className="w-full max-w-sm">
+            <AuthPreferences />
             {/* Mobile brand */}
             <div className="lg:hidden flex flex-col items-center gap-3 mb-10">
               <Link

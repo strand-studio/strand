@@ -1,3 +1,5 @@
+import { currentLanguage } from '../../i18n/runtime'
+import { localeFor } from '../../i18n/languages'
 import { useEffect, useRef, useState } from 'react'
 import {
   createChart,
@@ -531,7 +533,7 @@ export function AdvancedChart({
       localization: {
         timeFormatter: (time: number) => {
           const date = new Date(time * 1000)
-          return date.toLocaleString('zh-CN', {
+          return date.toLocaleString(localeFor(currentLanguage()), {
             month: '2-digit',
             day: '2-digit',
             hour: '2-digit',
@@ -1348,7 +1350,7 @@ export function AdvancedChart({
               }}
             >
               {new Date((tooltipData.time as number) * 1000).toLocaleString(
-                language === 'zh' ? 'zh-CN' : 'en-US',
+                localeFor(language),
                 {
                   month: 'short',
                   day: 'numeric',

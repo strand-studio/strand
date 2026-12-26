@@ -196,15 +196,44 @@ func (s *AIChargeStore) GetSummaryDetailed(period string) (
 	byModel map[string]ChargeBucket,
 	byProvider map[string]ChargeBucket,
 ) {
+	return s.getSummaryDetailed(period, nil)
+}
+
+// GetSummaryDetailedForTraders scopes spend to the given trader IDs.
+// An empty trader list returns zeros so one account cannot see another user's usage.
+func (s *AIChargeStore) GetSummaryDetailedForTraders(period string, traderIDs []string) (
+	total float64,
+	count int64,
+	byModel map[string]ChargeBucket,
+	byProvider map[string]ChargeBucket,
+) {
+	if len(traderIDs) == 0 {
+		return 0, 0, map[string]ChargeBucket{}, map[string]ChargeBucket{}
+	}
+	return s.getSummaryDetailed(period, traderIDs)
+}
+
+func (s *AIChargeStore) getSummaryDetailed(period string, traderIDs []string) (
+	total float64,
+	count int64,
+	byModel map[string]ChargeBucket,
+	byProvider map[string]ChargeBucket,
+) {
 	byModel = make(map[string]ChargeBucket)
 	byProvider = make(map[string]ChargeBucket)
 
-	query := s.db.Model(&AICharge{})
-	query = applyPeriodFilter(query, period)
+	scope := func(query *gorm.DB) *gorm.DB {
+		query = applyPeriodFilter(query, period)
+		if traderIDs != nil {
+			query = query.Where("trader_id IN ?", traderIDs)
+		}
+		return query
+	}
+
+	query := scope(s.db.Model(&AICharge{}))
 	query.Count(&count)
 
-	query2 := s.db.Model(&AICharge{}).Select("COALESCE(SUM(cost_usd), 0)")
-	query2 = applyPeriodFilter(query2, period)
+	query2 := scope(s.db.Model(&AICharge{}).Select("COALESCE(SUM(cost_usd), 0)"))
 	query2.Scan(&total)
 
 	type keyedCost struct {
@@ -213,10 +242,9 @@ func (s *AIChargeStore) GetSummaryDetailed(period string) (
 		Calls int64   `gorm:"column:calls"`
 	}
 	var modelRows []keyedCost
-	qModel := s.db.Model(&AICharge{}).
+	qModel := scope(s.db.Model(&AICharge{}).
 		Select("model as key, SUM(cost_usd) as total, COUNT(*) as calls").
-		Group("model")
-	qModel = applyPeriodFilter(qModel, period)
+		Group("model"))
 	qModel.Find(&modelRows)
 	for _, r := range modelRows {
 		key := strings.TrimSpace(r.Key)
@@ -227,10 +255,9 @@ func (s *AIChargeStore) GetSummaryDetailed(period string) (
 	}
 
 	var providerRows []keyedCost
-	qProv := s.db.Model(&AICharge{}).
+	qProv := scope(s.db.Model(&AICharge{}).
 		Select("provider as key, SUM(cost_usd) as total, COUNT(*) as calls").
-		Group("provider")
-	qProv = applyPeriodFilter(qProv, period)
+		Group("provider"))
 	qProv.Find(&providerRows)
 	for _, r := range providerRows {
 		key := strings.TrimSpace(r.Key)

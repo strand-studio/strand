@@ -113,7 +113,7 @@ export interface CreateExchangeRequest {
 
 export interface CreateTraderRequest {
   name: string
-  ai_model_id: string
+  ai_model_id?: string
   exchange_id: string
   strategy_id?: string // Strategy ID (new version, uses saved strategy config)
   scan_interval_minutes?: number

@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useAuth } from '../contexts/AuthContext'
+import { GuestSignIn } from '../components/auth/GuestSignIn'
+import { requireGuestLogin } from '../lib/guest'
 import useSWR from 'swr'
 import { api } from '../lib/api'
 import {
@@ -23,7 +26,6 @@ import {
   ROUTES,
 } from '../router/paths'
 import { pickPreferredModel, selectableResources } from '../lib/preferredModel'
-import { PageSearch } from '../components/common/PageSearch'
 import { isBYOKModel } from '../lib/launch/resolve'
 import './AIChatPage.css'
 
@@ -105,6 +107,9 @@ function shortTime(iso?: string): string {
 
 export function AIChatPage() {
   const { language } = useLanguage()
+  const { user, token } = useAuth()
+  const guest = !user || !token
+  const navigate = useNavigate()
   const prompts = [
     t('aiChatPrompt1', language),
     t('aiChatPrompt2', language),
@@ -120,7 +125,7 @@ export function AIChatPage() {
   const [testResult, setTestResult] = useState('')
   const [showTest, setShowTest] = useState(false)
   const [sessionId, setSessionId] = useState(
-    () => localStorage.getItem(LAST_SESSION_KEY) || ''
+    () => (guest ? '' : localStorage.getItem(LAST_SESSION_KEY) || '')
   )
   /** Bumps to force-reload when clicking the already-active session. */
   const [sessionLoadToken, setSessionLoadToken] = useState(0)
@@ -141,11 +146,12 @@ export function AIChatPage() {
   const suppressSessionLoad = useRef<string | null>(null)
 
   const { data: models, mutate: mutateModels } = useSWR(
-    'ai-chat-models',
+    guest ? null : 'ai-chat-models',
     () => api.getModelConfigs()
   )
 
   async function refreshSessions(q = sessionQuery) {
+    if (guest) return
     try {
       const rows = await api.listChatSessions(q)
       setSessions(rows)
@@ -198,6 +204,7 @@ export function AIChatPage() {
   }, [sessionId])
 
   useEffect(() => {
+    if (guest) return
     if (!sessionId) {
       // Cancel a restore still in flight (e.g. a deep link cleared the session
       // right after mount) so it cannot overwrite the fresh context.
@@ -264,7 +271,7 @@ export function AIChatPage() {
         /* stale / missing session */
       }
     })()
-  }, [sessionId, sessionLoadToken])
+  }, [sessionId, sessionLoadToken, guest])
   const enabledModels = useMemo(
     () =>
       selectableResources(
@@ -283,10 +290,11 @@ export function AIChatPage() {
   }, [enabledModels, modelId])
 
   useEffect(() => {
+    if (guest) return
     listChatTools()
       .then(setTools)
       .catch(() => setTools([]))
-  }, [])
+  }, [guest])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -315,6 +323,10 @@ export function AIChatPage() {
   async function send(text: string) {
     const content = text.trim()
     if (!content || sending) return
+    if (guest) {
+      requireGuestLogin(navigate)
+      return
+    }
     if (!hasModel) {
       setBubbles((prev) => [
         ...prev,
@@ -505,6 +517,10 @@ export function AIChatPage() {
   }
 
   async function runToolTest(name: string) {
+    if (guest) {
+      requireGuestLogin(navigate)
+      return
+    }
     setShowTest(true)
     setTestResult(t('aiChatTesting', language))
     try {
@@ -542,7 +558,7 @@ export function AIChatPage() {
     setMarketContext(null)
     setShowTest(false)
     setTestResult('')
-    localStorage.removeItem(LAST_SESSION_KEY)
+    if (!guest) localStorage.removeItem(LAST_SESSION_KEY)
   }
 
   function stopStreaming() {
@@ -604,12 +620,6 @@ export function AIChatPage() {
           <div className="ai-chat-intro">
             <h1 className="ai-chat-brand">{t('aiChatTitle', language)}</h1>
             <p>{t('aiChatIntro', language)}</p>
-            <PageSearch
-              value={sessionQuery}
-              onChange={setSessionQuery}
-              language={language}
-              placeholder={t('aiChatSearchPlaceholder', language)}
-            />
           </div>
 
           <section className="ai-chat-section">
@@ -757,7 +767,11 @@ export function AIChatPage() {
             <div className="ai-chat-section-label">
               {t('aiChatModelLabel', language)}
             </div>
-            {!hasModel ? (
+            {guest ? (
+              <div className="ai-chat-bind-card">
+                <GuestSignIn />
+              </div>
+            ) : !hasModel ? (
               <div className="ai-chat-bind-card">
                 <p>{t('aiChatModelNeeded', language)}</p>
                 <ol>
@@ -828,7 +842,11 @@ export function AIChatPage() {
               aria-label="AI model"
             >
               {enabledModels.length === 0 ? (
-                <option value="">{t('aiChatEnableModelFirst', language)}</option>
+                <option value="">
+                  {guest
+                    ? t('signIn', language)
+                    : t('aiChatEnableModelFirst', language)}
+                </option>
               ) : (
                 enabledModels.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -905,7 +923,7 @@ export function AIChatPage() {
                 const empty =
                   !b.content && sending && b.role === 'assistant' ? '…' : ''
                 return (
-                  <div key={`m-${i}`} className={`ai-chat-bubble ${b.role}`}>
+                  <div key={`m-${i}`} className={`ai-chat-bubble ${b.role}`} translate="no">
                     {b.role === 'assistant' && b.content ? (
                       <ChatMarkdown content={b.content} />
                     ) : (

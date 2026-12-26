@@ -79,6 +79,13 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 	web.GET("/top-traders", concrete.consoleCompetition)
 	web.GET("/competition/rules", concrete.consoleCompetitionRulesGet)
 
+	// Read-only public market data and default strategy configuration for guests.
+	web.GET("/planning/markets", concrete.consolePlanningMarkets)
+	web.GET("/planning/instrument", concrete.consolePlanningInstrument)
+	web.GET("/planning/candles", concrete.consolePlanningCandles)
+	web.GET("/planning/feed", concrete.consolePlanningFeed)
+	web.GET("/strategies/default-config", concrete.consoleStrategyDefaultConfig)
+
 	authed := web.Group("")
 	authed.Use(requireUserAuth(cfg.API.Token))
 	{
@@ -102,6 +109,7 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 		authed.PUT("/traders/:id/prompt", concrete.consoleTraderPrompt)
 		authed.GET("/traders/:id/config", concrete.consoleTraderConfig)
 		authed.GET("/traders/:id/public-config", concrete.consoleTraderConfig)
+		authed.GET("/traders/:id/grid-risk", concrete.consoleTraderGridRisk)
 
 		// runtime / dashboard
 		authed.GET("/status", concrete.consoleTraderStatus)
@@ -133,7 +141,6 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 		authed.GET("/strategies", concrete.consoleStrategies)
 		authed.POST("/strategies", concrete.consoleStrategyCreate)
 		authed.GET("/strategies/active", concrete.consoleStrategyActive)
-		authed.GET("/strategies/default-config", concrete.consoleStrategyDefaultConfig)
 		authed.GET("/strategies/:id", concrete.consoleStrategyGet)
 		authed.PUT("/strategies/:id", concrete.consoleStrategyUpdate)
 		authed.DELETE("/strategies/:id", concrete.consoleStrategyDelete)
@@ -198,7 +205,6 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 		authed.GET("/planning/conversations", concrete.consolePlanningConversations)
 		authed.GET("/planning/preferences", concrete.consolePlanningPreferencesGet)
 		authed.PUT("/planning/preferences", concrete.consolePlanningPreferencesPut)
-		authed.GET("/planning/markets", concrete.consolePlanningMarkets)
 		authed.GET("/planning/ai500", concrete.consolePlanningAI500)
 		authed.GET("/planning/account", concrete.consolePlanningAccount)
 		authed.POST("/planning/compile", concrete.consolePlanningCompile)
@@ -214,9 +220,6 @@ func Handler(svc API, cfg settings.Settings) http.Handler {
 		authed.GET("/planning/data-plugins", concrete.consolePlanningDataPlugins)
 		authed.POST("/planning/data-plugins", concrete.consolePlanningDataPlugins)
 		authed.GET("/planning/plugin-data", concrete.consolePlanningPluginData)
-		authed.GET("/planning/instrument", concrete.consolePlanningInstrument)
-		authed.GET("/planning/candles", concrete.consolePlanningCandles)
-		authed.GET("/planning/feed", concrete.consolePlanningFeed)
 		authed.GET("/open-orders", concrete.consoleOpenOrders)
 
 		// Hyperliquid agent wallet / connect

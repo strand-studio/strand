@@ -2,6 +2,7 @@ import type { TraderConfigData } from '../../types'
 import { t } from '../../i18n/translations'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { PunkAvatar, getTraderAvatar } from '../common/PunkAvatar'
+import { useDismissable } from '../../hooks/useDismissable'
 
 // Extract the name part after the last underscore
 function getShortName(fullName: string): string {
@@ -21,6 +22,7 @@ export function TraderConfigViewModal({
   traderData,
 }: TraderConfigViewModalProps) {
   const { language } = useLanguage()
+  useDismissable(Boolean(isOpen && traderData), onClose)
   if (!isOpen || !traderData) return null
 
   const InfoRow = ({
@@ -43,7 +45,10 @@ export function TraderConfigViewModal({
   )
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-xs">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-xs"
+      onClick={onClose}
+    >
       <div
         className="bg-strand-bg-lighter border border-strand-gold/20 rounded-xl shadow-2xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
@@ -76,8 +81,8 @@ export function TraderConfigViewModal({
               className="px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1"
               style={
                 traderData.is_running
-                  ? { background: 'rgba(46, 139, 87, 0.1)', color: '#2E8B57' }
-                  : { background: 'rgba(214, 67, 58, 0.1)', color: '#D6433A' }
+                  ? { background: 'rgba(46, 139, 87, 0.1)', color: 'var(--ui-positive, #2E8B57)' }
+                  : { background: 'rgba(214, 67, 58, 0.1)', color: 'var(--ui-negative, #D6433A)' }
               }
             >
               <span>{traderData.is_running ? '●' : '○'}</span>

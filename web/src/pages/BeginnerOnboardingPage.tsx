@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, Brain, CheckCircle2, KeyRound, Shield, X } from 'lucide-react'
 import { useLanguage } from '../contexts/LanguageContext'
 import { api } from '../lib/api'
+import { isGuest } from '../lib/guest'
 import type { AIModel, Exchange } from '../types'
 import { markBeginnerOnboardingCompleted } from '../lib/onboarding'
 import { exchangeHasKey, pickTradingModel } from '../lib/launch/resolve'
 import { buildResourcesConfigurePath, ROUTES } from '../router/paths'
 import { AI_PROVIDER_CONFIG } from '../components/trader/model-constants'
 import { useNavigate } from 'react-router'
+import { useDismissable } from '../hooks/useDismissable'
 
 function copy(language: string, zh: string, en: string, id: string) {
   if (language === 'zh') return zh
@@ -20,10 +22,11 @@ export function BeginnerOnboardingPage() {
   const navigate = useNavigate()
   const [model, setModel] = useState<AIModel | null>(null)
   const [exchange, setExchange] = useState<Exchange | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !isGuest())
 
   useEffect(() => {
     let cancelled = false
+    if (isGuest()) return
     Promise.all([api.getModelConfigs(), api.getExchangeConfigs()])
       .then(([models, exchanges]) => {
         if (cancelled) return
@@ -52,6 +55,7 @@ export function BeginnerOnboardingPage() {
     markBeginnerOnboardingCompleted()
     navigate(ROUTES.autopilot)
   }
+  useDismissable(true, finish)
 
   const openModel = (provider?: string) => {
     navigate(buildResourcesConfigurePath({ kind: 'model', type: provider }))
@@ -66,7 +70,10 @@ export function BeginnerOnboardingPage() {
 
   return (
     <div className="fixed inset-0 z-80">
-      <div className="absolute inset-0 bg-strand-text/58 backdrop-blur-[2px]" />
+      <div
+        className="onboarding-backdrop absolute inset-0 bg-strand-text/58 backdrop-blur-[2px]"
+        onClick={finish}
+      />
       <div className="relative flex min-h-screen items-center justify-center px-4 py-10 sm:px-6">
         <button
           type="button"

@@ -9,6 +9,7 @@ import {
   HistogramSeries,
 } from 'lightweight-charts'
 import type { Kline } from '../../lib/api/data'
+import { cssVar, observeChartTheme } from '../../lib/themeColors'
 
 export type ChartMode = 'candle' | 'area'
 
@@ -140,7 +141,13 @@ export function MarketDetailChart({
       if (ref.current) chart.applyOptions({ width: ref.current.clientWidth })
     }
     window.addEventListener('resize', onResize)
+    const stopTheme = observeChartTheme(() => {
+      chart.applyOptions({
+        layout: { textColor: cssVar('--text-secondary', '#637087') },
+      })
+    })
     return () => {
+      stopTheme()
       window.removeEventListener('resize', onResize)
       chart.remove()
       chartRef.current = null

@@ -15,13 +15,13 @@ const ACTION_CONFIG: Record<
   { color: string; bg: string; icon: string; label: string }
 > = {
   open_long: {
-    color: '#2E8B57',
+    color: 'var(--ui-positive, #2E8B57)',
     bg: 'rgba(46, 139, 87, 0.15)',
     icon: '📈',
     label: 'LONG',
   },
   open_short: {
-    color: '#D6433A',
+    color: 'var(--ui-negative, #D6433A)',
     bg: 'rgba(214, 67, 58, 0.15)',
     icon: '📉',
     label: 'SHORT',
@@ -49,6 +49,48 @@ const ACTION_CONFIG: Record<
     bg: 'rgba(138, 132, 120, 0.15)',
     icon: '⏳',
     label: 'WAIT',
+  },
+  place_buy_limit: {
+    color: 'var(--ui-positive, #2E8B57)',
+    bg: 'rgba(46, 139, 87, 0.15)',
+    icon: '📈',
+    label: 'BUY LIMIT',
+  },
+  place_sell_limit: {
+    color: 'var(--ui-negative, #D6433A)',
+    bg: 'rgba(214, 67, 58, 0.15)',
+    icon: '📉',
+    label: 'SELL LIMIT',
+  },
+  cancel_order: {
+    color: 'var(--strand-gold)',
+    bg: 'rgba(41,91,232, 0.15)',
+    icon: '✕',
+    label: 'CANCEL',
+  },
+  cancel_all_orders: {
+    color: 'var(--strand-gold)',
+    bg: 'rgba(41,91,232, 0.15)',
+    icon: '✕',
+    label: 'CANCEL ALL',
+  },
+  pause_grid: {
+    color: 'var(--text-tertiary)',
+    bg: 'rgba(138, 132, 120, 0.15)',
+    icon: '⏸️',
+    label: 'PAUSE',
+  },
+  resume_grid: {
+    color: 'var(--strand-gold)',
+    bg: 'rgba(41,91,232, 0.15)',
+    icon: '▶️',
+    label: 'RESUME',
+  },
+  adjust_grid: {
+    color: 'var(--strand-gold)',
+    bg: 'rgba(41,91,232, 0.15)',
+    icon: '↕',
+    label: 'ADJUST',
   },
 }
 
@@ -90,9 +132,18 @@ function ActionCard({
   language: Language
   onSymbolClick?: (symbol: string) => void
 }) {
-  const config = ACTION_CONFIG[action.action] || ACTION_CONFIG.wait
-  const isLong = action.action.includes('long')
-  const isOpen = action.action.includes('open')
+  const config = ACTION_CONFIG[action.action] || {
+    color: 'var(--text-tertiary)',
+    bg: 'rgba(138, 132, 120, 0.15)',
+    icon: '•',
+    label: action.action.replaceAll('_', ' ').toUpperCase(),
+  }
+  const isLong =
+    action.action.includes('long') || action.action === 'place_buy_limit'
+  const isOpen =
+    action.action.includes('open') ||
+    action.action === 'place_buy_limit' ||
+    action.action === 'place_sell_limit'
 
   return (
     <div
@@ -167,12 +218,12 @@ function ActionCard({
 
           {/* Stop Loss */}
           <div className="text-center">
-            <div className="text-xs mb-1" style={{ color: '#D6433A' }}>
+            <div className="text-xs mb-1" style={{ color: 'var(--ui-negative, #D6433A)' }}>
               {t('stopLoss', language)}
             </div>
             <div
               className="font-mono font-semibold"
-              style={{ color: '#D6433A' }}
+              style={{ color: 'var(--ui-negative, #D6433A)' }}
             >
               {formatPrice(action.stop_loss)}
             </div>
@@ -185,12 +236,12 @@ function ActionCard({
 
           {/* Take Profit */}
           <div className="text-center">
-            <div className="text-xs mb-1" style={{ color: '#2E8B57' }}>
+            <div className="text-xs mb-1" style={{ color: 'var(--ui-positive, #2E8B57)' }}>
               {t('takeProfit', language)}
             </div>
             <div
               className="font-mono font-semibold"
-              style={{ color: '#2E8B57' }}
+              style={{ color: 'var(--ui-positive, #2E8B57)' }}
             >
               {formatPrice(action.take_profit)}
             </div>
@@ -235,9 +286,9 @@ function ActionCard({
               return (
                 <>
                   <div className="flex gap-1">
-                    <span style={{ color: '#D6433A' }}>1</span>
+                    <span style={{ color: 'var(--ui-negative, #D6433A)' }}>1</span>
                     <span style={{ color: 'var(--text-tertiary)' }}>:</span>
-                    <span style={{ color: '#2E8B57' }}>{ratio.toFixed(1)}</span>
+                    <span style={{ color: 'var(--ui-positive, #2E8B57)' }}>{ratio.toFixed(1)}</span>
                   </div>
                   <div
                     className="h-1.5 rounded-full"
@@ -280,7 +331,7 @@ function ActionCard({
           style={{
             background: 'rgba(214, 67, 58, 0.1)',
             border: '1px solid rgba(214, 67, 58, 0.3)',
-            color: '#D6433A',
+            color: 'var(--ui-negative, #D6433A)',
           }}
         >
           ❌ {formatRequestError(action.error, language)}
@@ -378,12 +429,12 @@ export function DecisionCard({
             decision.success
               ? {
                   background: 'rgba(46, 139, 87, 0.15)',
-                  color: '#2E8B57',
+                  color: 'var(--ui-positive, #2E8B57)',
                   border: '1px solid rgba(46, 139, 87, 0.3)',
                 }
               : {
                   background: 'rgba(214, 67, 58, 0.15)',
-                  color: '#D6433A',
+                  color: 'var(--ui-negative, #D6433A)',
                   border: '1px solid rgba(214, 67, 58, 0.3)',
                 }
           }
@@ -398,7 +449,7 @@ export function DecisionCard({
           style={{
             background: 'rgba(214, 67, 58, 0.08)',
             border: '1px solid rgba(214, 67, 58, 0.25)',
-            color: '#D6433A',
+            color: 'var(--ui-negative, #D6433A)',
           }}
           role="alert"
         >
@@ -677,7 +728,7 @@ export function DecisionCard({
           style={{
             background: 'rgba(214, 67, 58, 0.1)',
             border: '1px solid rgba(214, 67, 58, 0.4)',
-            color: '#D6433A',
+            color: 'var(--ui-negative, #D6433A)',
           }}
         >
           <span style={{ overflowWrap: 'anywhere' }}>

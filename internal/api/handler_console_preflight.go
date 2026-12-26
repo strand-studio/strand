@@ -221,10 +221,17 @@ func (s *Service) runLaunchPreflight(userID, aiModelID, exchangeID, strategyID s
 		return result
 	}
 
+	strategyID = strings.TrimSpace(strategyID)
+	gridLaunch := strategyIsGrid(st, userID, strategyID)
+
 	// --- AI model ---
 	var model *store.AIModel
 	aiModelID = strings.TrimSpace(aiModelID)
-	if aiModelID == "" {
+	if gridLaunch {
+		result.Checks = append(result.Checks, launchCheck{
+			ID: "ai_model", Status: "skipped", Message: "Grid strategies do not need an AI model",
+		})
+	} else if aiModelID == "" {
 		result.Checks = append(result.Checks, launchCheck{
 			ID: "ai_model", Status: "failed", Code: "missing_ai_model",
 			Message: "Select an AI model before launching",
@@ -255,7 +262,7 @@ func (s *Service) runLaunchPreflight(userID, aiModelID, exchangeID, strategyID s
 		model = m
 	}
 
-	if model != nil {
+	if !gridLaunch && model != nil {
 		if !model.Enabled {
 			result.Checks = append(result.Checks, launchCheck{
 				ID: "ai_model", Status: "failed", Code: "ai_model_disabled",
@@ -274,7 +281,6 @@ func (s *Service) runLaunchPreflight(userID, aiModelID, exchangeID, strategyID s
 	}
 
 	// --- Strategy (optional) ---
-	strategyID = strings.TrimSpace(strategyID)
 	if strategyID == "" {
 		result.Checks = append(result.Checks, launchCheck{
 			ID: "strategy", Status: "skipped", Message: "Using default / active strategy",

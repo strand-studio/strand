@@ -1,4 +1,5 @@
 import { getAuthHeaders, handleJSONResponse } from './api/helpers'
+import { isGuest } from './guest'
 export interface Plan {
   id: string
   hash: string
@@ -145,6 +146,41 @@ export async function planningAPI<T>(path: string, body?: unknown): Promise<T> {
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     })
+    // Older running servers still require authentication for planning markets.
+    // Use the existing public catalog until that server is updated.
+    if (r.status === 401 && action === 'markets' && body === undefined && isGuest()) {
+      const venue = new URLSearchParams(path.split('?')[1] || '').get('venue') || 'hyperliquid'
+      const response = await fetch(
+        '/api/symbols?' + new URLSearchParams({ exchange: venue, limit: '400' }),
+        { signal: controller.signal }
+      )
+      const catalog = await handleJSONResponse<{
+        exchange: string
+        source?: string
+        warnings?: string[]
+        symbols?: Array<{
+          symbol: string
+          display?: string
+          category?: string
+          volume_24h?: number
+          mark_price?: number
+        }>
+      }>(response)
+      return {
+        venue,
+        markets: (catalog.symbols || []).map((m) => ({
+          symbol: m.symbol,
+          base: m.display || m.symbol,
+          category: m.category || 'crypto',
+          volume_24h: m.volume_24h || 0,
+          price: String(m.mark_price || 0),
+          execution_supported: ['hyperliquid', 'binance', 'okx', 'bitget'].includes(catalog.exchange),
+        })),
+        fetched_at: new Date().toISOString(),
+        sources: [catalog.source || 'live'],
+        warnings: catalog.warnings || [],
+      } as T
+    }
     if (action === 'close-position' && !r.ok) {
       const data = await r.json().catch(() => null)
       if (data?.close_state === 'not_submitted')

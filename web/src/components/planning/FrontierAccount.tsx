@@ -1,5 +1,6 @@
 import { venueName } from '../../lib/frontierAccounts'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useDismissable } from '../../hooks/useDismissable'
 import { api } from '../../lib/api'
 import { getAuthHeaders, handleJSONResponse } from '../../lib/api/helpers'
 import {
@@ -107,6 +108,7 @@ export function FrontierAccount({
     [notice, setNotice] = useState('')
   const [attempted, setAttempted] = useState<Set<string>>(new Set())
   const attemptLatch = useRef(new Set<string>())
+  useDismissable(Boolean(confirm), () => setConfirm(null))
   const generation = useRef(0),
     inFlight = useRef(false)
   const accountID = account?.id || ''
@@ -754,12 +756,16 @@ export function FrontierAccount({
       })}
       {!importantRuns.length && <small>No active execution.</small>}
       {confirm && (
-        <div className="planning-modal-backdrop">
+        <div
+          className="planning-modal-backdrop"
+          onClick={() => setConfirm(null)}
+        >
           <section
             className="planning-modal"
             role="dialog"
             aria-modal="true"
             aria-label="Confirm position close"
+            onClick={(event) => event.stopPropagation()}
           >
             <h2>
               Close {nativeMarket(confirm.symbol, venue)} {confirm.side}?

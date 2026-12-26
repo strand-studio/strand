@@ -1,3 +1,4 @@
+import { AuthPreferences } from './AuthPreferences'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useLanguage } from '../../contexts/LanguageContext'
@@ -115,6 +116,7 @@ export function ResetPasswordPage() {
 
         <section className="flex items-center justify-center p-6 sm:p-12 relative">
           <div className="w-full max-w-sm">
+            <AuthPreferences />
             <div className="lg:hidden flex flex-col items-center gap-3 mb-10">
               <Link
                 to="/"

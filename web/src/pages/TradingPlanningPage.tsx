@@ -1,6 +1,10 @@
+import { currentLanguage } from '../i18n/runtime'
+import { localeFor } from '../i18n/languages'
 import { frontierVenues, defaultMarket } from '../lib/frontierAccounts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
+import { useAuth } from '../contexts/AuthContext'
+import { requireGuestLogin } from '../lib/guest'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useNetwork } from '../contexts/NetworkContext'
 import { t } from '../i18n/translations'
@@ -29,6 +33,7 @@ import { preservePlanningPlans } from '../lib/planningPresentation'
 import { PlanningDataPanel } from '../components/planning/PlanningDataPanel'
 import { FrontierMarkets } from '../components/planning/FrontierMarkets'
 import { FrontierDepth } from '../components/planning/FrontierDepth'
+import { TradeDeskLayout } from '../components/planning/TradeDeskLayout'
 import { TradeOrderTicket } from '../components/planning/TradeOrderTicket'
 import { ExecutionSchedule } from '../components/planning/ExecutionSchedule'
 import {
@@ -44,6 +49,8 @@ import { FrontierOrderBlocker } from '../components/planning/FrontierOrderBlocke
 import { PlanFunding } from '../components/planning/PlanFunding'
 import { FrontierAccount } from '../components/planning/FrontierAccount'
 import { FrontierSetup } from '../components/planning/FrontierSetup'
+import { TradeStatusBar } from '../components/planning/TradeStatusBar'
+import { useDismissable } from '../hooks/useDismissable'
 import { isBYOKModel } from '../lib/launch/resolve'
 import {
   accountLabel,
@@ -92,6 +99,10 @@ interface ChatMessage {
 }
 export function TradingPlanningPage() {
   const { language } = useLanguage()
+  const { user, token } = useAuth()
+  const guest = !user || !token
+  const navigate = useNavigate()
+  const signIn = () => requireGuestLogin(navigate)
   const { isTestnet } = useNetwork()
   const [searchParams, setSearchParams] = useSearchParams()
   const chartSeedConsumed = useRef('')
@@ -107,11 +118,15 @@ export function TradingPlanningPage() {
   } | null>(null)
   const [setupOpen, setSetupOpen] = useState<'ai' | 'exchange' | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const pickerRef = useRef<HTMLDivElement>(null)
   const [rail, setRail] = useState<'order' | 'assistant'>('order')
+  const [connectionsTarget, setConnectionsTarget] = useState<HTMLDivElement | null>(null)
   const [ticker, setTicker] = useState<{
     change?: number
     volume?: number
   }>({})
+  const [feedLive, setFeedLive] = useState(false)
+  const [bookLive, setBookLive] = useState(false)
   const [configsLoaded, setConfigsLoaded] = useState(false)
   const [accounts, setAccounts] = useState<Exchange[]>([]),
     [models, setModels] = useState<AIModel[]>([]),
@@ -122,7 +137,6 @@ export function TradingPlanningPage() {
   const requestedVenue = useRef('hyperliquid')
   const marketChosen = useRef(false)
   const [symbol, setSymbol] = useState('BTC'),
-    [symbolInput, setSymbolInput] = useState('BTC'),
     [limits, setLimits] = useState<Constraints>(defaultLimits)
   const marketGroup =
     venue === 'binance' && ai500Symbols.includes(symbol) ? 'ai500' : undefined
@@ -228,15 +242,23 @@ export function TradingPlanningPage() {
     )
   }
   function requestReview(plan: Plan) {
+    if (guest) {
+      signIn()
+      return
+    }
     if (!exchangeID) {
       pendingIntent.current = { venue, symbol, plan }
       setSetupOpen('exchange')
     } else void reviewWithAccount(plan)
   }
   const openSetup = useCallback((step: 'ai' | 'exchange' | null) => {
+    if (step && guest) {
+      requireGuestLogin(navigate)
+      return
+    }
     if (!step) pendingIntent.current = null
     setSetupOpen(step)
-  }, [])
+  }, [guest, navigate])
   function completeSetup(step: 'ai' | 'exchange') {
     const intent = pendingIntent.current
     pendingIntent.current = null
@@ -287,6 +309,7 @@ export function TradingPlanningPage() {
     setTradeCheckError(null)
   }, [exchangeID])
   const reload = useCallback(async () => {
+    if (guest) return
     const next = await planningAPI<PlanningState>('state')
     if (active.current)
       setData((old) =>
@@ -295,13 +318,21 @@ export function TradingPlanningPage() {
           ? { ...old, now: next.now }
           : preservePlanningPlans(old, next)
       )
-  }, [])
+  }, [guest])
   const refreshHistory = useCallback(async () => {
+    if (guest) return
     const rows = await planningAPI<typeof history>('conversations')
     if (active.current) setHistory(rows)
-  }, [])
+  }, [guest])
   useEffect(() => {
     active.current = true
+    if (guest) {
+      setConfigsLoaded(true)
+      return () => {
+        active.current = false
+        abort.current?.abort()
+      }
+    }
     Promise.all([api.getExchangeConfigs(), api.getModelConfigs()])
       .then(([ex, ai]) => {
         if (!active.current) return
@@ -337,7 +368,6 @@ export function TradingPlanningPage() {
           setVenue(preferred.exchange_type)
           const native = defaultMarket(preferred.exchange_type || '')
           setSymbol(native)
-          setSymbolInput(native)
         }
         setModelID(enabled[0]?.id || '')
         setConfigsLoaded(true)
@@ -356,7 +386,7 @@ export function TradingPlanningPage() {
       chart.current?.dispose()
       chart.current = null
     }
-  }, [reload, refreshHistory, isTestnet])
+  }, [reload, refreshHistory, isTestnet, guest])
   // Actively refresh live runs with the exchange (state poll alone is stale).
   useEffect(() => {
     const live = data.runs.filter((r) =>
@@ -416,7 +446,11 @@ export function TradingPlanningPage() {
           venue,
           symbol,
           onStatus: () => {},
-          onPrice: (c: { close: string }) => !cancelled && setPrice(c.close),
+          onPrice: (c: { close: string }) => {
+            if (cancelled) return
+            setPrice(c.close)
+            setFeedLive(true)
+          },
           onContext: (c: ChartContext) => !cancelled && setInterval(c.interval),
           onError: reportChartFailure,
           onAvailability: (available: boolean) => {
@@ -512,7 +546,6 @@ export function TradingPlanningPage() {
       setVenue(preferredVenue)
       const native = defaultMarket(preferredVenue)
       setSymbol(native)
-      setSymbolInput(native)
       setSelected('')
       setCompare([])
     }
@@ -558,9 +591,13 @@ export function TradingPlanningPage() {
           change: row?.change_24h_pct,
           volume: row?.volume_24h,
         })
+        setFeedLive(true)
       })
       .catch(() => {
-        if (active) setTicker({})
+        if (active) {
+          setTicker({})
+          setFeedLive(false)
+        }
       })
     return () => {
       active = false
@@ -570,8 +607,9 @@ export function TradingPlanningPage() {
     marketChosen.current = true
     requestedVenue.current = venue
     setPrice('—')
+    setFeedLive(false)
+    setBookLive(false)
     setSymbol(next)
-    setSymbolInput(next)
     setSelected('')
     resetTurn()
     setCompare([])
@@ -613,7 +651,6 @@ export function TradingPlanningPage() {
       nextVenue !== venue ? defaultMarket(nextVenue) : symbol
     if (nextVenue !== venue) {
       setSymbol(nextSymbol)
-      setSymbolInput(nextSymbol)
       setPrice('—')
     }
     setSelected('')
@@ -629,9 +666,6 @@ export function TradingPlanningPage() {
     setVenue(trade.plan.snapshot.venue)
     setExchangeID(trade.exchange_id)
     setSymbol(
-      nativeMarket(trade.plan.snapshot.symbol, trade.plan.snapshot.venue)
-    )
-    setSymbolInput(
       nativeMarket(trade.plan.snapshot.symbol, trade.plan.snapshot.venue)
     )
     setSelected(trade.plan_id)
@@ -683,7 +717,6 @@ export function TradingPlanningPage() {
     if (symbolQ) {
       const native = nativeMarket(symbolQ, nextVenue)
       setSymbol(native)
-      setSymbolInput(native)
       marketChosen.current = true
     }
     const side =
@@ -711,6 +744,10 @@ export function TradingPlanningPage() {
   }, [searchParams, configsLoaded, modelID, symbol, venue, accounts, setSearchParams])
   async function send(text = instruction, compareStructures = false) {
     if (busy || !text.trim()) return
+    if (guest) {
+      signIn()
+      return
+    }
     if (!modelID) {
       setInstruction(text)
       pendingIntent.current = {
@@ -1020,6 +1057,10 @@ export function TradingPlanningPage() {
     }
   }
   async function saveBuilder() {
+    if (guest) {
+      signIn()
+      return
+    }
     setBusy(true)
     setError('')
     setReviewReplacement(blockingRun?.state === 'approved' ? blockingRun : null)
@@ -1128,8 +1169,80 @@ export function TradingPlanningPage() {
       </small>
     </button>
   )
+  useDismissable(pickerOpen, () => setPickerOpen(false))
+  useDismissable(Boolean(review), () => setReview(null))
+  useDismissable(builder, () => setBuilder(false))
+  useEffect(() => {
+    if (!pickerOpen) return
+    const close = (event: MouseEvent) => {
+      if (!pickerRef.current?.contains(event.target as Node)) setPickerOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [pickerOpen])
+
   return (
     <div className="planning-page trade-terminal">
+      <FrontierSetup
+        connectionsTarget={connectionsTarget}
+        models={models}
+        modelID={modelID}
+        accounts={accounts}
+        accountID={exchangeID}
+        venue={venue}
+        loaded={configsLoaded}
+        open={setupOpen}
+        onOpen={openSetup}
+        onRefresh={refreshSetup}
+        onComplete={completeSetup}
+        language={language}
+      />
+      {blockingRun && (
+        <FrontierOrderBlocker
+          run={blockingRun}
+          now={clock}
+          observation={observation}
+          checkError={
+            tradeCheckError?.runID === blockingRun.id
+              ? tradeCheckError.message
+              : undefined
+          }
+          onAccount={() => showSection('account')}
+          busy={busy}
+          onCheck={() => void checkPreviousTrade(blockingRun)}
+          onView={() => {
+            viewTrade(blockingRun)
+            showSection('account')
+          }}
+          onRevoke={() => void runAction('stop', blockingRun)}
+        />
+      )}
+      {orderNotice && !blockingRun && !error && (
+        <p className="frontier-order-notice" role="status">
+          {orderNotice}
+        </p>
+      )}
+      {error &&
+        !(
+          blockingRun &&
+          (error.includes('already has an approved or unresolved plan') ||
+            error.includes('An earlier trade is reserving this account'))
+        ) &&
+        !trace.some(
+          (item) => item.state === 'failed' && item.detail === error
+        ) && (
+          <div className="planning-error" role="alert">
+            {formatRequestError(error, 'en')}
+            <button onClick={() => setError('')} aria-label="Dismiss">
+              ×
+            </button>
+          </div>
+        )}
+      <TradeDeskLayout
+        language={language}
+        chart={
+        <section className="planning-chart-pane" id="frontier-chart">
+      <div className="trade-market-head" ref={pickerRef}>
       <div className="trade-market-strip">
         <button
           type="button"
@@ -1184,7 +1297,7 @@ export function TradingPlanningPage() {
             }
           >
             {frontierVenues.map((id) => (
-              <option key={id} value={id}>
+              <option key={id} value={id} translate="no">
                 {id}
               </option>
             ))}
@@ -1197,7 +1310,7 @@ export function TradingPlanningPage() {
             value={exchangeID}
             onChange={(e) => {
               if (e.target.value === '__add_account__') {
-                setSetupOpen('exchange')
+                openSetup('exchange')
                 return
               }
               changeAccount(e.target.value)
@@ -1215,25 +1328,6 @@ export function TradingPlanningPage() {
             <option value="__add_account__">+ Add another account…</option>
           </select>
         </label>
-        <form
-          className="trade-symbol-form"
-          onSubmit={(e) => {
-            e.preventDefault()
-            openMarket(
-              symbolInput.trim().includes(':')
-                ? symbolInput.trim()
-                : symbolInput.trim().toUpperCase()
-            )
-          }}
-        >
-          <input
-            aria-label="Symbol"
-            value={symbolInput}
-            onChange={(e) => setSymbolInput(e.target.value)}
-            disabled={busy}
-            placeholder="Search pair"
-          />
-        </form>
         <a
           className="frontier-account-link"
           href="#frontier-account"
@@ -1254,62 +1348,7 @@ export function TradingPlanningPage() {
           onAI500Markets={setAI500Symbols}
         />
       </div>
-      <FrontierSetup
-        models={models}
-        modelID={modelID}
-        accounts={accounts}
-        accountID={exchangeID}
-        venue={venue}
-        loaded={configsLoaded}
-        open={setupOpen}
-        onOpen={openSetup}
-        onRefresh={refreshSetup}
-        onComplete={completeSetup}
-        language={language}
-      />
-      {blockingRun && (
-        <FrontierOrderBlocker
-          run={blockingRun}
-          now={clock}
-          observation={observation}
-          checkError={
-            tradeCheckError?.runID === blockingRun.id
-              ? tradeCheckError.message
-              : undefined
-          }
-          onAccount={() => showSection('account')}
-          busy={busy}
-          onCheck={() => void checkPreviousTrade(blockingRun)}
-          onView={() => {
-            viewTrade(blockingRun)
-            showSection('account')
-          }}
-          onRevoke={() => void runAction('stop', blockingRun)}
-        />
-      )}
-      {orderNotice && !blockingRun && !error && (
-        <p className="frontier-order-notice" role="status">
-          {orderNotice}
-        </p>
-      )}
-      {error &&
-        !(
-          blockingRun &&
-          (error.includes('already has an approved or unresolved plan') ||
-            error.includes('An earlier trade is reserving this account'))
-        ) &&
-        !trace.some(
-          (item) => item.state === 'failed' && item.detail === error
-        ) && (
-          <div className="planning-error" role="alert">
-            {formatRequestError(error, 'en')}
-            <button onClick={() => setError('')} aria-label="Dismiss">
-              ×
-            </button>
-          </div>
-        )}
-      <div className="planning-workspace">
-        <section className="planning-chart-pane" id="frontier-chart">
+      </div>
           <div className="planning-market">
             <div>
               <b>{symbol}</b>
@@ -1327,6 +1366,11 @@ export function TradingPlanningPage() {
               </button>
               <button
                 disabled={busy || comparisonPlans.length < 2}
+                title={
+                  comparisonPlans.length < 2
+                    ? 'Compile at least two plans to compare market / limit / Ladder / TWAP'
+                    : undefined
+                }
                 onClick={() => {
                   setCompare(comparisonPlans.slice(0, 4).map((p) => p.id))
                 }}
@@ -1335,6 +1379,12 @@ export function TradingPlanningPage() {
               </button>
             </div>
           </div>
+          {comparisonPlans.length < 2 ? (
+            <p className="text-xs trade-compare-hint" role="status">
+              Compile market, limit, Ladder and TWAP together, then compare the
+              structures side by side.
+            </p>
+          ) : null}
           <div className="frontier-sizing">
             <label>
               Leverage{' '}
@@ -1372,147 +1422,6 @@ export function TradingPlanningPage() {
               </button>
             )}
           </div>
-          <section
-            className="frontier-plan-deck"
-            id="frontier-plans"
-            aria-label="Entry plans"
-          >
-            <div className="frontier-deck-heading">
-              <div>
-                <h2>
-                  {waitingForEntry
-                    ? 'Waiting for an entry'
-                    : currentBatch
-                      ? 'Your latest plans'
-                      : deckPlans.length
-                        ? 'Saved idea'
-                        : 'Choose your entry'}
-                </h2>
-                <p>
-                  {waitingForEntry ? (
-                    'No new entry selected. See the assistant’s explanation and conditions to watch.'
-                  ) : (
-                    <>
-                      {currentBatch
-                        ? `Generated together · ${new Date(currentBatch.created).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}. `
-                        : 'Older drafts are in history below. '}
-                      Review updates the selected plan with current prices and
-                      funds.
-                    </>
-                  )}
-                </p>
-              </div>
-              <span>
-                {deckPlans.length} {deckPlans.length === 1 ? 'plan' : 'plans'}
-              </span>
-            </div>
-            <PlanStructures
-              checks={entryChecks}
-              showAllTypes={Boolean(currentBatch)}
-              plans={deckPlans}
-              busy={planningBusy}
-              selected={selected}
-              onSelect={choose}
-              onReview={requestReview}
-              reviewDisabled={busy}
-              connected={Boolean(exchangeID)}
-              now={clock}
-            />
-            {!deckPlans.length &&
-              !planningBusy &&
-              !entryChecks.length &&
-              !waitingForEntry && (
-                <p className="frontier-deck-empty">
-                  Generate plans to compare market, limit, ladder and TWAP
-                  entries here.
-                </p>
-              )}
-            {archivedRecords.length > 0 && (
-              <details className="planning-all-plans">
-                <summary>Plan history · {archivedRecords.length}</summary>
-                <div className="planning-card-list">
-                  {archivedRecords.map(renderPlanCard)}
-                </div>
-              </details>
-            )}
-          </section>
-          {current && (
-            <div className="planning-selected">
-              <b>
-                {current.state === 'draft'
-                  ? 'Draft · not submitted · '
-                  : 'Trade · '}
-                {current.plan.idea.name} ·{' '}
-                {current.plan.idea.side === 'long' ? 'Long' : 'Short'}
-              </b>
-              <div className="planning-price-row">
-                <span>
-                  {current.plan.idea.execution.kind === 'market'
-                    ? 'Est. market entry'
-                    : 'Entry'}{' '}
-                  <strong>{format(current.plan.idea.entry)}</strong>
-                </span>
-                <span>
-                  Stop loss{' '}
-                  <strong className="stop-text">
-                    {format(current.plan.idea.stop)}
-                  </strong>
-                </span>
-                <span>
-                  Target{' '}
-                  <strong className="target-text">
-                    {format(current.plan.idea.target)}
-                  </strong>
-                </span>
-                <span>
-                  Planned loss{' '}
-                  <strong>
-                    {format(current.plan.risk)}{' '}
-                    {current.plan.snapshot.quote_asset}
-                  </strong>
-                </span>
-              </div>
-              <PlanFunding plan={current.plan} />
-              <details>
-                <summary>
-                  {current.plan.orders.length || 1} child orders · Inspect
-                  prices, quantities and release times
-                </summary>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Child order</th>
-                      <th>
-                        {current?.plan.idea.execution.kind === 'market'
-                          ? 'Execution estimate'
-                          : 'Limit price'}
-                      </th>
-                      <th>Quantity</th>
-                      <th>Release time</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {current.plan.orders.map((o) => (
-                      <tr key={o.index}>
-                        <td>{o.index}</td>
-                        <td>{format(o.price)}</td>
-                        <td>
-                          {format(o.quantity)}{' '}
-                          {current.plan.snapshot.base_asset}
-                        </td>
-                        <td>
-                          {o.offset_seconds === 0
-                            ? 'At start'
-                            : o.offset_seconds + ' seconds later'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p>{current.plan.idea.rationale}</p>
-              </details>
-            </div>
-          )}
           <details className="frontier-advanced">
             <summary>Chart data & advanced tools</summary>
             <div>
@@ -1599,6 +1508,10 @@ export function TradingPlanningPage() {
                 </label>
                 <button
                   onClick={async () => {
+                    if (guest) {
+                      signIn()
+                      return
+                    }
                     try {
                       const r = await fetch('/api/planning/preferences', {
                         method: 'PUT',
@@ -1618,6 +1531,10 @@ export function TradingPlanningPage() {
                 </button>
                 <button
                   onClick={async () => {
+                    if (guest) {
+                      signIn()
+                      return
+                    }
                     try {
                       setTools(
                         await planningAPI<unknown[]>(
@@ -1638,7 +1555,16 @@ export function TradingPlanningPage() {
             </div>
           </details>
         </section>
-        <FrontierDepth venue={venue} symbol={symbol} testnet={isTestnet} />
+        }
+        book={
+        <FrontierDepth
+          venue={venue}
+          symbol={symbol}
+          testnet={isTestnet}
+          onLive={setBookLive}
+        />
+        }
+        ticket={
         <aside className="planning-assistant trade-rail" id="frontier-assistant">
           <div className="trade-rail-tabs" role="tablist" aria-label="Trade panel">
             <button
@@ -1669,7 +1595,7 @@ export function TradingPlanningPage() {
               busy={busy}
               onLeverage={setLeverage}
               onReview={(side, size) => manualEntry(side, size || undefined)}
-              onConnect={() => setSetupOpen('exchange')}
+              onConnect={() => openSetup('exchange')}
             />
           </div>
           <div className="trade-assistant-body" hidden={rail !== 'assistant'}>
@@ -1682,6 +1608,12 @@ export function TradingPlanningPage() {
               New idea
             </button>
           </div>
+          {models.length === 0 ? (
+            <p className="text-xs" role="status">
+              Add an AI model in Settings to compile plans. Charts, drafts and
+              market data still work without a model.
+            </p>
+          ) : null}
           <details className="frontier-model-settings">
             <summary>
               {models.find((m) => m.id === modelID)?.customModelName ||
@@ -1821,7 +1753,7 @@ export function TradingPlanningPage() {
                     messages[i - 1].content !== m.content
                 )
                 .map((m, i) => (
-                  <div key={i} className={'planning-message ' + m.role}>
+                  <div key={i} className={'planning-message ' + m.role} translate="no">
                     {m.content}
                   </div>
                 ))}
@@ -1874,8 +1806,8 @@ export function TradingPlanningPage() {
               <>
                 <b>{current.plan.idea.name}</b>
                 <p>
-                  {states[run?.state || current.state] || current.state} · Live
-                  trading ·{' '}
+                  {states[run?.state || current.state] || current.state} · Planning
+                  review ·{' '}
                   {accounts.find((a) => a.id === data.accounts[selected])?.name}
                 </p>
                 {run?.error && <p className="stop-text">{run.error}</p>}
@@ -1899,12 +1831,9 @@ export function TradingPlanningPage() {
                   </button>
                 ) : run?.state === 'approved' ? (
                   <>
-                    <button
-                      disabled={busy}
-                      onClick={() => runAction('execute', run)}
-                    >
-                      Place approved orders
-                    </button>
+                    <p className="text-sm">
+                      Plan reviewed. Live orders run through Autopilot.
+                    </p>
                     <button
                       disabled={busy}
                       onClick={() => runAction('stop', run)}
@@ -1965,7 +1894,6 @@ export function TradingPlanningPage() {
                   changeAccount(h.exchange_id)
                   session.current = h.id
                   setSymbol(h.symbol)
-                  setSymbolInput(h.symbol)
                   setModelID(h.model_id)
                   setMessages(JSON.parse(h.messages))
                   setSelected('')
@@ -1977,8 +1905,10 @@ export function TradingPlanningPage() {
             ))}
           </details>
           </div>
+          <div className="trade-connections-slot" ref={setConnectionsTarget} />
         </aside>
-      </div>
+        }
+        account={
       <div className="frontier-portfolio" id="frontier-account">
         <FrontierAccount
           account={account}
@@ -1995,6 +1925,147 @@ export function TradingPlanningPage() {
           onCheck={checkPreviousTrade}
           onReconcile={(r) => runAction('reconcile', r)}
         />
+          <section
+            className="frontier-plan-deck"
+            id="frontier-plans"
+            aria-label="Entry plans"
+          >
+            <div className="frontier-deck-heading">
+              <div>
+                <h2>
+                  {waitingForEntry
+                    ? 'Waiting for an entry'
+                    : currentBatch
+                      ? 'Your latest plans'
+                      : deckPlans.length
+                        ? 'Saved idea'
+                        : 'Choose your entry'}
+                </h2>
+                <p>
+                  {waitingForEntry ? (
+                    'No new entry selected. See the assistant’s explanation and conditions to watch.'
+                  ) : (
+                    <>
+                      {currentBatch
+                        ? `Generated together · ${new Date(currentBatch.created).toLocaleString(localeFor(currentLanguage()), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}. `
+                        : 'Older drafts are in history below. '}
+                      Review updates the selected plan with current prices and
+                      funds.
+                    </>
+                  )}
+                </p>
+              </div>
+              <span>
+                {deckPlans.length} {deckPlans.length === 1 ? 'plan' : 'plans'}
+              </span>
+            </div>
+            <PlanStructures
+              checks={entryChecks}
+              showAllTypes={Boolean(currentBatch)}
+              plans={deckPlans}
+              busy={planningBusy}
+              selected={selected}
+              onSelect={choose}
+              onReview={requestReview}
+              reviewDisabled={busy}
+              connected={Boolean(exchangeID)}
+              now={clock}
+            />
+            {!deckPlans.length &&
+              !planningBusy &&
+              !entryChecks.length &&
+              !waitingForEntry && (
+                <p className="frontier-deck-empty">
+                  Generate plans to compare market, limit, ladder and TWAP
+                  entries here.
+                </p>
+              )}
+            {archivedRecords.length > 0 && (
+              <details className="planning-all-plans">
+                <summary>Plan history · {archivedRecords.length}</summary>
+                <div className="planning-card-list">
+                  {archivedRecords.map(renderPlanCard)}
+                </div>
+              </details>
+            )}
+          </section>
+          {current && (
+            <div className="planning-selected">
+              <b>
+                {current.state === 'draft'
+                  ? 'Draft · not submitted · '
+                  : 'Trade · '}
+                {current.plan.idea.name} ·{' '}
+                {current.plan.idea.side === 'long' ? 'Long' : 'Short'}
+              </b>
+              <div className="planning-price-row">
+                <span>
+                  {current.plan.idea.execution.kind === 'market'
+                    ? 'Est. market entry'
+                    : 'Entry'}{' '}
+                  <strong>{format(current.plan.idea.entry)}</strong>
+                </span>
+                <span>
+                  Stop loss{' '}
+                  <strong className="stop-text">
+                    {format(current.plan.idea.stop)}
+                  </strong>
+                </span>
+                <span>
+                  Target{' '}
+                  <strong className="target-text">
+                    {format(current.plan.idea.target)}
+                  </strong>
+                </span>
+                <span>
+                  Planned loss{' '}
+                  <strong>
+                    {format(current.plan.risk)}{' '}
+                    {current.plan.snapshot.quote_asset}
+                  </strong>
+                </span>
+              </div>
+              <PlanFunding plan={current.plan} />
+              <details>
+                <summary>
+                  {current.plan.orders.length || 1} child orders · Inspect
+                  prices, quantities and release times
+                </summary>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Child order</th>
+                      <th>
+                        {current?.plan.idea.execution.kind === 'market'
+                          ? 'Execution estimate'
+                          : 'Limit price'}
+                      </th>
+                      <th>Quantity</th>
+                      <th>Release time</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {current.plan.orders.map((o) => (
+                      <tr key={o.index}>
+                        <td>{o.index}</td>
+                        <td>{format(o.price)}</td>
+                        <td>
+                          {format(o.quantity)}{' '}
+                          {current.plan.snapshot.base_asset}
+                        </td>
+                        <td>
+                          {o.offset_seconds === 0
+                            ? 'At start'
+                            : o.offset_seconds + ' seconds later'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p>{current.plan.idea.rationale}</p>
+              </details>
+            </div>
+          )}
         <details className="planning-tools">
           <summary>
             Previous executions ·{' '}
@@ -2042,16 +2113,30 @@ export function TradingPlanningPage() {
             ))}
         </details>{' '}
       </div>
+        }
+      />
+      <TradeStatusBar
+        language={language}
+        venue={venue}
+        symbol={symbol}
+        testnet={isTestnet}
+        feedLive={feedLive}
+        bookLive={bookLive}
+      />
       {review && (
-        <div className="planning-modal-backdrop">
+        <div
+          className="planning-modal-backdrop"
+          onClick={() => setReview(null)}
+        >
           <section
             role="dialog"
             aria-modal="true"
             aria-labelledby="planning-approval-title"
             className="planning-modal"
+            onClick={(event) => event.stopPropagation()}
           >
             <h2 id="planning-approval-title">
-              Place {review.idea.side === 'long' ? 'Long' : 'Short'} ·{' '}
+              Review {review.idea.side === 'long' ? 'Long' : 'Short'} ·{' '}
               {review.snapshot.symbol}
             </h2>
             <p>
@@ -2078,9 +2163,9 @@ export function TradingPlanningPage() {
             <PlanFunding plan={review} />
             {reviewReplacement && (
               <p role="note">
-                Confirming this order replaces your earlier unsubmitted{' '}
+                Reviewing this plan replaces your earlier unsubmitted{' '}
                 {reviewReplacement.plan.snapshot.symbol} approval. Existing
-                exchange orders and positions are unchanged by the replacement.
+                exchange orders and positions stay unchanged.
               </p>
             )}
             <p>
@@ -2091,13 +2176,13 @@ export function TradingPlanningPage() {
               <summary>Execution and protection details</summary>
               <p>
                 {review.idea.execution.kind === 'market'
-                  ? 'Market entry is sent immediately after approval. Binance, OKX and Bitget use market orders; Hyperliquid uses an IOC order within the approved slippage bound. Actual fill may differ and any unfilled IOC quantity is canceled. '
-                  : 'Only the locked, fixed-limit basket will be submitted. '}
-                Ladder entries are released immediately; TWAP slices follow the
-                schedule. Partial fills receive matching reduce-only protection.
-                Protection failures stop further entries and require manual
-                review. Stopping entries does not close filled positions. Actual
-                loss can exceed the estimate.
+                  ? 'This review describes a market entry. Live orders run through Autopilot. Binance, OKX and Bitget would use market orders; Hyperliquid would use an IOC order within the approved slippage bound. '
+                  : 'This review locks the planned fixed-limit basket. Live orders run through Autopilot. '}
+                Ladder entries would release immediately; TWAP slices follow the
+                schedule. Partial fills would receive matching reduce-only
+                protection. Protection failures stop further entries and require
+                manual review. Stopping entries does not close filled positions.
+                Actual loss can exceed the estimate.
               </p>
             </details>
             <table>
@@ -2142,12 +2227,20 @@ export function TradingPlanningPage() {
         </div>
       )}
       {builder && (
-        <div className="planning-modal-backdrop">
-          <section role="dialog" aria-modal="true" className="planning-modal">
+        <div
+          className="planning-modal-backdrop"
+          onClick={() => setBuilder(false)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            className="planning-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
             <h2>Manual entry · {symbol}</h2>
             <p>
               {account?.name} · {venue} · {leverage}x · automatically sized from
-              free margin. Review before submitting.
+              free margin. This creates a draft for review only.
             </p>
             <label>
               Leverage

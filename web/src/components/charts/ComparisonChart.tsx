@@ -1,3 +1,5 @@
+import { currentLanguage } from '../../i18n/runtime'
+import { localeFor } from '../../i18n/languages'
 import { useMemo, useState } from 'react'
 import {
   Line,
@@ -122,7 +124,7 @@ export function ComparisonChart({ traders }: ComparisonChartProps) {
           let time: string
           if (selectedHours <= 24) {
             // 1 day: show HH:mm
-            time = date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+            time = date.toLocaleTimeString(localeFor(currentLanguage()), { hour: '2-digit', minute: '2-digit' })
           } else if (selectedHours <= 72) {
             // 3 days: show MM/DD HH:mm
             time = `${date.getMonth() + 1}/${date.getDate()} ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`
@@ -263,13 +265,14 @@ export function ComparisonChart({ traders }: ComparisonChartProps) {
     if (active && payload && payload.length) {
       const data = payload[0].payload
       const date = new Date(data.timestamp)
-      const dateStr = date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
+      const dateStr = date.toLocaleDateString(localeFor(currentLanguage()), { month: 'short', day: 'numeric' })
 
       return (
         <div
           className="rounded-xl p-4 shadow-2xl backdrop-blur-xs"
           style={{
-            background: 'rgba(255,255,255, 0.95)',
+            background: 'var(--panel-bg)',
+            color: 'var(--text-primary)',
             border: '1px solid rgba(41,91,232, 0.2)',
             minWidth: '200px'
           }}

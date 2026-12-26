@@ -48,6 +48,8 @@ func (s *Service) consoleStrategyBacktest(c *gin.Context) {
 		InitialBalance float64  `json:"initial_balance"`
 		FeeBps         *float64 `json:"fee_bps"`
 		SlippageBps    *float64 `json:"slippage_bps"`
+		Mode           string   `json:"mode"`
+		TraderID       string   `json:"trader_id"`
 	}
 	_ = c.ShouldBindJSON(&body)
 
@@ -108,7 +110,48 @@ func (s *Service) consoleStrategyBacktest(c *gin.Context) {
 		return
 	}
 
-	res := runStrategyReplay(series, params)
+	mode := strings.ToLower(strings.TrimSpace(body.Mode))
+	if mode == "" {
+		mode = "rule"
+	}
+	var (
+		res            replayResult
+		decisionCycles int
+		traderID       string
+		traderName     string
+	)
+	if mode == "ai" || mode == "ai_decision_replay" {
+		traderID = strings.TrimSpace(body.TraderID)
+		if traderID == "" {
+			writeJSON(c, http.StatusBadRequest, gin.H{"error": "trader_id is required for AI decision replay"})
+			return
+		}
+		tr, terr := st.Trader().GetByID(traderID)
+		if terr != nil || tr == nil || tr.UserID != userID {
+			writeJSON(c, http.StatusNotFound, gin.H{"error": "trader not found"})
+			return
+		}
+		traderName = tr.Name
+		winStart, winEnd := replayWindowTimes(series)
+		records, rerr := st.Decision().ListRecordsInRange(traderID, winStart, winEnd, 5000)
+		if rerr != nil {
+			writeErr(c, http.StatusInternalServerError, rerr)
+			return
+		}
+		events := decisionsToEvents(records)
+		decisionCycles = len(events)
+		if decisionCycles == 0 {
+			writeJSON(c, http.StatusBadRequest, gin.H{
+				"error": "no successful AI decisions in this window — run Autopilot on this trader first, or widen lookback",
+			})
+			return
+		}
+		res = runAIDecisionReplay(series, params, events, exchange)
+		mode = "ai_decision_replay"
+	} else {
+		res = runStrategyReplay(series, params)
+		mode = "strategy_rule_replay"
+	}
 	stats, perSymbol := summarizeReplay(res.Trades, res.Benchmark)
 	start, end := replayWindow(series)
 
@@ -129,7 +172,7 @@ func (s *Service) consoleStrategyBacktest(c *gin.Context) {
 		tradeLog = tradeLog[len(tradeLog)-300:]
 	}
 
-	writeJSON(c, http.StatusOK, gin.H{
+	out := gin.H{
 		"strategy_id":      strat.ID,
 		"strategy_name":    strat.Name,
 		"symbol":           series[0].Symbol,
@@ -181,11 +224,24 @@ func (s *Service) consoleStrategyBacktest(c *gin.Context) {
 		},
 		"ema_fast":     params.EMAFast,
 		"ema_slow":     params.EMASlow,
-		"method":       "strategy_rule_replay",
-		"note":         "Bar-by-bar replay of this strategy's execution envelope on one shared account: leverage, position sizing, margin cap, max positions, ATR stops with the strategy reward:risk, fees, slippage and both hard gates. Entries use EMA cross with the RSI filter as a deterministic stand-in for the AI signal.",
+		"method":       mode,
+		"note":         backtestNote(mode),
 		"equity_curve": downsampleCurve(res.Curve, backtestCurvePts),
 		"ran_at":       time.Now().UTC(),
-	})
+	}
+	if mode == "ai_decision_replay" {
+		out["trader_id"] = traderID
+		out["trader_name"] = traderName
+		out["decision_cycles"] = decisionCycles
+	}
+	writeJSON(c, http.StatusOK, out)
+}
+
+func backtestNote(mode string) string {
+	if mode == "ai_decision_replay" {
+		return "Bar-by-bar replay of stored Autopilot decisions on one shared account: AI open/close actions, decision stop-loss and take-profit when present, otherwise ATR stops with the strategy reward:risk, plus leverage, sizing, margin cap, max positions, fees, slippage and both hard gates."
+	}
+	return "Bar-by-bar replay of this strategy's execution envelope on one shared account: leverage, position sizing, margin cap, max positions, ATR stops with the strategy reward:risk, fees, slippage and both hard gates. Entries use EMA cross with the RSI filter as a deterministic stand-in for the AI signal."
 }
 
 // backtestUniverse picks symbols: explicit list, then single symbol, then the

@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { isGuest, requireGuestLogin } from '../lib/guest'
 import { useLanguage } from '../contexts/LanguageContext'
 import { t } from '../i18n/translations'
 import { DeepVoidBackground } from '../components/common/DeepVoidBackground'
@@ -34,7 +35,7 @@ import {
   gridConfigError,
 } from '../components/strategy/GridStrategyEditor'
 import { launchAutopilot } from '../lib/launch/launchAutopilot'
-import { PageSearch } from '../components/common/PageSearch'
+import { isGridStrategy } from '../lib/strategy/isGridStrategy'
 import {
   setupPathFor,
   setupPathForPreflight,
@@ -305,12 +306,6 @@ function simplifyConfig(
   }
 }
 
-function isGridStrategy(config: StrategyConfig | null | undefined) {
-  return (
-    config?.strategy_type === 'grid_trading' || Boolean(config?.grid_config)
-  )
-}
-
 function editConfigFrom(
   config: StrategyConfig | null | undefined
 ): StrategyConfig {
@@ -370,13 +365,49 @@ function formatChange(value?: number) {
   return `${sign}${value.toFixed(2)}%`
 }
 
+const GUEST_STRATEGIES_KEY = 'strand.guest.strategies'
+
+function readGuestStrategies(): Strategy[] {
+  try {
+    const rows = JSON.parse(sessionStorage.getItem(GUEST_STRATEGIES_KEY) || '[]')
+    return Array.isArray(rows)
+      ? rows.filter((row) => row && typeof row.id === 'string' && row.config)
+      : []
+  } catch {
+    return []
+  }
+}
+
+function writeGuestStrategies(rows: Strategy[]) {
+  sessionStorage.setItem(GUEST_STRATEGIES_KEY, JSON.stringify(rows))
+}
+
+function createGuestStrategy(input: {
+  name: string
+  description: string
+  config: StrategyConfig
+}): Strategy {
+  const now = new Date().toISOString()
+  const created: Strategy = {
+    ...input,
+    id: 'guest-' + crypto.randomUUID(),
+    is_active: false,
+    is_default: false,
+    is_public: false,
+    config_visible: false,
+    created_at: now,
+    updated_at: now,
+  }
+  writeGuestStrategies([...readGuestStrategies(), created])
+  return created
+}
+
 export function StrategyStudioPage() {
   const { token } = useAuth()
   const { language } = useLanguage()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [strategies, setStrategies] = useState<Strategy[]>([])
-  const [pageQuery, setPageQuery] = useState('')
   const [selectedStrategy, setSelectedStrategy] = useState<Strategy | null>(
     null
   )
@@ -389,6 +420,7 @@ export function StrategyStudioPage() {
   const [symbolsLoading, setSymbolsLoading] = useState(false)
   const [symbolsError, setSymbolsError] = useState('')
   const [hasChanges, setHasChanges] = useState(false)
+  const [configEditing, setConfigEditing] = useState(false)
 
   const aiConfig = editingConfig?.ai_config || null
   const coinSource = aiConfig?.coin_source
@@ -415,10 +447,9 @@ export function StrategyStudioPage() {
 
   const loadStrategies = useCallback(
     async (preferredStrategyId?: string) => {
-      if (!token) return
       setLoading(true)
       try {
-        const result = await api.getStrategies()
+        const result = token ? await api.getStrategies() : readGuestStrategies()
         setStrategies(result)
         const next =
           (preferredStrategyId
@@ -430,6 +461,7 @@ export function StrategyStudioPage() {
         setSelectedStrategy(next)
         setEditingConfig(next ? editConfigFrom(next.config) : null)
         setHasChanges(false)
+        setConfigEditing(false)
       } catch (err) {
         notify.error(
           err instanceof Error ? err.message : 'Failed to load strategies'
@@ -464,6 +496,7 @@ export function StrategyStudioPage() {
 
   useEffect(() => {
     if (searchParams.get('focus') !== 'risk') return
+    setConfigEditing(true)
     const timer = window.setTimeout(() => {
       document
         .getElementById('strategy-risk-gates')
@@ -515,11 +548,10 @@ export function StrategyStudioPage() {
   }
 
   const createStrategy = async () => {
-    if (!token) return
     try {
       const response = await fetch(
         `${API_BASE}/api/strategies/default-config?lang=${language}`,
-        { headers: { Authorization: `Bearer ${token}` } }
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
       )
       const defaultConfig = response.ok
         ? simplifyConfig(await response.json())
@@ -559,7 +591,8 @@ export function StrategyStudioPage() {
           'Strand Autopilot scans the candidate universe each cycle, reads raw candles, and holds each position until the trend reverses or a hard gate trips.',
         prompt_sections: undefined,
       }
-      const created = await api.createStrategy({
+      const create = token ? api.createStrategy : async (input: Parameters<typeof createGuestStrategy>[0]) => createGuestStrategy(input)
+      const created = await create({
         name: text(language, 'Strand 自动策略', 'Strand Auto Strategy'),
         description: text(
           language,
@@ -570,6 +603,7 @@ export function StrategyStudioPage() {
       })
       await loadStrategies(created.id)
       setHasChanges(false)
+      setConfigEditing(true)
     } catch (err) {
       notify.error(
         err instanceof Error ? err.message : 'Failed to create strategy'
@@ -578,9 +612,9 @@ export function StrategyStudioPage() {
   }
 
   const createGridStrategy = async () => {
-    if (!token) return
     try {
-      const created = await api.createStrategy({
+      const create = token ? api.createStrategy : async (input: Parameters<typeof createGuestStrategy>[0]) => createGuestStrategy(input)
+      const created = await create({
         name: text(language, 'Strand 网格策略', 'Strand Grid Strategy', 'Strategi Grid Strand'),
         description: text(
           language,
@@ -596,6 +630,7 @@ export function StrategyStudioPage() {
       })
       await loadStrategies(created.id)
       setHasChanges(false)
+      setConfigEditing(true)
     } catch (err) {
       notify.error(
         err instanceof Error ? err.message : 'Failed to create grid strategy'
@@ -608,7 +643,7 @@ export function StrategyStudioPage() {
     overrideConfig?: StrategyConfig,
     successMessage?: string
   ) => {
-    if (!token || !selectedStrategy || (!editingConfig && !overrideConfig))
+    if (!selectedStrategy || (!editingConfig && !overrideConfig))
       return
     setSaving(true)
     try {
@@ -624,6 +659,28 @@ export function StrategyStudioPage() {
       } else {
         config = simplifyConfig(source)
         config.language = language as 'zh' | 'en'
+      }
+      if (!token) {
+        if (activateAfter) {
+          requireGuestLogin(navigate)
+          return
+        }
+        const updated = {
+          ...selectedStrategy,
+          config,
+          updated_at: new Date().toISOString(),
+        }
+        writeGuestStrategies(
+          readGuestStrategies().map((item) =>
+            item.id === updated.id ? updated : item
+          )
+        )
+        setSelectedStrategy(updated)
+        setEditingConfig(editConfigFrom(config))
+        setHasChanges(false)
+        setConfigEditing(false)
+        notify.success('Draft saved in this browser session')
+        return
       }
       const response = await fetch(
         `${API_BASE}/api/strategies/${selectedStrategy.id}`,
@@ -647,6 +704,7 @@ export function StrategyStudioPage() {
         await api.activateStrategy(selectedStrategy.id)
       }
       setHasChanges(false)
+      setConfigEditing(false)
       notify.success(
         successMessage ||
           (activateAfter
@@ -675,6 +733,10 @@ export function StrategyStudioPage() {
 
   const startAutopilot = async () => {
     if (!selectedStrategy) return
+    if (!token) {
+      requireGuestLogin(navigate)
+      return
+    }
 
     setSaving(true)
     try {
@@ -683,6 +745,8 @@ export function StrategyStudioPage() {
       // mutates or activates the strategy as a side effect.
       const outcome = await launchAutopilot({
         scanIntervalMinutes: 15,
+        strategyId: selectedStrategy.id,
+        skipAI: isGridStrategy(editingConfig),
         ensureStrategy: async () => {
           let config: StrategyConfig
           if (isGridStrategy(editingConfig)) {
@@ -738,6 +802,10 @@ export function StrategyStudioPage() {
 
   const activateStrategy = async () => {
     if (!selectedStrategy) return
+    if (!token) {
+      requireGuestLogin(navigate)
+      return
+    }
     try {
       await api.activateStrategy(selectedStrategy.id)
       notify.success(
@@ -768,7 +836,13 @@ export function StrategyStudioPage() {
     )
     if (!ok) return
     try {
-      await api.deleteStrategy(selectedStrategy.id)
+      if (token) await api.deleteStrategy(selectedStrategy.id)
+      else
+        writeGuestStrategies(
+          readGuestStrategies().filter(
+            (item) => item.id !== selectedStrategy.id
+          )
+        )
       notify.success(
         text(language, '策略已删除', 'Strategy deleted', 'Strategi dihapus')
       )
@@ -875,7 +949,7 @@ export function StrategyStudioPage() {
   return (
     <DeepVoidBackground className="strand-strategy min-h-[calc(100vh-48px)] bg-strand-bg">
       <div className="strand-strategy-heading border-b border-strand-border bg-strand-bg px-5 py-4">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
           <div>
             <span className="mb-1 block text-[10px] font-semibold tracking-[0.14em] text-strand-gold">
               {t('pageStrategyEyebrow', language)}
@@ -888,11 +962,6 @@ export function StrategyStudioPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <PageSearch
-              value={pageQuery}
-              onChange={setPageQuery}
-              language={language}
-            />
             {hasChanges ? (
               <button
                 type="button"
@@ -954,15 +1023,7 @@ export function StrategyStudioPage() {
             {text(language, '我的策略', 'My strategies', 'Strategi saya')}
           </div>
           <div className="space-y-2">
-            {strategies
-              .filter((strategy) =>
-                !pageQuery.trim()
-                  ? true
-                  : strategy.name
-                      .toLowerCase()
-                      .includes(pageQuery.trim().toLowerCase())
-              )
-              .map((strategy) => (
+            {strategies.map((strategy) => (
               <button
                 key={strategy.id}
                 type="button"
@@ -970,6 +1031,7 @@ export function StrategyStudioPage() {
                   setSelectedStrategy(strategy)
                   setEditingConfig(editConfigFrom(strategy.config))
                   setHasChanges(false)
+                  setConfigEditing(false)
                 }}
                 className={`w-full rounded-lg border px-3 py-3 text-left transition ${
                   selectedStrategy?.id === strategy.id
@@ -1009,144 +1071,58 @@ export function StrategyStudioPage() {
           isGridStrategy(editingConfig) &&
           editingConfig?.grid_config ? (
             <div className="mx-auto max-w-5xl space-y-4">
-              <section className="rounded-lg border border-strand-border bg-strand-bg-lighter p-4">
-                <input
-                  value={selectedStrategy.name}
-                  onChange={(event) => {
-                    setSelectedStrategy({
-                      ...selectedStrategy,
-                      name: event.target.value,
-                    })
-                    setHasChanges(true)
-                  }}
-                  className="w-full bg-transparent text-lg font-semibold text-strand-text outline-hidden"
-                />
-                <input
-                  value={selectedStrategy.description || ''}
-                  onChange={(event) => {
-                    setSelectedStrategy({
-                      ...selectedStrategy,
-                      description: event.target.value,
-                    })
-                    setHasChanges(true)
-                  }}
-                  className="mt-1 w-full bg-transparent text-sm text-strand-text-muted outline-hidden"
-                />
-                {hasChanges ? (
-                  <div className="mt-2 text-xs text-strand-gold">
-                    {text(
-                      language,
-                      '有未保存更改',
-                      'Unsaved changes',
-                      'Perubahan belum disimpan'
-                    )}
+              {!configEditing ? (
+                <section className="rounded-lg border border-strand-border bg-strand-bg-lighter p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h2 className="text-lg font-semibold text-strand-text">
+                        {selectedStrategy.name}
+                      </h2>
+                      {selectedStrategy.description ? (
+                        <p className="mt-1 text-sm text-strand-text-muted">
+                          {selectedStrategy.description}
+                        </p>
+                      ) : null}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setConfigEditing(true)}
+                      className="shrink-0 rounded-lg border border-strand-border px-3 py-1.5 text-xs text-strand-text hover:border-strand-gold/40"
+                    >
+                      {text(language, '编辑策略', 'Edit strategy', 'Edit strategi')}
+                    </button>
                   </div>
-                ) : null}
-              </section>
-              <section className="rounded-lg border border-strand-border bg-strand-bg-lighter p-4">
-                <GridStrategyEditor
-                  language={language}
-                  value={editingConfig.grid_config}
-                  onChange={(grid: GridStrategyConfig) => {
-                    setEditingConfig({
-                      ...editingConfig,
-                      strategy_type: 'grid_trading',
-                      grid_config: grid,
-                    })
-                    setHasChanges(true)
-                  }}
-                />
-              </section>
-            </div>
-          ) : selectedStrategy && aiConfig && coinSource && indicators && risk ? (
-            <div className="mx-auto max-w-7xl space-y-4">
-              <section className="hidden rounded-lg border border-strand-border bg-strand-bg-lighter p-4">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="min-w-0 flex-1">
-                    <input
-                      value={selectedStrategy.name}
-                      onChange={(event) => {
-                        setSelectedStrategy({
-                          ...selectedStrategy,
-                          name: event.target.value,
-                        })
-                        setHasChanges(true)
-                      }}
-                      className="w-full bg-transparent text-lg font-semibold text-strand-text outline-hidden"
-                    />
-                    <input
-                      value={selectedStrategy.description || ''}
-                      onChange={(event) => {
-                        setSelectedStrategy({
-                          ...selectedStrategy,
-                          description: event.target.value,
-                        })
-                        setHasChanges(true)
-                      }}
-                      placeholder={text(
-                        language,
-                        '一句话策略说明',
-                        'One-line strategy note',
-                        'Catatan strategi satu baris'
-                      )}
-                      className="mt-1 w-full bg-transparent text-sm text-strand-text-muted outline-hidden placeholder:text-strand-text-muted/50"
-                    />
-                    {hasChanges ? (
-                      <div className="mt-2 text-xs text-strand-gold">
-                        {text(
-                          language,
-                          '有未保存更改',
-                          'Unsaved changes',
-                          'Perubahan belum disimpan'
-                        )}
+                  <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+                    {[
+                      [text(language, '标的', 'Symbol', 'Simbol'), editingConfig.grid_config.symbol],
+                      [text(language, '网格数量', 'Grid count', 'Jumlah grid'), String(editingConfig.grid_config.grid_count)],
+                      [text(language, '投入金额', 'Investment', 'Investasi'), `${editingConfig.grid_config.total_investment} USDT`],
+                      [text(language, '杠杆', 'Leverage', 'Leverage'), `${editingConfig.grid_config.leverage}x`],
+                      [
+                        text(language, '区间', 'Bounds', 'Batas'),
+                        editingConfig.grid_config.use_atr_bounds
+                          ? `ATR × ${editingConfig.grid_config.atr_multiplier}`
+                          : `${editingConfig.grid_config.lower_price} – ${editingConfig.grid_config.upper_price}`,
+                      ],
+                      [text(language, '分布', 'Distribution', 'Distribusi'), editingConfig.grid_config.distribution],
+                      [text(language, '最大回撤', 'Max drawdown', 'Drawdown maks'), `${editingConfig.grid_config.max_drawdown_pct}%`],
+                      [text(language, '止损', 'Stop loss', 'Stop loss'), `${editingConfig.grid_config.stop_loss_pct}%`],
+                      [text(language, '日亏上限', 'Daily loss limit', 'Batas rugi harian'), `${editingConfig.grid_config.daily_loss_limit_pct}%`],
+                    ].map(([label, value]) => (
+                      <div key={label}>
+                        <dt className="text-[11px] text-strand-text-muted">{label}</dt>
+                        <dd className="mt-0.5 text-sm text-strand-text">{value}</dd>
                       </div>
-                    ) : null}
-                  </div>
-                  <div className="hidden flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => saveStrategy(true)}
-                      disabled={saving}
-                      className="inline-flex items-center gap-2 rounded-lg bg-strand-success px-3 py-2 text-sm font-semibold text-strand-bg disabled:cursor-not-allowed disabled:opacity-45"
-                    >
-                      {saving ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Check className="h-4 w-4" />
-                      )}
-                      {text(
-                        language,
-                        '保存并使用',
-                        'Save and use',
-                        'Simpan dan gunakan'
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => saveStrategy()}
-                      disabled={saving || !hasChanges}
-                      className="inline-flex items-center gap-2 rounded-lg bg-strand-gold px-3 py-2 text-sm font-semibold text-strand-bg disabled:cursor-not-allowed disabled:opacity-45"
-                    >
-                      {saving ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Save className="h-4 w-4" />
-                      )}
-                      {text(language, '保存', 'Save', 'Simpan')}
-                    </button>
+                    ))}
+                  </dl>
+                  <div className="mt-4 flex flex-wrap gap-2">
                     {!selectedStrategy.is_active ? (
                       <button
                         type="button"
                         onClick={activateStrategy}
                         className="inline-flex items-center gap-2 rounded-lg border border-strand-success/30 bg-strand-success/10 px-3 py-2 text-sm text-strand-success hover:bg-strand-success/15"
                       >
-                        <Check className="h-4 w-4" />
-                        {text(
-                          language,
-                          '仅启用',
-                          'Activate only',
-                          'Aktifkan saja'
-                        )}
+                        {text(language, '启用', 'Activate', 'Aktifkan')}
                       </button>
                     ) : null}
                     {!selectedStrategy.is_active ? (
@@ -1160,8 +1136,211 @@ export function StrategyStudioPage() {
                       </button>
                     ) : null}
                   </div>
+                </section>
+              ) : (
+              <>
+              <StrategyIdentityEditor
+                language={language}
+                name={selectedStrategy.name}
+                description={selectedStrategy.description || ''}
+                hasChanges={hasChanges}
+                onName={(name) => {
+                  setSelectedStrategy({ ...selectedStrategy, name })
+                  setHasChanges(true)
+                }}
+                onDescription={(description) => {
+                  setSelectedStrategy({ ...selectedStrategy, description })
+                  setHasChanges(true)
+                }}
+                onCancel={() => {
+                  setEditingConfig(editConfigFrom(selectedStrategy.config))
+                  setSelectedStrategy(
+                    strategies.find((item) => item.id === selectedStrategy.id) ||
+                      selectedStrategy
+                  )
+                  setHasChanges(false)
+                  setConfigEditing(false)
+                }}
+              />
+              <section className="rounded-lg border border-strand-border bg-strand-bg-lighter p-4">
+                <GridStrategyEditor
+                  language={language}
+                  value={editingConfig.grid_config}
+                  onChange={(grid: GridStrategyConfig) => {
+                    setEditingConfig({
+                      ...editingConfig,
+                      strategy_type: 'grid_trading',
+                      grid_config: grid,
+                    })
+                    setHasChanges(true)
+                  }}
+                />
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => saveStrategy(true)}
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 rounded-lg bg-strand-success px-3 py-2 text-sm font-semibold text-strand-bg disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {saving ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Check className="h-4 w-4" />
+                    )}
+                    {text(
+                      language,
+                      '保存并使用',
+                      'Save and use',
+                      'Simpan dan gunakan'
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => saveStrategy()}
+                    disabled={saving || !hasChanges}
+                    className="inline-flex items-center gap-2 rounded-lg bg-strand-gold px-3 py-2 text-sm font-semibold text-strand-bg disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {saving ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Save className="h-4 w-4" />
+                    )}
+                    {text(language, '保存', 'Save', 'Simpan')}
+                  </button>
+                  {!selectedStrategy.is_active ? (
+                    <button
+                      type="button"
+                      onClick={activateStrategy}
+                      className="inline-flex items-center gap-2 rounded-lg border border-strand-success/30 bg-strand-success/10 px-3 py-2 text-sm text-strand-success hover:bg-strand-success/15"
+                    >
+                      {text(language, '启用', 'Activate', 'Aktifkan')}
+                    </button>
+                  ) : null}
                 </div>
               </section>
+              </>
+              )}
+              <BacktestPanel
+                strategyId={selectedStrategy?.id}
+                language={language}
+              />
+            </div>
+          ) : selectedStrategy && aiConfig && coinSource && indicators && risk ? (
+            <div className="mx-auto max-w-7xl space-y-4">
+              {!configEditing ? (
+                <>
+                  <section className="rounded-lg border border-strand-border bg-strand-bg-lighter p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h2 className="text-lg font-semibold text-strand-text">
+                          {selectedStrategy.name}
+                        </h2>
+                        {selectedStrategy.description ? (
+                          <p className="mt-1 text-sm text-strand-text-muted">
+                            {selectedStrategy.description}
+                          </p>
+                        ) : null}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setConfigEditing(true)}
+                        className="shrink-0 rounded-lg border border-strand-border px-3 py-1.5 text-xs text-strand-text hover:border-strand-gold/40"
+                      >
+                        {text(language, '编辑策略', 'Edit strategy', 'Edit strategi')}
+                      </button>
+                    </div>
+                    <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      {[
+                        [text(language, '最大持仓', 'Max positions'), String(risk.max_positions)],
+                        [text(language, '杠杆', 'Leverage'), `${risk.altcoin_max_leverage}x`],
+                        [
+                          text(language, '保证金上限', 'Margin cap'),
+                          `${Math.round((risk.max_margin_usage || 0) * 100)}%`,
+                        ],
+                        [
+                          text(language, '日亏闸门', 'Daily-loss gate'),
+                          `${risk.daily_loss_limit_pct ?? 0}%`,
+                        ],
+                        [
+                          text(language, '回撤闸门', 'Drawdown gate'),
+                          `${risk.max_drawdown_pct ?? 25}%`,
+                        ],
+                        [
+                          text(language, '候选标的', 'Coin universe'),
+                          coinSource.source_type === 'static'
+                            ? selectedSymbols.join(', ') || '—'
+                            : coinSource.source_type,
+                        ],
+                      ].map(([label, value]) => (
+                        <div key={label}>
+                          <dt className="text-[11px] text-strand-text-muted">{label}</dt>
+                          <dd className="mt-0.5 text-sm text-strand-text break-all">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    {aiConfig.custom_prompt ? (
+                      <p className="mt-4 text-sm leading-6 text-strand-text-muted">
+                        {aiConfig.custom_prompt}
+                      </p>
+                    ) : null}
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {!selectedStrategy.is_active ? (
+                        <button
+                          type="button"
+                          onClick={activateStrategy}
+                          className="inline-flex items-center gap-2 rounded-lg border border-strand-success/30 bg-strand-success/10 px-3 py-2 text-sm text-strand-success hover:bg-strand-success/15"
+                        >
+                          {text(language, '启用', 'Activate', 'Aktifkan')}
+                        </button>
+                      ) : null}
+                      {!selectedStrategy.is_active ? (
+                        <button
+                          type="button"
+                          onClick={deleteStrategy}
+                          className="inline-flex items-center gap-2 rounded-lg border border-strand-danger/25 bg-strand-danger/10 px-3 py-2 text-sm text-strand-danger hover:bg-strand-danger/15"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                          {text(language, '删除', 'Delete', 'Hapus')}
+                        </button>
+                      ) : null}
+                    </div>
+                  </section>
+                  <StrategyRiskHistory
+                    strategyId={selectedStrategy?.id}
+                    language={language}
+                  />
+                  <BacktestPanel
+                    strategyId={selectedStrategy?.id}
+                    language={language}
+                  />
+                </>
+              ) : (
+              <>
+              <StrategyIdentityEditor
+                language={language}
+                name={selectedStrategy.name}
+                description={selectedStrategy.description || ''}
+                hasChanges={hasChanges}
+                onName={(name) => {
+                  setSelectedStrategy({ ...selectedStrategy, name })
+                  setHasChanges(true)
+                }}
+                onDescription={(description) => {
+                  setSelectedStrategy({ ...selectedStrategy, description })
+                  setHasChanges(true)
+                }}
+                onCancel={() => {
+                  setEditingConfig(editConfigFrom(selectedStrategy.config))
+                  setSelectedStrategy(
+                    strategies.find((item) => item.id === selectedStrategy.id) ||
+                      selectedStrategy
+                  )
+                  setHasChanges(false)
+                  setConfigEditing(false)
+                }}
+                onSave={() => void saveStrategy()}
+                saving={saving}
+              />
 
               <section
                 id="strategy-risk-gates"
@@ -1761,6 +1940,8 @@ export function StrategyStudioPage() {
                   />
                 </div>
               </details>
+              </>
+              )}
             </div>
           ) : (
             <div className="flex h-full items-center justify-center">
@@ -1803,7 +1984,7 @@ function StrategyRiskHistory({
   language: string
 }) {
   const { data: traders } = useSWR(
-    strategyId ? ['strategy-risk-traders', strategyId] : null,
+    strategyId && !isGuest() ? ['strategy-risk-traders', strategyId] : null,
     () => api.getTraders(true)
   )
   const bound = (traders || []).filter((tr) => tr.strategy_id === strategyId)
@@ -1822,7 +2003,7 @@ function StrategyRiskHistory({
   )
 
   const { data: events, error: eventsError } = useSWR(
-    strategyId ? ['strategy-risk-events', strategyId] : null,
+    strategyId && !isGuest() ? ['strategy-risk-events', strategyId] : null,
     () => api.getRiskEvents({ strategy_id: strategyId, limit: 50 }),
     { refreshInterval: 30000 }
   )
@@ -1927,7 +2108,7 @@ function StrategyRiskHistory({
         <p className="mt-1 text-xs text-strand-danger">
           {zh ? '历史记录加载失败。' : 'Failed to load history.'}
         </p>
-      ) : !events ? (
+      ) : !events && !isGuest() ? (
         <p className="mt-1 text-xs text-strand-text-muted">
           {zh ? '加载中…' : 'Loading…'}
         </p>
@@ -2003,3 +2184,92 @@ function riskKindMeta(kind: string, zh: boolean): { label: string; tone: RiskTon
 }
 
 export default StrategyStudioPage
+
+function StrategyIdentityEditor({
+  language,
+  name,
+  description,
+  hasChanges,
+  onName,
+  onDescription,
+  onCancel,
+  onSave,
+  saving = false,
+}: {
+  language: string
+  name: string
+  description: string
+  hasChanges: boolean
+  onName: (value: string) => void
+  onDescription: (value: string) => void
+  onCancel: () => void
+  onSave?: () => void
+  saving?: boolean
+}) {
+  const field =
+    'w-full rounded-lg border border-strand-border bg-strand-bg px-3 py-2 text-sm text-strand-text outline-hidden focus:border-strand-gold placeholder:text-strand-text-muted'
+  return (
+    <section className="rounded-lg border border-strand-border bg-strand-bg-lighter p-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-sm font-semibold text-strand-text">
+            {text(language, '编辑策略', 'Edit strategy', 'Edit strategi')}
+          </h2>
+          {hasChanges ? (
+            <span className="text-xs text-strand-gold">
+              {text(language, '有未保存更改', 'Unsaved changes', 'Perubahan belum disimpan')}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-lg border border-strand-border px-3 py-1.5 text-xs text-strand-text hover:bg-strand-bg"
+          >
+            {text(language, '取消', 'Cancel', 'Batal')}
+          </button>
+          {onSave ? (
+            <button
+              type="button"
+              onClick={onSave}
+              disabled={saving || !hasChanges}
+              className="inline-flex items-center gap-2 rounded-lg bg-strand-gold px-3 py-1.5 text-xs font-semibold text-strand-bg disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              {text(language, '保存', 'Save', 'Simpan')}
+            </button>
+          ) : null}
+        </div>
+      </div>
+      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <label className="block min-w-0 text-xs text-strand-text-muted">
+          <span className="mb-1.5 block">
+            {text(language, '策略名称', 'Strategy name', 'Nama strategi')}
+          </span>
+          <input
+            value={name}
+            onChange={(event) => onName(event.target.value)}
+            className={field + ' font-semibold'}
+          />
+        </label>
+        <label className="block min-w-0 text-xs text-strand-text-muted">
+          <span className="mb-1.5 block">
+            {text(language, '策略说明', 'Description', 'Deskripsi')}
+          </span>
+          <input
+            value={description}
+            onChange={(event) => onDescription(event.target.value)}
+            placeholder={text(
+              language,
+              '一句话策略说明',
+              'One-line strategy note',
+              'Catatan strategi satu baris'
+            )}
+            className={field}
+          />
+        </label>
+      </div>
+    </section>
+  )
+}

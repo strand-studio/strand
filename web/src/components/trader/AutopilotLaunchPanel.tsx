@@ -21,6 +21,7 @@ import {
   buildStrategyPath,
 } from '../../router/paths'
 import type { RiskControlConfig } from '../../types/strategy'
+import { isGridStrategy } from '../../lib/strategy/isGridStrategy'
 import {
   ensureAutopilotStrategy,
   launchAutopilot,
@@ -219,7 +220,9 @@ export function AutopilotLaunchPanel({
   const [riskGates, setRiskGates] = useState<{
     strategyId?: string
     risk?: RiskControlConfig
+    grid?: boolean
   } | null>(null)
+  const gridLaunch = Boolean(riskGates?.grid)
   useEffect(() => {
     if (!isLoggedIn) {
       setRiskGates(null)
@@ -233,7 +236,12 @@ export function AutopilotLaunchPanel({
         if (s) {
           const risk =
             s.config?.risk_control ?? s.config?.ai_config?.risk_control
-          if (!cancelled) setRiskGates({ strategyId: s.id, risk })
+          if (!cancelled)
+            setRiskGates({
+              strategyId: s.id,
+              risk,
+              grid: isGridStrategy(s.config),
+            })
           return
         }
         const def = await api.getDefaultStrategyConfig()
@@ -258,7 +266,7 @@ export function AutopilotLaunchPanel({
   const aiModelId = aiModel?.id
   const preflightExchangeId = preflightExchange?.id
   useEffect(() => {
-    if (!isLoggedIn || !aiModelId || !preflightExchangeId) {
+    if (!isLoggedIn || !preflightExchangeId || (!gridLaunch && !aiModelId)) {
       setPreflight(null)
       return
     }
@@ -266,8 +274,9 @@ export function AutopilotLaunchPanel({
     const check = async () => {
       try {
         const result = await runLaunchPreflight({
-          ai_model_id: aiModelId,
+          ai_model_id: aiModelId || '',
           exchange_id: preflightExchangeId,
+          strategy_id: riskGates?.strategyId,
         })
         if (!cancelled) setPreflight(result)
       } catch {
@@ -280,16 +289,24 @@ export function AutopilotLaunchPanel({
       cancelled = true
       clearInterval(timer)
     }
-  }, [isLoggedIn, aiModelId, preflightExchangeId])
+  }, [
+    isLoggedIn,
+    aiModelId,
+    preflightExchangeId,
+    gridLaunch,
+    riskGates?.strategyId,
+  ])
 
   const preflightCheck = (id: string) =>
     preflight?.checks.find((check) => check.id === id)
 
   const aiModelCheck = preflightCheck('ai_model')
   // Only ok counts as ready — never warning.
-  const aiReady = aiModelCheck
-    ? checkIsPassing(aiModelCheck) && Boolean(aiModel)
-    : Boolean(aiModel)
+  const aiReady = gridLaunch
+    ? true
+    : aiModelCheck
+      ? checkIsPassing(aiModelCheck) && Boolean(aiModel)
+      : Boolean(aiModel)
 
   // A stored builder-approved flag is not proof that this saved signing agent
   // is still approved. A different Strand installation can replace the agent.
@@ -424,7 +441,7 @@ export function AutopilotLaunchPanel({
   }
 
   const handleLaunch = async () => {
-    if (!aiModel || !launchExchange) return
+    if ((!gridLaunch && !aiModel) || !launchExchange) return
     setLaunching(true)
     try {
       // Shared launch path (same as Strategy Studio): server preflight with
@@ -432,6 +449,8 @@ export function AutopilotLaunchPanel({
       const outcome = await launchAutopilot({
         ensureStrategy: ensureAutopilotStrategy,
         scanIntervalMinutes: 5,
+        strategyId: riskGates?.strategyId,
+        skipAI: gridLaunch,
       })
 
       if (!outcome.ok) {
@@ -470,22 +489,34 @@ export function AutopilotLaunchPanel({
     action?: JSX.Element
   }> = [
     {
-      title: isZh
-        ? '步骤 1 · 添加你自己的 AI API Key'
-        : 'Step 1 · Add your own AI API key',
-      detail: isZh
-        ? 'Strand 使用你自己的 AI 服务商密钥（DeepSeek、OpenAI、Claude、Qwen、Gemini、Grok、Kimi、MiniMax）。费用由服务商直接向你计费。'
-        : 'Strand uses your own AI provider key (DeepSeek, OpenAI, Claude, Qwen, Gemini, Grok, Kimi, MiniMax). The provider bills you directly.',
-      status: aiReady ? 'ready' : 'action',
-      meta: aiModel
-        ? `${aiModel.name || aiModel.provider}${
-            aiReady
-              ? ''
-              : ` · ${aiModelCheck?.message || (isZh ? '需要检查' : 'needs attention')}`
-          }`
+      title: gridLaunch
+        ? isZh
+          ? '步骤 1 · 网格策略无需 AI Key'
+          : 'Step 1 · Grid strategies skip the AI key'
         : isZh
-          ? '尚未配置 AI 模型'
-          : 'No AI model configured yet',
+          ? '步骤 1 · 添加你自己的 AI API Key'
+          : 'Step 1 · Add your own AI API key',
+      detail: gridLaunch
+        ? isZh
+          ? '当前激活策略是网格。启动 Autopilot 不需要自有 AI 模型 Key。'
+          : 'The active strategy is a grid. Autopilot can start without a BYOK model key.'
+        : isZh
+          ? 'Strand 使用你自己的 AI 服务商密钥（DeepSeek、OpenAI、Claude、Qwen、Gemini、Grok、Kimi、MiniMax）。费用由服务商直接向你计费。'
+          : 'Strand uses your own AI provider key (DeepSeek, OpenAI, Claude, Qwen, Gemini, Grok, Kimi, MiniMax). The provider bills you directly.',
+      status: aiReady ? 'ready' : 'action',
+      meta: gridLaunch
+        ? isZh
+          ? '网格策略已就绪'
+          : 'Grid strategy ready'
+        : aiModel
+          ? `${aiModel.name || aiModel.provider}${
+              aiReady
+                ? ''
+                : ` · ${aiModelCheck?.message || (isZh ? '需要检查' : 'needs attention')}`
+            }`
+          : isZh
+            ? '尚未配置 AI 模型'
+            : 'No AI model configured yet',
       action: (
         <button
           type="button"
@@ -623,7 +654,7 @@ export function AutopilotLaunchPanel({
   ]
 
   const renderPrimaryAction = () => {
-    if (!aiReady) {
+    if (!gridLaunch && !aiReady) {
       return (
         <button
           type="button"
@@ -713,7 +744,7 @@ export function AutopilotLaunchPanel({
         type="button"
         onClick={() => void handleLaunch()}
         disabled={launching || !allReady}
-        className="inline-flex items-center justify-center gap-2 rounded-lg bg-strand-gold px-4 py-3 text-sm font-bold text-white hover:bg-strand-accent disabled:cursor-not-allowed disabled:opacity-60"
+        className="ui-btn-primary ui-btn-lg"
       >
         {launching ? (
           <Loader2 className="h-4 w-4 animate-spin" />

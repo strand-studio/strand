@@ -1,0 +1,105 @@
+/* Shared dark-theme fixes for controls, overlays, and legacy component colors. */
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --ui-positive: #5dcc91;
+  --ui-negative: #ff8a80;
+}
+
+html[data-theme='dark'] .planning-page {
+  color-scheme: dark;
+}
+
+html[data-theme='dark'] :is(.bg-strand-gold, .bg-strand-accent).text-white,
+html[data-theme='dark'] .strand-auth button[type='submit'].bg-strand-gold {
+  background-color: #3459c9;
+  color: #fff;
+}
+
+html[data-theme='dark'] :is(.bg-strand-gold, .bg-strand-accent).text-white:hover:not(:disabled),
+html[data-theme='dark'] .strand-auth button[type='submit'].bg-strand-gold:hover:not(:disabled) {
+  background-color: #315bd0;
+}
+
+html[data-theme='dark'] .text-\[\#1A1813\] {
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .border-\[rgba\(26\,24\,19\,0\.14\)\] {
+  border-color: var(--panel-border);
+}
+
+html[data-theme='dark'] .text-\[\#b42318\],
+html[data-theme='dark'] .text-\[\#E0483B\] {
+  color: #ff8a80;
+}
+
+html[data-theme='dark'] .text-\[\#1f7a4d\] {
+  color: #5dcc91;
+}
+
+html[data-theme='dark'] .text-\[\#295be8\] {
+  color: var(--strand-accent);
+}
+
+html[data-theme='dark'] .text-\[\#c8860b\] {
+  color: #e8b85c;
+}
+
+html[data-theme='dark'] .onboarding-backdrop {
+  background: rgba(3, 7, 13, 0.72);
+}
+
+html[data-theme='dark'] select option,
+html[data-theme='dark'] select optgroup {
+  background-color: var(--panel-bg);
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] input:-webkit-autofill,
+html[data-theme='dark'] input:-webkit-autofill:hover,
+html[data-theme='dark'] input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text-primary);
+  -webkit-box-shadow: 0 0 0 1000px var(--panel-bg) inset;
+  caret-color: var(--text-primary);
+}
+
+html[data-theme='dark'] .recharts-default-tooltip {
+  background-color: var(--panel-bg) !important;
+  border-color: var(--panel-border) !important;
+  color: var(--text-primary) !important;
+}
+
+html[data-theme='dark'] .recharts-tooltip-label {
+  color: var(--text-primary) !important;
+}
+
+.auth-preferences {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.auth-preferences select,
+.auth-preferences button {
+  height: 32px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--panel-bg);
+  color: var(--text-primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.auth-preferences select {
+  padding: 0 8px;
+}
+
+.auth-preferences button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+}

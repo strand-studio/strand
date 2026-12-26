@@ -1,3 +1,4 @@
+import { AuthPreferences } from '../auth/AuthPreferences'
 import React, { useState, useEffect } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
@@ -137,6 +138,7 @@ export function SetupPage() {
       {/* Modal card */}
       <div className="relative z-10 flex min-h-screen items-center justify-center px-4 py-16">
         <div className="w-full max-w-sm animate-[fadeInUp_0.4s_ease-out]">
+          <AuthPreferences />
           {/* Logo + Title */}
           <div className="text-center mb-8">
             <div className="flex justify-center mb-4">

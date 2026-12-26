@@ -161,6 +161,38 @@ func TestSummarizeReplay(t *testing.T) {
 	}
 }
 
+func TestAIDecisionReplayOpensAndCloses(t *testing.T) {
+	bars := synthBars(80, 100, func(int) float64 { return 0.002 })
+	series := []replaySeries{{Symbol: "BTCUSDT", Bars: bars}}
+	p := baseParams()
+	openAt := bars[20].OpenTime + 60_000
+	closeAt := bars[40].OpenTime + 60_000
+	events := []aiReplayEvent{
+		{Time: openAt, Cycle: 1, Actions: []store.DecisionAction{{
+			Action: "open_long", Symbol: "BTCUSDT", Leverage: 3, StopLoss: 90, TakeProfit: 130, Success: true,
+		}}},
+		{Time: closeAt, Cycle: 2, Actions: []store.DecisionAction{{
+			Action: "close_long", Symbol: "BTCUSDT", Success: true,
+		}}},
+	}
+	res := runAIDecisionReplay(series, p, events, "binance")
+	if len(res.Trades) == 0 {
+		t.Fatal("expected at least one AI replay trade")
+	}
+	found := false
+	for _, tr := range res.Trades {
+		if tr.Symbol == "BTCUSDT" && tr.Side == "long" && tr.Reason == "signal_exit" {
+			found = true
+			if tr.StopLoss != 90 || tr.TakeProfit != 130 {
+				t.Fatalf("decision SL/TP not kept: %+v", tr)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("close_long did not produce signal_exit: %+v", res.Trades)
+	}
+}
+
 func TestBacktestUniverseAndSymbols(t *testing.T) {
 	got := backtestUniverse(nil, "", store.CoinSourceConfig{StaticCoins: []string{"BTCUSDT", "ETHUSDT"}}, "hyperliquid")
 	if len(got) != 2 || got[0] != "BTC" || got[1] != "ETH" {

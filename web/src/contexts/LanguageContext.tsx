@@ -2,10 +2,18 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
 import type { Language } from '../i18n/translations'
+import {
+  htmlLanguage,
+  isLanguage,
+  LANGUAGE_STORAGE_KEY as STORAGE_KEY,
+  readStoredLanguage,
+} from '../i18n/languages'
+import { activateLanguage } from '../i18n/runtime'
 
 interface LanguageContextType {
   language: Language
@@ -16,32 +24,41 @@ const LanguageContext = createContext<LanguageContextType | undefined>(
   undefined
 )
 
-const STORAGE_KEY = 'language'
-
-function readStoredLanguage(): Language {
-  const raw = localStorage.getItem(STORAGE_KEY)
-  if (raw === 'zh' || raw === 'en' || raw === 'id') return raw
-  // Prefer browser language on first visit
-  const nav = (navigator.language || '').toLowerCase()
-  if (nav.startsWith('zh')) return 'zh'
-  if (nav.startsWith('id')) return 'id'
-  return 'en'
-}
-
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<Language>(() =>
     readStoredLanguage()
   )
+  const requested = useRef(language)
+
+  const apply = (lang: Language, persist: boolean) => {
+    requested.current = lang
+    void activateLanguage(lang, () => {
+      document.documentElement.lang = htmlLanguage(lang)
+      if (persist) {
+        try {
+          localStorage.setItem(STORAGE_KEY, lang)
+        } catch {
+          // Keep the selected language for this session.
+        }
+      }
+      setLanguageState(lang)
+    })
+  }
 
   const setLanguage = (lang: Language) => {
-    localStorage.setItem(STORAGE_KEY, lang)
-    setLanguageState(lang)
+    if (isLanguage(lang)) apply(lang, true)
   }
 
   useEffect(() => {
-    document.documentElement.lang =
-      language === 'zh' ? 'zh-CN' : language === 'id' ? 'id' : 'en'
-  }, [language])
+    apply(requested.current, false)
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY && isLanguage(event.newValue)) {
+        apply(event.newValue, false)
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   return (
     <LanguageContext.Provider value={{ language, setLanguage }}>

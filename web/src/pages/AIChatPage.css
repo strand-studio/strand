@@ -148,6 +148,9 @@
   background: var(--chat-ok-soft);
 }
 
+:where(html[data-theme='dark']) .ai-chat-channel.is-ready {
+  border-color: #396a4f;
+}
 .ai-chat-channel.is-ready::before {
   background: var(--chat-ok);
 }
@@ -157,6 +160,9 @@
   background: var(--chat-warn-soft);
 }
 
+:where(html[data-theme='dark']) .ai-chat-channel.is-pending {
+  border-color: #6a5b39;
+}
 .ai-chat-channel.is-pending::before {
   background: #d4a017;
 }
@@ -208,12 +214,23 @@
   width: fit-content;
 }
 
+:where(html[data-theme='dark']) .ai-chat-tg-bind button,
+:where(html[data-theme='dark']) .ai-chat-bind-card button,
+:where(html[data-theme='dark']) .ai-chat-composer button {
+  background: #3459c9;
+  color: #fff;
+}
 .ai-chat-tg-bind button:hover,
 .ai-chat-bind-card button:hover,
 .ai-chat-composer button:hover:not(:disabled) {
   background: var(--chat-accent-hover);
 }
 
+:where(html[data-theme='dark']) .ai-chat-tg-bind button:hover,
+:where(html[data-theme='dark']) .ai-chat-bind-card button:hover,
+:where(html[data-theme='dark']) .ai-chat-composer button:hover:not(:disabled) {
+  background: #315bd0;
+}
 .ai-chat-bind-card {
   border: 1px solid #c9d6f5;
   border-radius: 12px;
@@ -224,6 +241,9 @@
   gap: 8px;
 }
 
+:where(html[data-theme='dark']) .ai-chat-bind-card {
+  border: 1px solid #39486a;
+}
 .ai-chat-bind-card p,
 .ai-chat-bind-card ol,
 .ai-chat-model-ok {
@@ -289,6 +309,10 @@
   transform: translateY(-1px);
 }
 
+:where(html[data-theme='dark']) .ai-chat-prompts button:hover,
+:where(html[data-theme='dark']) .ai-chat-tool-btn:hover {
+  border-color: #39476a;
+}
 .ai-chat-tools {
   display: flex;
   flex-direction: column;
@@ -438,6 +462,10 @@
   white-space: pre-wrap;
 }
 
+:where(html[data-theme='dark']) .ai-chat-bubble.user {
+  background: #3459c9;
+  color: #fff;
+}
 .ai-chat-bubble.assistant {
   align-self: flex-start;
   background: var(--chat-surface);
@@ -752,6 +780,14 @@
   padding: 7px 10px;
   font-size: 12px;
 }
+.ai-chat-session-search::placeholder {
+  color: var(--chat-muted, var(--text-secondary));
+}
+.ai-chat-session-search:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--chat-accent, var(--brand)) 45%, var(--chat-line));
+  box-shadow: none;
+}
 
 .ai-chat-sessions > button {
   align-self: flex-start;
@@ -817,6 +853,10 @@
   cursor: pointer;
 }
 
+:where(html[data-theme='dark']) .ai-chat-session-rename button {
+  background: #3459c9;
+  color: #fff;
+}
 .ai-chat-session.is-active {
   background: var(--chat-accent-soft);
   border-color: rgba(41, 91, 232, 0.2);

@@ -229,6 +229,19 @@ func (at *AutoTrader) GetGridRiskInfo() *GridRiskInfo {
 	if gridConfig == nil {
 		return &GridRiskInfo{}
 	}
+	if at.gridState == nil {
+		price := 0.0
+		if at.trader != nil {
+			price, _ = at.trader.GetMarketPrice(gridConfig.Symbol)
+		}
+		return &GridRiskInfo{
+			CurrentLeverage:     gridConfig.Leverage,
+			RecommendedLeverage: gridConfig.Leverage,
+			CurrentPrice:        price,
+			RegimeLevel:         "standard",
+			BreakoutLevel:       "none",
+		}
+	}
 
 	at.gridState.mu.RLock()
 	defer at.gridState.mu.RUnlock()

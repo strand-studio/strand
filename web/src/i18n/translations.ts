@@ -1,4 +1,6 @@
-export type Language = 'en' | 'zh' | 'id'
+import { translateText } from './runtime'
+
+export type Language = 'en' | 'fr' | 'zh' | 'ko' | 'es' | 'id'
 
 export const translations = {
   en: {
@@ -31,8 +33,13 @@ export const translations = {
     searchMarketsEmpty: 'No matching markets',
     pageSearchPlaceholder: 'Search this page',
     pageSearchAria: 'Search this page',
+    helpSearchPlaceholder: 'Search help',
     tradeOrderTab: 'Order',
     tradeAssistantTab: 'Assistant',
+    tradePanelChart: 'Chart',
+    tradePanelBook: 'Order book',
+    tradePanelTicket: 'Trade',
+    tradePanelAccount: 'Account',
     tradeBuyLong: 'Buy / Long',
     tradeSellShort: 'Sell / Short',
     tradeMarket: 'Market',
@@ -46,6 +53,18 @@ export const translations = {
     tradeQuote: 'Quote',
     trade24hChange: '24h Change',
     trade24hVolume: '24h Volume',
+    tradeStatusOnline: 'Online',
+    tradeStatusOffline: 'Offline',
+    tradeStatusChecking: 'Checking',
+    tradeStatusApi: 'API',
+    tradeStatusFeed: 'Feed',
+    tradeStatusBook: 'Book',
+    tradeStatusOk: 'ok',
+    tradeStatusDown: 'down',
+    tradeStatusLive: 'live',
+    tradeStatusStale: 'stale',
+    tradeStatusMainnet: 'Mainnet',
+    tradeStatusTestnet: 'Testnet',
     helpNav: 'Help',
     chatNav: 'Chat',
     pricingNav: 'Pricing',
@@ -399,6 +418,14 @@ export const translations = {
     settingsPasswordStrengthStrong: 'Strong',
     settingsShowPassword: 'Show password',
     settingsHidePassword: 'Hide password',
+    settingsChange: 'Change',
+    settingsSet: 'Set',
+    settingsConfigure: 'Configure',
+    settingsConfigured: 'Configured',
+    settingsNotSet: 'Not set',
+    settingsPasswordSet: 'Password is set',
+    settingsShowIpChecklist: 'Show IP allowlist steps',
+    settingsHideIpChecklist: 'Hide steps',
     settingsIpChecklistTitle: 'Server IP allowlist',
     settingsIpChecklistDesc: 'If the exchange restricts API keys by IP, allow this server before trading.',
     settingsIpChecklistCopy: 'Copy the server public IP:',
@@ -1376,7 +1403,7 @@ export const translations = {
       channels: 'Channels',
       webChat: 'Web chat',
       webChatReady: 'Available here · no extra binding',
-      notBoundHint: 'Not bound · paste Bot Token below',
+      notBoundHint: 'Not bound · configure a Bot Token to bind',
       boundAs: 'Bound {name}',
       tokenSavedWaiting: 'Token saved ({masked}) · waiting /start',
       botFatherStep: 'In Telegram open @BotFather → /newbot for a token',
@@ -1438,8 +1465,13 @@ export const translations = {
     searchMarketsEmpty: '没有匹配的市场',
     pageSearchPlaceholder: '搜索当前页',
     pageSearchAria: '搜索当前页',
+    helpSearchPlaceholder: '搜索帮助',
     tradeOrderTab: '下单',
     tradeAssistantTab: '助手',
+    tradePanelChart: '图表',
+    tradePanelBook: '盘口',
+    tradePanelTicket: '交易',
+    tradePanelAccount: '账户',
     tradeBuyLong: '买入 / 做多',
     tradeSellShort: '卖出 / 做空',
     tradeMarket: '市价',
@@ -1453,6 +1485,18 @@ export const translations = {
     tradeQuote: '计价',
     trade24hChange: '24h 涨跌',
     trade24hVolume: '24h 成交量',
+    tradeStatusOnline: '在线',
+    tradeStatusOffline: '离线',
+    tradeStatusChecking: '检测中',
+    tradeStatusApi: '接口',
+    tradeStatusFeed: '行情',
+    tradeStatusBook: '盘口',
+    tradeStatusOk: '正常',
+    tradeStatusDown: '中断',
+    tradeStatusLive: '实时',
+    tradeStatusStale: '延迟',
+    tradeStatusMainnet: '正式网',
+    tradeStatusTestnet: '测试网',
     helpNav: '帮助',
     chatNav: '对话',
     pricingNav: '定价',
@@ -1806,6 +1850,14 @@ export const translations = {
     settingsPasswordStrengthStrong: '强',
     settingsShowPassword: '显示密码',
     settingsHidePassword: '隐藏密码',
+    settingsChange: '更改',
+    settingsSet: '设置',
+    settingsConfigure: '配置',
+    settingsConfigured: '已配置',
+    settingsNotSet: '未设置',
+    settingsPasswordSet: '密码已设置',
+    settingsShowIpChecklist: '显示 IP 白名单步骤',
+    settingsHideIpChecklist: '收起步骤',
     settingsIpChecklistTitle: '服务器 IP 白名单',
     settingsIpChecklistDesc: '如果交易所按 IP 限制 API Key，交易前先把这台服务器加入白名单。',
     settingsIpChecklistCopy: '复制服务器公网 IP：',
@@ -2782,7 +2834,7 @@ export const translations = {
       channels: '渠道',
       webChat: '网页对话',
       webChatReady: '此处可用 · 无需额外绑定',
-      notBoundHint: '未绑定 · 在下方粘贴 Bot Token',
+      notBoundHint: '未绑定 · 配置 Bot Token 后再绑定',
       boundAs: '已绑定 {name}',
       tokenSavedWaiting: 'Token 已保存（{masked}）· 等待 /start',
       botFatherStep: '在 Telegram 打开 @BotFather → /newbot 获取 Token',
@@ -2844,8 +2896,13 @@ export const translations = {
     searchMarketsEmpty: 'Tidak ada pasar yang cocok',
     pageSearchPlaceholder: 'Cari di halaman ini',
     pageSearchAria: 'Cari di halaman ini',
+    helpSearchPlaceholder: 'Cari bantuan',
     tradeOrderTab: 'Order',
     tradeAssistantTab: 'Asisten',
+    tradePanelChart: 'Grafik',
+    tradePanelBook: 'Buku order',
+    tradePanelTicket: 'Trade',
+    tradePanelAccount: 'Akun',
     tradeBuyLong: 'Beli / Long',
     tradeSellShort: 'Jual / Short',
     tradeMarket: 'Market',
@@ -2859,6 +2916,18 @@ export const translations = {
     tradeQuote: 'Kuotasi',
     trade24hChange: 'Perubahan 24j',
     trade24hVolume: 'Volume 24j',
+    tradeStatusOnline: 'Online',
+    tradeStatusOffline: 'Offline',
+    tradeStatusChecking: 'Memeriksa',
+    tradeStatusApi: 'API',
+    tradeStatusFeed: 'Umpan',
+    tradeStatusBook: 'Buku',
+    tradeStatusOk: 'ok',
+    tradeStatusDown: 'putus',
+    tradeStatusLive: 'langsung',
+    tradeStatusStale: 'lambat',
+    tradeStatusMainnet: 'Mainnet',
+    tradeStatusTestnet: 'Testnet',
     helpNav: 'Bantuan',
     chatNav: 'Obrolan',
     pricingNav: 'Harga',
@@ -3211,6 +3280,14 @@ export const translations = {
     settingsPasswordStrengthStrong: 'Kuat',
     settingsShowPassword: 'Tampilkan kata sandi',
     settingsHidePassword: 'Sembunyikan kata sandi',
+    settingsChange: 'Ubah',
+    settingsSet: 'Atur',
+    settingsConfigure: 'Konfigurasi',
+    settingsConfigured: 'Sudah diatur',
+    settingsNotSet: 'Belum diatur',
+    settingsPasswordSet: 'Kata sandi sudah diatur',
+    settingsShowIpChecklist: 'Tampilkan langkah daftar izin IP',
+    settingsHideIpChecklist: 'Sembunyikan langkah',
     settingsIpChecklistTitle: 'Daftar izin IP server',
     settingsIpChecklistDesc: 'Jika bursa membatasi API key berdasarkan IP, izinkan server ini sebelum trading.',
     settingsIpChecklistCopy: 'Salin IP publik server:',
@@ -4187,7 +4264,7 @@ export const translations = {
       channels: 'Saluran',
       webChat: 'Chat web',
       webChatReady: 'Tersedia di sini · tanpa binding ekstra',
-      notBoundHint: 'Belum terhubung · tempel Bot Token di bawah',
+      notBoundHint: 'Belum terhubung · atur Bot Token untuk menghubungkan',
       boundAs: 'Terhubung {name}',
       tokenSavedWaiting: 'Token tersimpan ({masked}) · menunggu /start',
       botFatherStep: 'Di Telegram buka @BotFather → /newbot untuk token',
@@ -4227,13 +4304,29 @@ export function t(
   params?: Record<string, string | number>
 ): string {
   const keys = key.split('.')
-  let value: any = translations[lang]
-
-  for (const k of keys) {
-    value = value?.[k]
+  const find = (language: 'en' | 'zh' | 'id'): unknown => {
+    let value: any = translations[language]
+    for (const k of keys) {
+      value = value?.[k]
+    }
+    return value
   }
 
-  let text = typeof value === 'string' ? value : key
+  const value = lang === 'fr' || lang === 'ko' || lang === 'es' ? undefined : find(lang)
+  const fallback = find('en')
+  let text =
+    typeof value === 'string'
+      ? value
+      : typeof fallback === 'string'
+        ? translateText(fallback, lang)
+        : key
+  if (
+    (lang === 'zh' || lang === 'id') &&
+    typeof value === 'string' &&
+    value === fallback
+  ) {
+    text = translateText(value, lang)
+  }
 
   if (params) {
     Object.entries(params).forEach(([param, value]) => {

@@ -1,0 +1,156 @@
+/* Shared control sizing. Page chrome, tabs, and icon buttons keep their own layout. */
+:root {
+  --ui-btn-h: 32px;
+  --ui-btn-h-lg: 36px;
+  --ui-btn-radius: 8px;
+  --ui-btn-px: 12px;
+  --ui-btn-fs: 13px;
+}
+
+button {
+  filter: none;
+}
+
+button:hover:not(:disabled) {
+  filter: none;
+}
+
+.ui-btn,
+.ui-btn-primary,
+.ui-btn-secondary,
+.ui-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--ui-btn-h);
+  height: var(--ui-btn-h);
+  padding: 0 var(--ui-btn-px);
+  border-radius: var(--ui-btn-radius);
+  font-size: var(--ui-btn-fs);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ui-btn-lg {
+  min-height: var(--ui-btn-h-lg);
+  height: var(--ui-btn-h-lg);
+  padding: 0 14px;
+}
+
+.ui-btn-primary {
+  background: var(--strand-accent, #295be8);
+  border: 1px solid var(--strand-accent, #295be8);
+  color: #fff;
+}
+
+:where(html[data-theme='dark']) .ui-btn-primary {
+  background: #3459c9;
+  color: #fff;
+}
+.ui-btn-secondary,
+.ui-btn {
+  background: var(--panel-bg, #fff);
+  border: 1px solid var(--panel-border, rgba(25, 36, 52, 0.14));
+  color: var(--text-primary, #192434);
+}
+
+.ui-btn-ghost {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-secondary, #637087);
+}
+
+.strand-shell .ui-btn-primary,
+.planning-page .ui-btn-primary {
+  background: var(--strand-accent, #295be8) !important;
+  border-color: var(--strand-accent, #295be8) !important;
+  color: #fff !important;
+}
+
+:where(html[data-theme='dark']) .strand-shell .ui-btn-primary,
+:where(html[data-theme='dark']) .planning-page .ui-btn-primary {
+  background: #3459c9 !important;
+  color: #fff;
+}
+/* Unify common action buttons without flattening nav, tabs, or chart chrome. */
+.strand-shell
+  button:not(.strand-nav-link):not(.strand-nav-more-trigger):not(.strand-home):not(.strand-nav-toggle):not(
+    .strand-sign-in
+  ):not(.strand-nav-search):not(.strand-lang-select):not(.strand-theme-toggle):not(
+    .strand-user-button
+  ):not([role='tab']):not(.trade-pair-trigger) {
+  min-height: var(--ui-btn-h);
+  border-radius: var(--ui-btn-radius);
+}
+
+.strand-shell .strand-market-search button,
+.strand-shell .strand-market-search-venues button {
+  min-height: 0;
+  height: auto;
+}
+
+.strand-shell .strand-market-search header button {
+  min-height: 28px;
+  height: 28px;
+  width: 28px;
+}
+
+.strand-shell .strand-strategy-heading button {
+  min-height: var(--ui-btn-h) !important;
+  height: var(--ui-btn-h);
+  border-radius: var(--ui-btn-radius) !important;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.strand-shell .strand-strategy-heading button:not(.bg-strand-gold) {
+  color: var(--text-primary) !important;
+}
+
+.config-page .config-primary {
+  background: var(--strand-accent, #295be8);
+  border-color: var(--strand-accent, #295be8);
+  min-height: var(--ui-btn-h);
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+:where(html[data-theme='dark']) .config-page .config-primary {
+  background: #3459c9;
+}
+.planning-page button {
+  min-height: var(--ui-btn-h);
+  border-radius: var(--ui-btn-radius);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.planning-page .planning-primary,
+.trade-ticket-submit {
+  min-height: var(--ui-btn-h-lg) !important;
+  border-radius: var(--ui-btn-radius) !important;
+  font-size: 13px !important;
+}
+
+.trade-rail-tabs button,
+.frontier-depth-tabs button,
+.trade-terminal .planning-chart-pane button,
+.strand-fallback-toolbar button {
+  min-height: 26px;
+}
+
+.ai-chat-tool-btn {
+  min-height: var(--ui-btn-h);
+  border-radius: var(--ui-btn-radius) !important;
+}
+
+.chart-symbol-search,
+.chart-symbol-search:focus {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 0;
+}

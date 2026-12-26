@@ -13,7 +13,6 @@ import { t } from '../../i18n/translations'
 import { PunkAvatar, getTraderAvatar } from '../common/PunkAvatar'
 import { DeepVoidBackground } from '../common/DeepVoidBackground'
 import { ROUTES } from '../../router/paths'
-import { PageSearch } from '../common/PageSearch'
 
 export function CompetitionPage() {
   const { language } = useLanguage()
@@ -21,7 +20,7 @@ export function CompetitionPage() {
   const isLoggedIn = Boolean(user && token)
   const [selectedTrader, setSelectedTrader] = useState<any>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const [pageQuery, setPageQuery] = useState('')
+  const [editingRules, setEditingRules] = useState(false)
 
   const { data: me } = useSWR(
     isLoggedIn ? 'me' : null,
@@ -85,74 +84,96 @@ export function CompetitionPage() {
           : ''}
       </p>
       {me?.is_admin ? (
-        <form
-          className="mt-3 grid gap-2 sm:grid-cols-4"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void api
-              .saveCompetitionRules({
-                reference_initial_usd: Number(ruleDraft.reference) || 1000,
-                scoring: ruleDraft.scoring,
-                start_at: ruleDraft.start
-                  ? new Date(ruleDraft.start).toISOString()
-                  : '',
-                end_at: ruleDraft.end ? new Date(ruleDraft.end).toISOString() : '',
-              })
-              .then(() => mutateCompetition())
-              .catch(() => undefined)
-          }}
-        >
-          <input
-            className="rounded border border-strand-border bg-strand-bg px-2 py-1 text-xs"
-            value={ruleDraft.reference}
-            onChange={(e) =>
-              setRuleDraft((d) => ({ ...d, reference: e.target.value }))
-            }
-            aria-label="Reference initial USD"
-          />
-          <select
-            className="rounded border border-strand-border bg-strand-bg px-2 py-1 text-xs"
-            value={ruleDraft.scoring}
-            onChange={(e) =>
-              setRuleDraft((d) => ({ ...d, scoring: e.target.value }))
-            }
-          >
-            <option value="pnl_pct">pnl_pct</option>
-            <option value="normalized_initial">normalized_initial</option>
-            <option value="window_equity">window_equity</option>
-          </select>
-          <input
-            type="datetime-local"
-            className="rounded border border-strand-border bg-strand-bg px-2 py-1 text-xs"
-            value={ruleDraft.start}
-            onChange={(e) =>
-              setRuleDraft((d) => ({ ...d, start: e.target.value }))
-            }
-            aria-label="Window start"
-          />
-          <input
-            type="datetime-local"
-            className="rounded border border-strand-border bg-strand-bg px-2 py-1 text-xs"
-            value={ruleDraft.end}
-            onChange={(e) =>
-              setRuleDraft((d) => ({ ...d, end: e.target.value }))
-            }
-            aria-label="Window end"
-          />
+        <div className="mt-3">
           <button
-            type="submit"
-            className="rounded bg-strand-gold px-3 py-1 text-xs font-semibold text-strand-bg sm:col-span-4"
+            type="button"
+            onClick={() => setEditingRules((v) => !v)}
+            className="rounded-lg border border-strand-border px-3 py-1.5 text-xs text-strand-text hover:border-strand-gold/40"
           >
-            {language === 'zh' ? '保存竞赛规则' : 'Save competition rules'}
+            {editingRules
+              ? language === 'zh'
+                ? '取消'
+                : 'Cancel'
+              : language === 'zh'
+                ? '设置竞赛规则'
+                : 'Set competition rules'}
           </button>
-        </form>
+          {editingRules ? (
+            <form
+              className="mt-3 grid gap-2 sm:grid-cols-4"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void api
+                  .saveCompetitionRules({
+                    reference_initial_usd: Number(ruleDraft.reference) || 1000,
+                    scoring: ruleDraft.scoring,
+                    start_at: ruleDraft.start
+                      ? new Date(ruleDraft.start).toISOString()
+                      : '',
+                    end_at: ruleDraft.end
+                      ? new Date(ruleDraft.end).toISOString()
+                      : '',
+                  })
+                  .then(() => {
+                    setEditingRules(false)
+                    return mutateCompetition()
+                  })
+                  .catch(() => undefined)
+              }}
+            >
+              <input
+                className="rounded border border-strand-border bg-strand-bg px-2 py-1 text-xs"
+                value={ruleDraft.reference}
+                onChange={(e) =>
+                  setRuleDraft((d) => ({ ...d, reference: e.target.value }))
+                }
+                aria-label="Reference initial USD"
+              />
+              <select
+                className="rounded border border-strand-border bg-strand-bg px-2 py-1 text-xs"
+                value={ruleDraft.scoring}
+                onChange={(e) =>
+                  setRuleDraft((d) => ({ ...d, scoring: e.target.value }))
+                }
+              >
+                <option value="pnl_pct">pnl_pct</option>
+                <option value="normalized_initial">normalized_initial</option>
+                <option value="window_equity">window_equity</option>
+              </select>
+              <input
+                type="datetime-local"
+                className="rounded border border-strand-border bg-strand-bg px-2 py-1 text-xs"
+                value={ruleDraft.start}
+                onChange={(e) =>
+                  setRuleDraft((d) => ({ ...d, start: e.target.value }))
+                }
+                aria-label="Window start"
+              />
+              <input
+                type="datetime-local"
+                className="rounded border border-strand-border bg-strand-bg px-2 py-1 text-xs"
+                value={ruleDraft.end}
+                onChange={(e) =>
+                  setRuleDraft((d) => ({ ...d, end: e.target.value }))
+                }
+                aria-label="Window end"
+              />
+              <button
+                type="submit"
+                className="rounded bg-strand-gold px-3 py-1 text-xs font-semibold text-strand-bg sm:col-span-4"
+              >
+                {language === 'zh' ? '保存竞赛规则' : 'Save competition rules'}
+              </button>
+            </form>
+          ) : null}
+        </div>
       ) : null}
     </div>
   ) : null
 
   if (!competition) {
     return (
-      <DeepVoidBackground className="py-8" disableAnimation>
+      <DeepVoidBackground className="strand-leaderboard py-8" disableAnimation>
         <div className="container mx-auto max-w-7xl px-4 md:px-8">
           <div className="space-y-6">
             <div className="animate-pulse bg-strand-bg-lighter border border-strand-gold/20 rounded-xl p-8">
@@ -180,7 +201,7 @@ export function CompetitionPage() {
   // If data returns but there are no traders, show the empty state
   if (!competition.traders || competition.traders.length === 0) {
     return (
-      <DeepVoidBackground className="py-8" disableAnimation>
+      <DeepVoidBackground className="strand-leaderboard py-8" disableAnimation>
         <div className="container mx-auto max-w-7xl px-4 md:px-8 space-y-8 animate-fade-in">
           {/* Competition Header - compact */}
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 md:gap-0">
@@ -227,7 +248,7 @@ export function CompetitionPage() {
                   }
                 }
               }}
-              className="inline-flex items-center justify-center rounded-sm bg-strand-gold px-4 py-2 text-sm font-semibold text-strand-bg hover:bg-strand-gold-highlight"
+              className="ui-btn-primary ui-btn-lg"
             >
               {isLoggedIn
                 ? t('autopilotNav', language)
@@ -244,21 +265,15 @@ export function CompetitionPage() {
   }
 
   // Sort by return percentage
-  const sortedTraders = [...competition.traders]
-    .filter((trader) =>
-      !pageQuery.trim()
-        ? true
-        : `${trader.trader_name} ${trader.trader_id}`
-            .toLowerCase()
-            .includes(pageQuery.trim().toLowerCase())
-    )
-    .sort((a, b) => b.total_pnl_pct - a.total_pnl_pct)
+  const sortedTraders = [...competition.traders].sort(
+    (a, b) => b.total_pnl_pct - a.total_pnl_pct
+  )
 
   // Find the leader
   const leader = sortedTraders[0]
 
   return (
-    <DeepVoidBackground className="py-8" disableAnimation>
+    <DeepVoidBackground className="strand-leaderboard py-8" disableAnimation>
       <div className="w-full px-4 md:px-8 space-y-8 animate-fade-in">
         {/* Competition Header - compact */}
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 md:gap-0">
@@ -281,11 +296,6 @@ export function CompetitionPage() {
               </p>
             </div>
           </div>
-          <PageSearch
-            value={pageQuery}
-            onChange={setPageQuery}
-            language={language}
-          />
           <div className="text-left md:text-right w-full md:w-auto">
             <div className="text-xs mb-1 text-strand-text-muted">
               {t('leader', language)}
@@ -457,11 +467,11 @@ export function CompetitionPage() {
                               trader.is_running
                                 ? {
                                     background: 'rgba(46, 139, 87, 0.1)',
-                                    color: '#2E8B57',
+                                    color: 'var(--ui-positive, #2E8B57)',
                                   }
                                 : {
                                     background: 'rgba(214, 67, 58, 0.1)',
-                                    color: '#D6433A',
+                                    color: 'var(--ui-negative, #D6433A)',
                                   }
                             }
                           >
@@ -560,7 +570,7 @@ export function CompetitionPage() {
                       {hasValidData && isWinning && gap > 0 && (
                         <div
                           className="text-xs font-semibold"
-                          style={{ color: '#2E8B57' }}
+                          style={{ color: 'var(--ui-positive, #2E8B57)' }}
                         >
                           {t('leadingBy', language, { gap: gap.toFixed(2) })}
                         </div>
@@ -568,7 +578,7 @@ export function CompetitionPage() {
                       {hasValidData && !isWinning && gap < 0 && (
                         <div
                           className="text-xs font-semibold"
-                          style={{ color: '#D6433A' }}
+                          style={{ color: 'var(--ui-negative, #D6433A)' }}
                         >
                           {t('behindBy', language, {
                             gap: Math.abs(gap).toFixed(2),

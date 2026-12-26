@@ -59,10 +59,23 @@ type closedTrade struct {
 	Record types.ClosedPnLRecord `json:"record"`
 }
 
+type limitOrder struct {
+	OrderID    string    `json:"order_id"`
+	ClientID   string    `json:"client_id"`
+	Symbol     string    `json:"symbol"`
+	Side       string    `json:"side"`
+	Price      float64   `json:"price"`
+	Quantity   float64   `json:"quantity"`
+	Leverage   int       `json:"leverage"`
+	ReduceOnly bool      `json:"reduce_only"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
 type bookState struct {
 	Positions []position     `json:"positions"`
 	Closed    []closedTrade  `json:"closed"`
 	Leverage  map[string]int `json:"leverage"`
+	Orders    []limitOrder   `json:"orders,omitempty"`
 }
 
 // Trader is a local futures account. Orders fill at the public mark price and never leave this process.
@@ -211,7 +224,137 @@ func (t *Trader) settleLocked() error {
 		t.closeLocked(pos, price, reason)
 	}
 	t.state.Positions = kept
+	t.fillLimitOrdersLocked()
 	return t.persistLocked()
+}
+
+func (t *Trader) fillLimitOrdersLocked() {
+	if len(t.state.Orders) == 0 {
+		return
+	}
+	kept := make([]limitOrder, 0, len(t.state.Orders))
+	for _, order := range t.state.Orders {
+		price, err := t.mark(order.Symbol)
+		if err != nil {
+			kept = append(kept, order)
+			continue
+		}
+		fill := (order.Side == "BUY" && price <= order.Price) || (order.Side == "SELL" && price >= order.Price)
+		if !fill {
+			kept = append(kept, order)
+			continue
+		}
+		if err := t.applyFillLocked(order.Symbol, order.Side, order.Quantity, order.Price, order.Leverage, order.ReduceOnly); err != nil {
+			kept = append(kept, order)
+		}
+	}
+	t.state.Orders = kept
+}
+
+func (t *Trader) applyFillLocked(symbol, side string, quantity, price float64, leverage int, reduceOnly bool) error {
+	if quantity <= 0 || price <= 0 {
+		return fmt.Errorf("invalid fill")
+	}
+	if leverage < 1 {
+		leverage = t.state.Leverage[symbol]
+	}
+	if leverage < 1 {
+		leverage = 1
+	}
+	idx := -1
+	for i, pos := range t.state.Positions {
+		if pos.Symbol == symbol {
+			idx = i
+			break
+		}
+	}
+	buy := side == "BUY"
+	if idx < 0 {
+		if reduceOnly {
+			return fmt.Errorf("no paper position on %s to reduce", symbol)
+		}
+		openSide := "long"
+		if !buy {
+			openSide = "short"
+		}
+		return t.openPositionLocked(symbol, openSide, quantity, price, leverage)
+	}
+	pos := t.state.Positions[idx]
+	sameSide := (buy && pos.Side == "long") || (!buy && pos.Side == "short")
+	if sameSide {
+		if reduceOnly {
+			return fmt.Errorf("reduce-only %s cannot add to %s", side, pos.Side)
+		}
+		return t.addToPositionLocked(idx, quantity, price, leverage)
+	}
+	closeQty := quantity
+	if closeQty > pos.Quantity {
+		closeQty = pos.Quantity
+	}
+	part := pos
+	part.Quantity = closeQty
+	t.closeLocked(part, price, "limit")
+	remain := pos.Quantity - closeQty
+	if remain > 1e-12 {
+		pos.Quantity = remain
+		t.state.Positions[idx] = pos
+	} else {
+		t.state.Positions = append(t.state.Positions[:idx], t.state.Positions[idx+1:]...)
+	}
+	leftover := quantity - closeQty
+	if leftover <= 1e-12 {
+		return nil
+	}
+	if reduceOnly {
+		return nil
+	}
+	openSide := "long"
+	if !buy {
+		openSide = "short"
+	}
+	return t.openPositionLocked(symbol, openSide, leftover, price, leverage)
+}
+
+func (t *Trader) openPositionLocked(symbol, side string, quantity, price float64, leverage int) error {
+	notional := price * quantity
+	fee := notional * feeRate
+	need := notional/float64(leverage) + fee
+	equity, _, used := t.equityLocked()
+	if equity-used < need {
+		return fmt.Errorf("paper account has insufficient margin")
+	}
+	t.cash -= fee
+	t.state.Leverage[symbol] = leverage
+	t.state.Positions = append(t.state.Positions, position{
+		Symbol:   symbol,
+		Side:     side,
+		Quantity: quantity,
+		Entry:    price,
+		Leverage: leverage,
+		OpenedAt: time.Now().UTC(),
+	})
+	return nil
+}
+
+func (t *Trader) addToPositionLocked(idx int, quantity, price float64, leverage int) error {
+	pos := t.state.Positions[idx]
+	notional := price * quantity
+	fee := notional * feeRate
+	need := notional/float64(leverage) + fee
+	equity, _, used := t.equityLocked()
+	if equity-used < need {
+		return fmt.Errorf("paper account has insufficient margin")
+	}
+	totalQty := pos.Quantity + quantity
+	pos.Entry = (pos.Entry*pos.Quantity + price*quantity) / totalQty
+	pos.Quantity = totalQty
+	if leverage > pos.Leverage {
+		pos.Leverage = leverage
+	}
+	t.cash -= fee
+	t.state.Positions[idx] = pos
+	t.state.Leverage[pos.Symbol] = pos.Leverage
+	return nil
 }
 
 func pnl(pos position, price float64) float64 {
@@ -517,7 +660,25 @@ func (t *Trader) CancelStopLossOrders(symbol string) error {
 func (t *Trader) CancelTakeProfitOrders(symbol string) error {
 	return t.clearTrigger(symbol, false, true)
 }
-func (t *Trader) CancelAllOrders(symbol string) error { return t.clearTrigger(symbol, true, true) }
+func (t *Trader) CancelAllOrders(symbol string) error {
+	if err := t.clearTrigger(symbol, true, true); err != nil {
+		return err
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if err := t.loadLocked(); err != nil {
+		return err
+	}
+	symbol = strings.ToUpper(strings.TrimSpace(symbol))
+	kept := make([]limitOrder, 0, len(t.state.Orders))
+	for _, order := range t.state.Orders {
+		if symbol != "" && order.Symbol != symbol {
+			kept = append(kept, order)
+		}
+	}
+	t.state.Orders = kept
+	return t.persistLocked()
+}
 func (t *Trader) CancelStopOrders(symbol string) error {
 	return t.clearTrigger(symbol, true, true)
 }
@@ -562,6 +723,10 @@ func (t *Trader) GetOpenOrders(symbol string) ([]types.OpenOrder, error) {
 	if err := t.loadLocked(); err != nil {
 		return nil, err
 	}
+	t.refreshPricesLocked()
+	if err := t.settleLocked(); err != nil {
+		return nil, err
+	}
 	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	var out []types.OpenOrder
 	for _, pos := range t.state.Positions {
@@ -579,5 +744,137 @@ func (t *Trader) GetOpenOrders(symbol string) ([]types.OpenOrder, error) {
 			out = append(out, types.OpenOrder{OrderID: pos.Symbol + "-tp", Symbol: pos.Symbol, Side: side, PositionSide: strings.ToUpper(pos.Side), Type: "TAKE_PROFIT_MARKET", StopPrice: pos.TakeProfit, Quantity: pos.Quantity, Status: "NEW"})
 		}
 	}
+	for _, order := range t.state.Orders {
+		if symbol != "" && order.Symbol != symbol {
+			continue
+		}
+		out = append(out, types.OpenOrder{
+			OrderID:  order.OrderID,
+			Symbol:   order.Symbol,
+			Side:     order.Side,
+			Type:     "LIMIT",
+			Price:    order.Price,
+			Quantity: order.Quantity,
+			Status:   "NEW",
+		})
+	}
 	return out, nil
+}
+
+var _ types.GridTrader = (*Trader)(nil)
+
+func (t *Trader) PlaceLimitOrder(req *types.LimitOrderRequest) (*types.LimitOrderResult, error) {
+	if req == nil || (req.Side != "BUY" && req.Side != "SELL") || req.Quantity <= 0 || req.Price <= 0 {
+		return nil, fmt.Errorf("invalid limit order request")
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if err := t.loadLocked(); err != nil {
+		return nil, err
+	}
+	t.refreshPricesLocked()
+	if err := t.settleLocked(); err != nil {
+		return nil, err
+	}
+	symbol := strings.ToUpper(strings.TrimSpace(req.Symbol))
+	if symbol == "" {
+		return nil, fmt.Errorf("symbol required")
+	}
+	leverage := req.Leverage
+	if leverage < 1 {
+		leverage = t.state.Leverage[symbol]
+	}
+	if leverage < 1 {
+		leverage = 1
+	}
+	t.state.Leverage[symbol] = leverage
+	mark, err := t.mark(symbol)
+	if err != nil {
+		return nil, err
+	}
+	marketable := (req.Side == "BUY" && mark <= req.Price) || (req.Side == "SELL" && mark >= req.Price)
+	if req.PostOnly && marketable {
+		return nil, fmt.Errorf("post-only order would take liquidity")
+	}
+	orderID := strings.TrimSpace(req.ClientID)
+	if orderID == "" {
+		orderID = fmt.Sprintf("paper-limit-%d", time.Now().UnixNano())
+	}
+	status := "NEW"
+	if marketable {
+		if err := t.applyFillLocked(symbol, req.Side, req.Quantity, mark, leverage, req.ReduceOnly); err != nil {
+			return nil, err
+		}
+		status = "FILLED"
+	} else {
+		t.state.Orders = append(t.state.Orders, limitOrder{
+			OrderID:    orderID,
+			ClientID:   req.ClientID,
+			Symbol:     symbol,
+			Side:       req.Side,
+			Price:      req.Price,
+			Quantity:   req.Quantity,
+			Leverage:   leverage,
+			ReduceOnly: req.ReduceOnly,
+			CreatedAt:  time.Now().UTC(),
+		})
+	}
+	if err := t.persistLocked(); err != nil {
+		return nil, err
+	}
+	return &types.LimitOrderResult{
+		OrderID:  orderID,
+		ClientID: req.ClientID,
+		Symbol:   symbol,
+		Side:     req.Side,
+		Price:    req.Price,
+		Quantity: req.Quantity,
+		Status:   status,
+	}, nil
+}
+
+func (t *Trader) CancelOrder(symbol, orderID string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if err := t.loadLocked(); err != nil {
+		return err
+	}
+	symbol = strings.ToUpper(strings.TrimSpace(symbol))
+	kept := make([]limitOrder, 0, len(t.state.Orders))
+	found := false
+	for _, order := range t.state.Orders {
+		if order.OrderID == orderID && (symbol == "" || order.Symbol == symbol) {
+			found = true
+			continue
+		}
+		kept = append(kept, order)
+	}
+	if !found {
+		return fmt.Errorf("paper order %s not found", orderID)
+	}
+	t.state.Orders = kept
+	return t.persistLocked()
+}
+
+func (t *Trader) GetOrderBook(symbol string, depth int) (bids, asks [][]float64, err error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.refreshPricesLocked()
+	price, err := t.mark(symbol)
+	if err != nil {
+		return nil, nil, err
+	}
+	if depth <= 0 {
+		depth = 1
+	}
+	tick := price * 0.0001
+	if tick <= 0 {
+		tick = 0.01
+	}
+	for i := 0; i < depth; i++ {
+		offset := tick * float64(i+1)
+		bids = append(bids, []float64{price - offset, 1})
+		asks = append(asks, []float64{price + offset, 1})
+	}
+	return bids, asks, nil
 }

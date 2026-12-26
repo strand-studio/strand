@@ -1,5 +1,8 @@
+import { currentLanguage } from '../../i18n/runtime'
+import { localeFor } from '../../i18n/languages'
 import { useEffect, useState } from 'react'
 import { planningAPI } from '../../lib/planning'
+import { isGuest } from '../../lib/guest'
 import { PlanningAI500 } from './PlanningAI500'
 import {
   loadFrontierPrefs,
@@ -42,7 +45,7 @@ export function FrontierMarkets({
   onSelect: (symbol: string) => void
   onAI500Markets?: (symbols: string[]) => void
 }) {
-  const [mode, setMode] = useState(venue === 'binance' ? 'ai500' : 'volume')
+  const [mode, setMode] = useState(venue === 'binance' && !isGuest() ? 'ai500' : 'volume')
   const [board, setBoard] = useState<Board | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -52,7 +55,7 @@ export function FrontierMarkets({
   const [prefs, setPrefs] = useState<FrontierPrefs>(() => loadFrontierPrefs())
   const [modeWatch, setModeWatch] = useState(false)
   useEffect(() => {
-    setMode(venue === 'binance' ? 'ai500' : 'volume')
+    setMode(venue === 'binance' && !isGuest() ? 'ai500' : 'volume')
     setSearch('')
     setLimit(12)
     setModeWatch(false)
@@ -237,7 +240,7 @@ export function FrontierMarkets({
           )}
           {current && (
             <small>
-              As of {new Date(current.fetched_at).toLocaleTimeString('en-US')} ·{' '}
+              As of {new Date(current.fetched_at).toLocaleTimeString(localeFor(currentLanguage()))} ·{' '}
               {rows.length} markets
               {mode === 'stocks'
                 ? ' · Includes US and international stock contracts'

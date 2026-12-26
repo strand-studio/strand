@@ -6,19 +6,21 @@ import {
   Download,
   Eye,
   EyeOff,
-  Lock,
   Upload,
   User,
 } from 'lucide-react'
 import { ResourcesHubPanel } from '../components/settings/ResourcesHubPanel'
 import { NotifyChannelsCard } from '../components/settings/NotifyChannelsCard'
+import { TelegramBotCard } from '../components/settings/TelegramBotCard'
+import { SettingEditRow } from '../components/settings/SettingEditRow'
 import { IpAllowlistChecklist } from '../components/common/IpAllowlistChecklist'
 import { useAuth } from '../contexts/AuthContext'
+import { GuestSignIn } from '../components/auth/GuestSignIn'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useTheme, type ThemeMode } from '../contexts/ThemeContext'
 import { t, type Language } from '../i18n/translations'
+import { LANGUAGE_OPTIONS, languageLabel as getLanguageLabel } from '../i18n/languages'
 import { api } from '../lib/api'
-import { PageSearch } from '../components/common/PageSearch'
 
 type Tab = 'account' | 'resources'
 
@@ -108,7 +110,6 @@ export function SettingsPage() {
   const [activeTab, setActiveTab] = useState<Tab>(() =>
     resolveTab(searchParams.get('tab'))
   )
-  const [pageQuery, setPageQuery] = useState('')
 
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -120,6 +121,11 @@ export function SettingsPage() {
   const [changingPassword, setChangingPassword] = useState(false)
   const [backupBusy, setBackupBusy] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [editingLanguage, setEditingLanguage] = useState(false)
+  const [editingTheme, setEditingTheme] = useState(false)
+  const [editingPassword, setEditingPassword] = useState(false)
+  const [showIpChecklist, setShowIpChecklist] = useState(false)
+  const [serverIPLoading, setServerIPLoading] = useState(false)
 
   useEffect(() => {
     if (!user) return
@@ -162,12 +168,14 @@ export function SettingsPage() {
   }
 
   useEffect(() => {
-    if (activeTab !== 'account') return
+    if (activeTab !== 'account' || !user) return
+    setServerIPLoading(true)
     void api
       .getServerIP()
       .then((res) => setServerIP(res.public_ip || ''))
       .catch(() => setServerIP(''))
-  }, [activeTab])
+      .finally(() => setServerIPLoading(false))
+  }, [activeTab, user])
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -213,6 +221,7 @@ export function SettingsPage() {
       setShowCurrent(false)
       setShowNext(false)
       setShowConfirm(false)
+      setEditingPassword(false)
     } catch (err) {
       toast.error(
         err instanceof Error
@@ -223,6 +232,25 @@ export function SettingsPage() {
       setChangingPassword(false)
     }
   }
+
+  const closePasswordEditor = () => {
+    setEditingPassword(false)
+    setCurrentPassword('')
+    setNewPassword('')
+    setConfirmPassword('')
+    setShowCurrent(false)
+    setShowNext(false)
+    setShowConfirm(false)
+  }
+
+  const languageLabel =
+    getLanguageLabel(language)
+  const themeLabel =
+    theme === 'light'
+      ? t('themeLight', language)
+      : theme === 'dark'
+        ? t('themeDark', language)
+        : t('themeSystem', language)
 
   const tabs: { key: Tab; label: string; icon: React.ReactNode }[] = [
     {
@@ -242,19 +270,9 @@ export function SettingsPage() {
       <div
         className={`mx-auto ${activeTab === 'resources' ? 'max-w-3xl' : 'max-w-2xl'}`}
       >
-        <h1 className="text-xl font-bold text-strand-text mb-3">
+        <h1 className="text-xl font-bold text-strand-text mb-4">
           {t('settingsTitle', language)}
         </h1>
-        <div className="strand-page-search-row">
-          <PageSearch
-            value={pageQuery}
-            onChange={(value) => {
-              setPageQuery(value)
-              if (value.trim()) changeTab('resources')
-            }}
-            language={language}
-          />
-        </div>
 
         <div className="flex gap-1 mb-6 bg-strand-bg-lighter border border-strand-border rounded-xl p-1">
           {tabs.map((tab) => (
@@ -275,10 +293,11 @@ export function SettingsPage() {
         </div>
 
         <div className="bg-strand-bg-lighter backdrop-blur-xl border border-strand-border rounded-2xl p-6">
-          {activeTab === 'resources' && <ResourcesHubPanel query={pageQuery} />}
+          {activeTab === 'resources' && (user ? <ResourcesHubPanel /> : <GuestSignIn />)}
 
           {activeTab === 'account' && (
             <div className="space-y-6">
+              {user ? (
               <div>
                 <p className="text-xs text-strand-text-muted mb-1">
                   {t('email', language)}
@@ -288,44 +307,66 @@ export function SettingsPage() {
                 </p>
               </div>
 
-              <div className="border-t border-strand-border/40 pt-6 space-y-4">
+              ) : (
+                <div>
+                  <GuestSignIn />
+                </div>
+              )}
+
+              <div className="border-t border-strand-border/40 pt-6 space-y-3">
                 <h3 className="text-sm font-semibold text-strand-text">
                   {t('preferences', language)}
                 </h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="block space-y-1.5">
-                    <span className="text-xs font-medium text-strand-text-muted">
-                      {t('language', language)}
-                    </span>
-                    <select
-                      value={language}
-                      onChange={(e) =>
-                        setLanguage(e.target.value as Language)
-                      }
-                      className="w-full rounded-xl border border-strand-border/40 bg-strand-bg px-3 py-2.5 text-sm text-strand-text"
-                    >
-                      <option value="en">English</option>
-                      <option value="zh">中文</option>
-                      <option value="id">Bahasa Indonesia</option>
-                    </select>
-                  </label>
-                  <label className="block space-y-1.5">
-                    <span className="text-xs font-medium text-strand-text-muted">
-                      {t('theme', language)}
-                    </span>
-                    <select
-                      value={theme}
-                      onChange={(e) => setTheme(e.target.value as ThemeMode)}
-                      className="w-full rounded-xl border border-strand-border/40 bg-strand-bg px-3 py-2.5 text-sm text-strand-text"
-                    >
-                      <option value="system">{t('themeSystem', language)}</option>
-                      <option value="light">{t('themeLight', language)}</option>
-                      <option value="dark">{t('themeDark', language)}</option>
-                    </select>
-                  </label>
-                </div>
+                <SettingEditRow
+                  title={t('language', language)}
+                  value={languageLabel}
+                  actionLabel={t('settingsChange', language)}
+                  cancelLabel={t('cancel', language)}
+                  open={editingLanguage}
+                  onOpen={() => setEditingLanguage(true)}
+                  onClose={() => setEditingLanguage(false)}
+                >
+                  <select
+                    value={language}
+                    onChange={(e) => {
+                      setLanguage(e.target.value as Language)
+                      setEditingLanguage(false)
+                    }}
+                    className="w-full rounded-xl border border-strand-border/40 bg-strand-bg px-3 py-2.5 text-sm text-strand-text"
+                  >
+                    {LANGUAGE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value} translate="no">
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </SettingEditRow>
+                <SettingEditRow
+                  title={t('theme', language)}
+                  value={themeLabel}
+                  actionLabel={t('settingsChange', language)}
+                  cancelLabel={t('cancel', language)}
+                  open={editingTheme}
+                  onOpen={() => setEditingTheme(true)}
+                  onClose={() => setEditingTheme(false)}
+                >
+                  <select
+                    value={theme}
+                    onChange={(e) => {
+                      setTheme(e.target.value as ThemeMode)
+                      setEditingTheme(false)
+                    }}
+                    className="w-full rounded-xl border border-strand-border/40 bg-strand-bg px-3 py-2.5 text-sm text-strand-text"
+                  >
+                    <option value="system">{t('themeSystem', language)}</option>
+                    <option value="light">{t('themeLight', language)}</option>
+                    <option value="dark">{t('themeDark', language)}</option>
+                  </select>
+                </SettingEditRow>
               </div>
 
+              {user && (
+                <>
               <div className="border-t border-strand-border/40 pt-6 space-y-3">
                 <h3 className="text-sm font-semibold text-strand-text">
                   {t('backupTitle', language)}
@@ -452,30 +493,46 @@ export function SettingsPage() {
               </div>
 
               <div className="border-t border-strand-border/40 pt-6">
-                <IpAllowlistChecklist language={language} serverIP={serverIP} />
+                <SettingEditRow
+                  title={t('settingsIpChecklistTitle', language)}
+                  value={
+                    serverIPLoading
+                      ? t('loading', language)
+                      : serverIP || t('settingsNotSet', language)
+                  }
+                  hint={t('settingsIpChecklistDesc', language)}
+                  actionLabel={t('settingsShowIpChecklist', language)}
+                  cancelLabel={t('settingsHideIpChecklist', language)}
+                  open={showIpChecklist}
+                  onOpen={() => setShowIpChecklist(true)}
+                  onClose={() => setShowIpChecklist(false)}
+                >
+                  <IpAllowlistChecklist
+                    language={language}
+                    serverIP={serverIP}
+                    embedded
+                  />
+                </SettingEditRow>
               </div>
 
               {isAdmin && (
-                <div className="border-t border-strand-border/40 pt-6">
+                <div className="space-y-6 border-t border-strand-border/40 pt-6">
+                  <TelegramBotCard language={language} />
                   <NotifyChannelsCard language={language} />
                 </div>
               )}
 
               <div className="border-t border-strand-border/40 pt-6">
-                <div className="rounded-2xl border border-strand-border/50 bg-strand-bg p-4 sm:p-5">
-                  <div className="mb-4 flex items-start gap-3">
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-strand-gold/10 text-strand-gold">
-                      <Lock size={16} />
-                    </span>
-                    <div>
-                      <h3 className="text-sm font-semibold text-strand-text">
-                        {t('changePassword', language)}
-                      </h3>
-                      <p className="mt-1 text-xs leading-5 text-strand-text-muted">
-                        {t('settingsPasswordHint', language)}
-                      </p>
-                    </div>
-                  </div>
+                <SettingEditRow
+                  title={t('changePassword', language)}
+                  value={t('settingsPasswordSet', language)}
+                  hint={t('settingsPasswordHint', language)}
+                  actionLabel={t('settingsChange', language)}
+                  cancelLabel={t('cancel', language)}
+                  open={editingPassword}
+                  onOpen={() => setEditingPassword(true)}
+                  onClose={closePasswordEditor}
+                >
                   <form onSubmit={handleChangePassword} className="space-y-4">
                     <PasswordField
                       id="current-password"
@@ -610,8 +667,10 @@ export function SettingsPage() {
                         : t('updatePassword', language)}
                     </button>
                   </form>
-                </div>
+                </SettingEditRow>
               </div>
+                </>
+              )}
             </div>
           )}
         </div>

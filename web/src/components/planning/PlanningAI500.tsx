@@ -1,5 +1,9 @@
+import { currentLanguage } from '../../i18n/runtime'
+import { localeFor } from '../../i18n/languages'
 import { useEffect, useState } from 'react'
 import { planningAPI } from '../../lib/planning'
+import { isGuest } from '../../lib/guest'
+import { GuestSignIn } from '../auth/GuestSignIn'
 import { formatRequestError } from '../../lib/requestErrors'
 
 type Board = {
@@ -26,7 +30,7 @@ export function PlanningAI500({
   const [search, setSearch] = useState('')
   const [revision, setRevision] = useState(0)
   useEffect(() => {
-    if (venue !== 'binance') return
+    if (venue !== 'binance' || isGuest()) return
     let current = true
     setLoading(true)
     setError('')
@@ -55,6 +59,14 @@ export function PlanningAI500({
     }
   }, [venue, revision, onMarkets])
   if (venue !== 'binance') return null
+  if (isGuest())
+    return (
+      <section className="planning-ai500" aria-label="Binance AI500 markets">
+        <p>
+          <GuestSignIn />
+        </p>
+      </section>
+    )
   const coins =
     board?.coins.filter((v) =>
       v.pair.toLowerCase().includes(search.toLowerCase())
@@ -104,7 +116,7 @@ export function PlanningAI500({
           </div>
           {!coins.length && <small>No matching AI500 markets.</small>}
           <small>
-            As of {new Date(board.fetched_at).toLocaleTimeString('en-US')} ·{' '}
+            As of {new Date(board.fetched_at).toLocaleTimeString(localeFor(currentLanguage()))} ·{' '}
             {board.coins.length} markets
           </small>
         </>

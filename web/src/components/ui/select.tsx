@@ -43,10 +43,15 @@ export function StrandSelect({ value, onChange, options, disabled, className, st
       if (dropdownRef.current?.contains(e.target as Node)) return
       setOpen(false)
     }
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
     document.addEventListener('mousedown', handleClose)
+    document.addEventListener('keydown', handleEscape)
     window.addEventListener('scroll', handleScroll, true)
     return () => {
       document.removeEventListener('mousedown', handleClose)
+      document.removeEventListener('keydown', handleEscape)
       window.removeEventListener('scroll', handleScroll, true)
     }
   }, [open, updatePos])

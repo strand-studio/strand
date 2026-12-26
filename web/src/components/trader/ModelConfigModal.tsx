@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { useDismissable } from '../../hooks/useDismissable'
 import { Trash2, Brain, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
 import type { AIModel } from '../../types'
@@ -47,6 +48,7 @@ export function ModelConfigModal({
   embedded = false,
   onStepChange,
 }: ModelConfigModalProps) {
+  useDismissable(!embedded, onClose)
   // When editing a configured row (id may be "<user>_openai"), prefer its
   // provider so the form shows the matching template type.
   // Add flow (no edit id / deep-link type) must start at the provider picker.

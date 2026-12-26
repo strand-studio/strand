@@ -11,7 +11,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts'
 import { api } from '../../lib/api'
-import { chartSurfaceColors } from '../../lib/themeColors'
+import { chartSurfaceColors, cssVar, observeChartTheme } from '../../lib/themeColors'
 import { useLanguage } from '../../contexts/LanguageContext'
 import type { DecisionAction, PositionReplayResponse } from '../../types'
 import { DecisionCard } from '../trader/DecisionCard'
@@ -114,16 +114,16 @@ function ReplayChart({
       axisLabelVisible: true,
       title: 'entry',
     })
-    if (pos.exit_price > 0) {
-      series.createPriceLine({
+    const exitLine = pos.exit_price > 0
+      ? series.createPriceLine({
         price: pos.exit_price,
-        color: '#64748b',
+        color: cssVar('--text-secondary', '#64748b'),
         lineWidth: 1,
         lineStyle: LineStyle.Solid,
         axisLabelVisible: true,
         title: 'exit',
       })
-    }
+      : null
     if (openAction?.stop_loss) {
       series.createPriceLine({
         price: openAction.stop_loss,
@@ -201,7 +201,18 @@ function ReplayChart({
 
     const onResize = () => chart.applyOptions({ width: el.clientWidth })
     window.addEventListener('resize', onResize)
+    const stopTheme = observeChartTheme(() => {
+      const next = chartSurfaceColors()
+      chart.applyOptions({
+        layout: { textColor: next.text },
+        grid: { vertLines: { color: next.grid }, horzLines: { color: next.grid } },
+        rightPriceScale: { borderColor: next.border },
+        timeScale: { borderColor: next.border },
+      })
+      exitLine?.applyOptions({ color: cssVar('--text-secondary', '#64748b') })
+    })
     return () => {
+      stopTheme()
       window.removeEventListener('resize', onResize)
       chart.remove()
       chartRef.current = null

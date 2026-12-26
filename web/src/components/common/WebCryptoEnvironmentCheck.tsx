@@ -111,7 +111,7 @@ export function WebCryptoEnvironmentCheck({
       </div>
     ),
     unsupported: () => (
-      <div className="text-xs" style={{ color: '#D6433A' }}>
+      <div className="text-xs" style={{ color: 'var(--ui-negative, #D6433A)' }}>
         <div className="flex items-start gap-2 mb-1">
           <ShieldAlert className="w-4 h-4 shrink-0" />
           <div className="font-semibold">

@@ -157,21 +157,21 @@ func (s *Service) consolePublicTraders(c *gin.Context) {
 }
 
 type createTraderBody struct {
-	Name                string `json:"name"`
-	AIModelID           string `json:"ai_model_id"`
-	ExchangeID          string `json:"exchange_id"`
-	StrategyID          string `json:"strategy_id"`
-	ScanIntervalMinutes int    `json:"scan_interval_minutes"`
-	IsCrossMargin       *bool  `json:"is_cross_margin"`
-	ShowInCompetition   *bool  `json:"show_in_competition"`
-	BTCETHLeverage      int    `json:"btc_eth_leverage"`
-	AltcoinLeverage     int    `json:"altcoin_leverage"`
-	TradingSymbols      string `json:"trading_symbols"`
-	CustomPrompt        string `json:"custom_prompt"`
-	OverrideBasePrompt  bool   `json:"override_base_prompt"`
+	Name                 string `json:"name"`
+	AIModelID            string `json:"ai_model_id"`
+	ExchangeID           string `json:"exchange_id"`
+	StrategyID           string `json:"strategy_id"`
+	ScanIntervalMinutes  int    `json:"scan_interval_minutes"`
+	IsCrossMargin        *bool  `json:"is_cross_margin"`
+	ShowInCompetition    *bool  `json:"show_in_competition"`
+	BTCETHLeverage       int    `json:"btc_eth_leverage"`
+	AltcoinLeverage      int    `json:"altcoin_leverage"`
+	TradingSymbols       string `json:"trading_symbols"`
+	CustomPrompt         string `json:"custom_prompt"`
+	OverrideBasePrompt   bool   `json:"override_base_prompt"`
 	SystemPromptTemplate string `json:"system_prompt_template"`
-	UseAI500            bool   `json:"use_ai500"`
-	UseOITop            bool   `json:"use_oi_top"`
+	UseAI500             bool   `json:"use_ai500"`
+	UseOITop             bool   `json:"use_oi_top"`
 }
 
 func (s *Service) consoleCreateTrader(c *gin.Context) {
@@ -187,7 +187,8 @@ func (s *Service) consoleCreateTrader(c *gin.Context) {
 		return
 	}
 	name := strings.TrimSpace(body.Name)
-	if name == "" || body.AIModelID == "" || body.ExchangeID == "" {
+	gridLaunch := strategyIsGrid(st, userID, body.StrategyID)
+	if name == "" || body.ExchangeID == "" || (!gridLaunch && strings.TrimSpace(body.AIModelID) == "") {
 		writeJSON(c, http.StatusBadRequest, gin.H{"error": "name / ai_model_id / exchange_id 必填"})
 		return
 	}
@@ -548,9 +549,9 @@ func (s *Service) consolePauseTrader(c *gin.Context) {
 	}
 	until := at.PauseTrading(time.Duration(hours*float64(time.Hour)), reason)
 	writeJSON(c, http.StatusOK, gin.H{
-		"ok":          true,
-		"paused":      true,
-		"stop_until":  until.Format(time.RFC3339),
+		"ok":           true,
+		"paused":       true,
+		"stop_until":   until.Format(time.RFC3339),
 		"pause_reason": reason,
 	})
 }
@@ -760,4 +761,34 @@ func (s *Service) consoleTraderConfig(c *gin.Context) {
 		}
 	}
 	writeJSON(c, http.StatusOK, out)
+}
+
+func (s *Service) consoleTraderGridRisk(c *gin.Context) {
+	st := s.eng.Store()
+	if st == nil {
+		writeErr(c, http.StatusServiceUnavailable, errStoreUnavailable)
+		return
+	}
+	userID := currentUserID(c)
+	id := c.Param("id")
+	full, err := st.Trader().GetFullConfig(userID, id)
+	if err != nil || full == nil || full.Trader == nil {
+		writeJSON(c, http.StatusNotFound, gin.H{"error": "trader not found", "error_key": "trader.not_found"})
+		return
+	}
+	tm := s.eng.Traders()
+	if tm == nil {
+		writeJSON(c, http.StatusBadRequest, gin.H{"error": "trading disabled", "error_key": "trading.disabled"})
+		return
+	}
+	at, err := tm.GetTrader(id)
+	if err != nil || at == nil {
+		writeJSON(c, http.StatusNotFound, gin.H{"error": "trader not loaded", "error_key": "trader.not_loaded"})
+		return
+	}
+	if !at.IsGridStrategy() {
+		writeJSON(c, http.StatusBadRequest, gin.H{"error": "trader is not a grid strategy", "error_key": "trader.not_grid"})
+		return
+	}
+	writeJSON(c, http.StatusOK, at.GetGridRiskInfo())
 }

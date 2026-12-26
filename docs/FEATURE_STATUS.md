@@ -1,6 +1,6 @@
 # Strand 功能状态清单（对照实现）
 
-> 对照日期：2026-12-25（本轮更新：Hyperliquid 风格整体 UI、Trade 承接市场切换）  
+> 对照日期：2026-12-26（本轮更新：控制台 Telegram 设置页、网格可无 AI 启动、AI 决策回放、Trade 只规划）  
 > 依据：`web/src/router/paths.ts`、`internal/api/router.go`、控制台页面与相关 handler。  
 > 图例：✅ 可用 · 🔶 部分可用 / 体验或链路不全 · ❌ 未做或表面有、实质不可用 · 🐛 标为完成但实现有缺陷
 
@@ -84,7 +84,8 @@
 |---|--------|----------|
 | 4.8 | Chat 多会话 | 会话按今天/昨天/更早分组，显示消息数、末条预览、上下文标的；✎ 重命名（Esc 取消）、× 删除（二次确认）；Stop 中断流式回复；切换模型写回会话（`PUT /chat/sessions/:id` 支持 `title` / `model_id`）；用户提问先落库，中断或报错时保留问题与已生成部分 |
 | 4.10 | K 线注入对话 | Trade / Chat 带 `symbol/exchange/interval`；每轮请求携带 `market_context`，后端拉 96 根 K 线算出 EMA20/50、RSI14、ATR14、区间位置、量比等写入提示词，并以 SSE `context` 事件推送上下文卡（指标 + 走势图）；15m/1h/4h/1d 可切换、可解除；同一焦点每会话只存一张卡，恢复会话时一并还原 |
-| 8.3 | 策略规则回放回测 | `POST /strategies/:id/backtest` 改为整账户逐 K 回放：杠杆、单仓比例、保证金上限、最大持仓、ATR 止损 + 策略盈亏比止盈、手续费、滑点、日亏与回撤硬闸；多标的共用账户（最多 5 个），输出收益、基准、超额、胜率、盈亏因子、最大回撤、敞口、逐笔成交、硬闸触发记录；入场信号以 EMA 交叉 + RSI 过滤代替 AI 信号（页面已注明） |
+| 8.3 | 策略规则回放回测 | `POST /strategies/:id/backtest` 改为整账户逐 K 回放：杠杆、单仓比例、保证金上限、最大持仓、ATR 止损 + 策略盈亏比止盈、手续费、滑点、日亏与回撤硬闸；多标的共用账户（最多 5 个），输出收益、基准、超额、胜率、盈亏因子、最大回撤、敞口、逐笔成交、硬闸触发记录；默认入场信号仍是 EMA 交叉 + RSI 过滤 |
+| P2 | AI 信号历史回放 | Strategy 回测可选「AI 决策回放」：按 Autopilot 已保存的成功决策开平仓，沿用决策止损止盈（缺省回退 ATR）；`mode=ai` + `trader_id` |
 | 7.5 | 历史仓位回放 | Portfolio「最近平仓」与「完整平仓历史」每行 ▶ 打开回放：持仓期 K 线（自动选 5m–1d）、开/平/止损/止盈价线、MFE/MAE 及利润捕获率、持仓期间权益、相关 AI 决策周期（可展开完整决策卡）；`GET /positions/replay` |
 | 7.6 | 决策详情 | 执行日志每个周期「详情」打开右侧抽屉：账户快照、每个动作的入场/止损/止盈/杠杆/置信度/盈亏比、提示词、思维链、执行日志；←/→ 切换相邻周期，Esc 关闭 |
 | 6.8 | 运行中参数热更新 | Portfolio 风控雷达下「运行参数」面板：扫描间隔、BTC/ETH 与山寨杠杆、最大持仓、保证金上限、单仓比例、最低置信度、最低盈亏比、日亏/回撤闸门；改动高亮 + 确认弹窗，写入绑定策略后共用该策略的 Autopilot 一并在下一周期生效（`PUT /traders/:id/runtime`，返回 `applied_live` / `shared_traders`） |
@@ -124,7 +125,7 @@
 | # | 功能点 | 证据要点 |
 |---|--------|----------|
 | 6.7 | 新手引导闭环 | `/welcome` 与未完成的 `/autopilot` 显示两步引导：先加 AI Key，再绑交易所。点服务商只跳到 Settings，不再提前结束；两步都就绪或用户跳过后才结束 |
-| E6.2 | 网格策略可编辑 | Strategy 页「新建网格」；非法 `grid_count` 返回 400 |
+| E6.2 | 网格策略可编辑 | Strategy 页「新建网格」；非法 `grid_count` 返回 400。网格启动不再强制 AI Key。没有 AI Key 时，每个周期按网格档位挂买卖限价单，不调用模型。模拟盘支持挂单与成交。Portfolio 通过 `GET /traders/:id/grid-risk` 加载网格风险面板 |
 | E6.5 | 备份与落盘加密 | 导出解密、导入再加密，明文不落库 |
 | 7.4 | 权益曲线 | 重复快照去重；跨天横轴显示日期。实盘曲线页面未用那个账户打开 |
 
@@ -132,7 +133,7 @@
 
 | # | 功能点 | 证据要点 |
 |---|--------|----------|
-| P1 | 模拟盘（Paper）账户 | 交易所类型 `paper`，无需 API Key。默认起始资金 10000 USDT，账本写入 `paper_books`。成交用 Binance 公开合约价（ticker 失败时回退 1 分钟 K 线），手续费约 0.04%。Mainnet / Testnet 视图都显示。设置页可创建并测试；Autopilot 启动仍需要自有 AI 模型 Key |
+| P1 | 模拟盘（Paper）账户 | 交易所类型 `paper`，无需 API Key。默认起始资金 10000 USDT，账本写入 `paper_books`。成交用 Binance 公开合约价（ticker 失败时回退 1 分钟 K 线），手续费约 0.04%。Mainnet / Testnet 视图都显示。设置页可创建并测试。模拟盘支持限价挂单，网格档位可以真正挂上。AI 策略启动仍需自有模型 Key；网格策略可不带 AI Key 启动，周期按档位挂单 |
 | 3.9 | 交易所权限探测矩阵 | `GET /api/exchanges/permissions` 按账户列出读取 / 交易 / 提现；Settings → Resources 展示对照表。模拟账户为可读、可交易、不可提现 |
 | E1.6 | Setup wallet（规划侧钱包） | Trade 设置里已嵌入 `HyperliquidWalletConnect`，语言跟随当前界面，不再写死英文 |
 
@@ -155,7 +156,7 @@
 | 1.8 | 多语言 en/zh/id | 核心导航有 | 错误提示、边缘文案参差 |
 | 3.5 | Aster / Lighter 绑定 | 表单内置绑定步骤与官网入口；地址 / 私钥长度 / Index / Signer≠主钱包 / 仅 Mainnet 即时校验，不合规禁用保存；服务端 `credential_format.go` 同规则兜底 | 待用真实 Aster / Lighter 账户实测一次 |
 | 3.8 | Testnet / Mainnet | Binance（合约测试网）/ Bybit（api-testnet）/ OKX（模拟交易）/ Hyperliquid 在凭证测试、Preflight、Autopilot、平仓全链路按账户切换；其余所勾测试网即拒绝。Autopilot 读该账户所在网络的公开 K 线（Binance/Bybit/Hyperliquid 测试网；OKX 模拟盘仍用正式网公开行情） | 待用各所测试网 Key 实测一次 |
-| 4.6 | Telegram Token 保存与引导 | `/api/telegram` + Messaging 通道 | 与「控制台 Bot `/start` 真绑定」未打通 |
+| 4.6 | Telegram Token 保存与引导 | Settings 账户页管理员卡片：保存 Token、轮询 `/start` 绑定、解绑 | 真 Bot `/start` 仍待用真实 Telegram 签收 |
 
 ---
 
@@ -189,10 +190,10 @@
 | # | 功能点 | 状态 | 说明 |
 |---|--------|------|------|
 | 2.8 | BYOK 服务商配额/余额展示 | 🔶 | Resources 显示近 30 日花费、可设月度预算进度与剩余；DeepSeek / Kimi 读取服务商余额。Gemini / OpenAI / Claude 不公开剩余配额 |
-| 4.7 | Telegram `/start` 真绑定 + 双向消息（控制台 Bot） | ❌ | Messaging 另线；控制台 Bot 双向未闭环 |
+| 4.7 | Telegram `/start` 真绑定 + 双向消息（控制台 Bot） | 🔶 | 设置页已能保存 Token 并等待 `/start`；真绑定待签收。Bot 只处理 `/start` `/status` `/help` `/unbind`，非命令消息忽略 |
 | 4.9 | Chat 工具写下单 | ❌ | **刻意只读**；实盘下单走 Autopilot |
 | 11.3 | 实盘 checklist 执行闭环 | 🔶 | `LAUNCH_CHECKLIST.md` 新增安全项与签收记录表；**待用真实账户签收** |
-| P2 | AI 信号历史回放 | ❌ | 策略回测用 EMA/RSI 代替 AI 信号；没有按历史 AI 决策回放 |
+| P2 | AI 信号历史回放 | ✅ | 回测可切换规则回放 / AI 决策回放；无历史决策时返回明确错误 |
 
 ### Portfolio 历史（原标软桩，校正）
 
@@ -211,9 +212,9 @@
 |---|--------|------|
 | E1.1 | 人机共策：compile / 对比 / 复核 | ✅ 主路径 |
 | E1.1b | Trade 页实盘提交（approve + execute） | 🔒 **刻意关闭**（2026-12-24 决定）：页面文案为「仅规划，实盘走 Autopilot」；后端 `/planning/approve`、`/execute` 路由保留 |
-| E1.2 | 市价 / 限价 / Ladder / TWAP 计划对比 | ✅/🔶 |
-| E1.3 | Planning chat（SSE）与会话偏好 | ✅/🔶 |
-| E1.4 | 账户/行情/插件（entry/data plugins、AI500） | ✅/🔶 |
+| E1.2 | 市价 / 限价 / Ladder / TWAP 计划对比 | ✅ 不足两个可对比计划时按钮禁用并提示先一起编译 |
+| E1.3 | Planning chat（SSE）与会话偏好 | ✅ 无模型时提示去 Settings 添加；Trade 页保持只复核 |
+| E1.4 | 账户/行情/插件（entry/data plugins、AI500） | ✅ 插件列表为空时给出明确说明 |
 | E1.5 | Live 平仓 `/planning/close-position` | ✅（Portfolio 走 `/traders/:id/close-position`） |
 | E1.6 | Setup wallet（规划侧钱包） | ✅ Trade 设置嵌入 Hyperliquid 钱包连接，并跟随界面语言 |
 
@@ -229,8 +230,8 @@
 
 | # | 功能点 | 状态 |
 |---|--------|------|
-| E3.1 | Messaging 多平台绑定（TG/飞书/钉钉/企微/微信/…） | ✅/🔶 Settings→Resources |
-| E3.2 | Conversation Agent（Claude Code / Codex / …） | ✅/🔶 |
+| E3.1 | Messaging 多平台绑定（TG/飞书/钉钉/企微/微信/…） | ✅ 绑定后探测连通；非 TG/Discord/Slack 开启告警时提示当前推送通道 |
+| E3.2 | Conversation Agent（Claude Code / Codex / …） | ✅ 确认保存前探测，失败原因留在面板上 |
 | E3.3 | Notify：Discord / Slack 告警通道 | ✅ 设置页 `NotifyChannelsCard`（保存 / 清除 Webhook、状态展示）；通道为全部署共享，`/api/notify/*` 已改为仅管理员可用，卡片也只对管理员显示 |
 | E3.4 | 控制台 Telegram `/status` 运维行 | 🔶 后端 ops 行有，Bot 绑定未闭环 |
 
@@ -255,7 +256,7 @@
 | # | 功能点 | 状态 |
 |---|--------|------|
 | E6.1 | Pricing 分档页 | ✅ 营销面 |
-| E6.2 | Grid 网格交易 | ✅/🔶 Strategy 页可新建、编辑、保存网格策略；保存时拒绝不合规参数（数量 5–50、杠杆 1–20、投入 > 0）。打开或保存不再把网格配置改写成 AI 策略。实盘启动仍需已配置的模型和交易所，本轮未用账户启动 |
+| E6.2 | Grid 网格交易 | ✅/🔶 Strategy 页可新建、编辑、保存网格策略；网格启动不再强制 AI Key。可用模拟盘启动。真实账户启动仍待签收 |
 | E6.3 | 按次付费链路 | 已移除（BYOK only） |
 | E6.5 | 备份导入导出 | ✅ Settings 导出（无密钥 / 含密钥）+ 导入。落盘加密开启时，含密钥导出返回解密后的明文，导入后再次以 `ENC:v1:` 写回（`TestBackupRoundTripKeepsSecretsEncrypted`）。策略以 "(restored)" 副本恢复 |
 | E6.6 | Hyperliquid 顶栏钱包连接 | ✅ |
@@ -285,13 +286,13 @@ E 遗漏大块   → 先补进本表，再标 A/B/C/D
 
 1. ~~Preflight / Onboarding 深链统一~~ ✅ · ~~风控硬闸 / Safe Mode 暴露~~ ✅ · ~~Markets→Chat/Trade~~ ✅  
 2. ~~Chat 多会话打磨 / K 线注入对话~~ ✅  
-3. ~~模拟盘（Paper）账户~~ ✅ 无需第三方交易所账户即可创建并测试；Autopilot 启动仍需自有 AI Key  
+3. ~~模拟盘（Paper）账户~~ ✅ 无需第三方交易所账户即可创建并测试；AI Autopilot 启动仍需自有 AI Key，网格策略可跳过  
 
 ### 建议 P2（差异化）
 
 1. Trade 执行类型与 Chart-to-order  
 2. Messaging 告警一致性 + 控制台 TG 真绑定（若仍要）  
-3. ~~策略规则回放~~ ✅（入场信号用 EMA/RSI 代替 AI；AI 信号历史回放待做）· 竞赛公平性  
+3. ~~策略规则回放~~ ✅ · ~~AI 信号历史回放~~ ✅ · 竞赛公平性  
 4. ~~BYOK 服务商配额展示~~ 🔶 预算进度与 DeepSeek/Kimi 余额已上；Gemini/OpenAI/Claude 仍无公开剩余配额 · ~~权限探测矩阵~~ ✅  
 
 ---
@@ -313,9 +314,9 @@ E 遗漏大块   → 先补进本表，再标 A/B/C/D
 # 统计（按校正后，约数）
 
 计数不再手动维护（以各表的状态列为准）。当前情况：
-- B 剩余 1.8、3.5、3.8、4.6。其中 3.5、3.8 待真实账户或测试网 Key 实测。
+- B 剩余 1.8、3.5、3.8、4.6。其中 3.5、3.8 待真实账户或测试网 Key 实测；4.6 设置页已补，真 `/start` 待签收。
 - C 实质坏：0 项。
-- D 仍开放：2.8、4.7、11.3、7.4，以及 AI 信号回放。4.9 与 Trade 实盘提交为刻意不做。模拟盘与权限探测矩阵已完成。
-- E 仍为 🔶 / ❌ 的有：E1.2–E1.4、E3.1、E3.2、E3.4、E6.2。E1.6 已校正为完成。
+- D 仍开放：2.8、4.7、11.3、7.4。4.9 与 Trade 实盘提交为刻意不做。P2 AI 决策回放已完成。模拟盘与权限探测矩阵已完成。
+- E 仍为 🔶 / ❌ 的有：E3.4（控制台 TG `/status` 真绑定待签收）。E1.2–E1.4、E3.1、E3.2、E6.2 本轮已收口。E1.6 已校正为完成。多语言与真实交易所签收按计划后置。
 
 > 加密与杠杆交易有本金损失风险；本清单描述软件能力，不构成收益承诺。

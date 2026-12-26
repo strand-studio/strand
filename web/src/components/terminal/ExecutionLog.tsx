@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { DecisionRecord } from '../../types'
 import { formatRequestError } from '../../lib/requestErrors'
 import { useLanguage } from '../../contexts/LanguageContext'
+import type { Language } from '../../i18n/translations'
 
 /**
  * ExecutionLog renders the AI trading agent's real decisions and order results
@@ -38,8 +39,10 @@ type Side = 'long' | 'short' | 'flat'
 // Trade side of an action token — drives badge color.
 function actionSide(action: string): Side {
   const a = action.toLowerCase()
-  if (a === 'open_long' || a === 'close_short') return 'long'
-  if (a === 'open_short' || a === 'close_long') return 'short'
+  if (a === 'open_long' || a === 'close_short' || a === 'place_buy_limit')
+    return 'long'
+  if (a === 'open_short' || a === 'close_long' || a === 'place_sell_limit')
+    return 'short'
   return 'flat'
 }
 
@@ -97,7 +100,7 @@ const TONE_GLYPH: Record<LogTone, string> = {
  */
 function cleanLog(
   raw: string,
-  language: 'en' | 'zh' | 'id' = 'en'
+  language: Language = 'en'
 ): string {
   let s = raw.replace(/^[\s└>•·]*[✓✗⚠❌]?\s*/, '').trim()
 
@@ -290,7 +293,7 @@ function Legend({
 
 interface CycleProps {
   record: DecisionRecord
-  language: 'en' | 'zh' | 'id'
+  language: Language
   onOpenDetail?: (record: DecisionRecord) => void
 }
 

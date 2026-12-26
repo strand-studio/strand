@@ -67,6 +67,17 @@ function TradingViewChartComponent({
   const [showExchangeDropdown, setShowExchangeDropdown] = useState(false)
   const [showSymbolDropdown, setShowSymbolDropdown] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  useEffect(() => {
+    if (!isFullscreen && !showExchangeDropdown && !showSymbolDropdown) return
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setIsFullscreen(false)
+      setShowExchangeDropdown(false)
+      setShowSymbolDropdown(false)
+    }
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [isFullscreen, showExchangeDropdown, showSymbolDropdown])
 
   // Update the internal symbol when the external defaultSymbol changes
   useEffect(() => {
@@ -131,7 +142,7 @@ function TradingViewChartComponent({
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai',
       theme: isDark ? 'dark' : 'light',
       style: '1',
-      locale: language === 'zh' ? 'zh_CN' : 'en',
+      locale: language === 'zh' ? 'zh_CN' : language,
       enable_publishing: false,
       backgroundColor: isDark ? '#0f141b' : '#f6f8fc',
       gridColor: isDark ? 'rgba(232,237,245,0.08)' : 'rgba(25,36,52,0.08)',

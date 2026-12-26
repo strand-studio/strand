@@ -6,7 +6,9 @@ import (
 	"strand/internal/kernel"
 	"strand/internal/logger"
 	"strand/internal/market"
+	"strand/internal/mcp"
 	"strand/internal/store"
+	"strings"
 	"sync"
 	"time"
 )
@@ -422,10 +424,15 @@ func (at *AutoTrader) RunGridCycle() error {
 		return fmt.Errorf("failed to build grid context: %w", err)
 	}
 
-	// Get AI decisions
-	decision, err := kernel.GetGridDecisions(gridCtx, at.mcpClient, gridConfig, lang)
-	if err != nil {
-		return fmt.Errorf("failed to get grid decisions: %w", err)
+	var decision *kernel.FullDecision
+	if at.hasGridAIKey() {
+		decision, err = kernel.GetGridDecisions(gridCtx, at.mcpClient, gridConfig, lang)
+		if err != nil {
+			return fmt.Errorf("failed to get grid decisions: %w", err)
+		}
+	} else {
+		logger.Infof("[Grid] No AI key configured; using rule-based grid placement")
+		decision = kernel.GetRuleGridDecisions(gridCtx, gridConfig)
 	}
 
 	// Check if trader is stopped before executing any decisions (prevent trades after Stop())
@@ -559,6 +566,20 @@ func (at *AutoTrader) executeGridDecision(d *kernel.Decision) error {
 		logger.Warnf("[Grid] Unknown action: %s", d.Action)
 		return nil
 	}
+}
+
+func (at *AutoTrader) hasGridAIKey() bool {
+	if strings.TrimSpace(at.config.CustomAPIKey) != "" ||
+		strings.TrimSpace(at.config.DeepSeekKey) != "" ||
+		strings.TrimSpace(at.config.QwenKey) != "" {
+		return true
+	}
+	if embedder, ok := at.mcpClient.(mcp.ClientEmbedder); ok {
+		if client := embedder.BaseClient(); client != nil && strings.TrimSpace(client.APIKey) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // IsGridStrategy returns true if current strategy is grid trading

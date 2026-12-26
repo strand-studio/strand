@@ -1,5 +1,6 @@
 import { api } from '../api'
 import { ApiError } from '../httpClient'
+import { isGridStrategy } from '../strategy/isGridStrategy'
 import {
   describeLaunchFailures,
   primarySetupTarget,
@@ -7,6 +8,7 @@ import {
 } from './preflight'
 import { resolveLaunchExchange, resolveLaunchModel } from './resolve'
 import type { LaunchOutcome } from './types'
+import type { Strategy } from '../../types'
 
 export const AUTOPILOT_TRADER_NAME = 'Strand Autopilot'
 const DEFAULT_STRATEGY_NAME = 'Strand Auto Strategy'
@@ -20,6 +22,27 @@ export interface LaunchAutopilotOptions {
    */
   ensureStrategy: () => Promise<string>
   scanIntervalMinutes?: number
+  /** Existing strategy id used for preflight (grid strategies skip the AI check). */
+  strategyId?: string
+  /** Grid strategies can launch without a BYOK model. */
+  skipAI?: boolean
+}
+
+async function peekLaunchStrategy(
+  preferredId?: string
+): Promise<Strategy | null> {
+  try {
+    const strategies = await api.getStrategies()
+    if (preferredId) {
+      const match = strategies.find((strategy) => strategy.id === preferredId)
+      if (match) return match
+    }
+    return (
+      strategies.find((strategy) => strategy.is_active) || strategies[0] || null
+    )
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -31,11 +54,18 @@ export interface LaunchAutopilotOptions {
 export async function launchAutopilot(
   options: LaunchAutopilotOptions
 ): Promise<LaunchOutcome> {
-  const { ensureStrategy, scanIntervalMinutes = 5 } = options
+  const {
+    ensureStrategy,
+    scanIntervalMinutes = 5,
+    strategyId: preferredStrategyId,
+    skipAI,
+  } = options
 
   try {
+    const existing = await peekLaunchStrategy(preferredStrategyId)
+    const gridLaunch = Boolean(skipAI) || isGridStrategy(existing?.config)
     const model = await resolveLaunchModel()
-    if (!model) {
+    if (!model && !gridLaunch) {
       return {
         ok: false,
         kind: 'setup',
@@ -57,8 +87,9 @@ export async function launchAutopilot(
     const exchange = exchangeResult.exchange
 
     const preflight = await runLaunchPreflight({
-      ai_model_id: model.id,
+      ai_model_id: model?.id || '',
       exchange_id: exchange.id,
+      strategy_id: preferredStrategyId || existing?.id,
     })
     if (!preflight.ready) {
       return {
@@ -72,13 +103,13 @@ export async function launchAutopilot(
       }
     }
 
-    const strategyId = await ensureStrategy()
+    const launchedStrategyId = await ensureStrategy()
 
     const traderRequest = {
       name: AUTOPILOT_TRADER_NAME,
-      ai_model_id: model.id,
+      ai_model_id: model?.id || '',
       exchange_id: exchange.id,
-      strategy_id: strategyId,
+      strategy_id: launchedStrategyId,
       scan_interval_minutes: scanIntervalMinutes,
       is_cross_margin: true,
       show_in_competition: true,
@@ -90,7 +121,7 @@ export async function launchAutopilot(
     // props/snapshots would create a duplicate "Strand Autopilot" — paying the
     // slow first-create cost again and orphaning dashboards onto a deleted id.
     const existingTraders = await api.getTraders(true)
-    const existing =
+    const existingTrader =
       existingTraders.find(
         (trader) => trader.trader_name === AUTOPILOT_TRADER_NAME
       ) ||
@@ -101,8 +132,8 @@ export async function launchAutopilot(
       ) ||
       null
 
-    const autopilot = existing
-      ? await api.updateTrader(existing.trader_id, traderRequest)
+    const autopilot = existingTrader
+      ? await api.updateTrader(existingTrader.trader_id, traderRequest)
       : await api.createTrader(traderRequest)
 
     if (!autopilot.is_running) {

@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useRef } from 'react'
 import { ExternalLink } from 'lucide-react'
 import type { FAQBlock, FAQCategory } from '../../data/faqData'
+import { useLanguage } from '../../contexts/LanguageContext'
+import { translateText } from '../../i18n/runtime'
 
 interface FAQContentProps {
   categories: FAQCategory[]
@@ -8,7 +10,9 @@ interface FAQContentProps {
 }
 
 /** Renders text with inline `code` spans (backtick syntax). */
-function InlineText({ text }: { text: string }) {
+function InlineText({ text: original }: { text: string }) {
+  const { language } = useLanguage()
+  const text = translateText(original, language)
   const parts = text.split(/(`[^`]+`)/g)
   return (
     <>

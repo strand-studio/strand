@@ -135,9 +135,17 @@ func buildResourcesUsage(st *store.Store, userID string, models []*store.AIModel
 	var monthUSD float64
 	var monthCalls int64
 	if charge := st.AICharge(); charge != nil {
-		todayUSD, todayCalls, todayByModel, todayByProvider := charge.GetSummaryDetailed("today")
-		weekUSD, weekCalls, weekByModel, weekByProvider := charge.GetSummaryDetailed("week")
-		monthUSD, monthCalls, _, _ = charge.GetSummaryDetailed("month")
+		traderIDs := make([]string, 0)
+		if traders, err := st.Trader().List(userID); err == nil {
+			for _, tr := range traders {
+				if tr != nil && strings.TrimSpace(tr.ID) != "" {
+					traderIDs = append(traderIDs, tr.ID)
+				}
+			}
+		}
+		todayUSD, todayCalls, todayByModel, todayByProvider := charge.GetSummaryDetailedForTraders("today", traderIDs)
+		weekUSD, weekCalls, weekByModel, weekByProvider := charge.GetSummaryDetailedForTraders("week", traderIDs)
+		monthUSD, monthCalls, _, _ = charge.GetSummaryDetailedForTraders("month", traderIDs)
 		out["spend"] = gin.H{
 			"today_usd":         todayUSD,
 			"today_calls":       todayCalls,

@@ -4,6 +4,7 @@ import { DeepVoidBackground } from '../common/DeepVoidBackground'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { t } from '../../i18n/translations'
 import { Link } from 'react-router'
+import { useDismissable } from '../../hooks/useDismissable'
 
 interface LoginRequiredOverlayProps {
   isOpen: boolean
@@ -18,6 +19,7 @@ export function LoginRequiredOverlay({
   featureName,
 }: LoginRequiredOverlayProps) {
   const { language } = useLanguage()
+  useDismissable(isOpen, onClose)
 
   const tr = (key: string, params?: Record<string, string | number>) =>
     t(`loginRequired.${key}`, language, params)

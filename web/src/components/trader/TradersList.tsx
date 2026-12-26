@@ -1,3 +1,4 @@
+import { localeFor } from '../../i18n/languages'
 import {
   Bot,
   Users,
@@ -335,7 +336,7 @@ function TraderRow({
                   trader.last_exit_reason,
                   trader.last_exit_at
                     ? new Date(trader.last_exit_at).toLocaleString(
-                        language === 'zh' ? 'zh-CN' : 'en-US'
+                        localeFor(language)
                       )
                     : '',
                 ]
@@ -356,7 +357,7 @@ function TraderRow({
           {startupHint ? (
             <div
               className="mt-1 text-[11px] leading-snug"
-              style={{ color: '#D6433A' }}
+              style={{ color: 'var(--ui-negative, #D6433A)' }}
               title={trader.startup_warning}
             >
               {startupHint}{' '}
@@ -373,7 +374,7 @@ function TraderRow({
           ) : (trader.last_runtime_error || trader.startup_warning) && (
             <div
               className="mt-1 text-[11px] leading-snug"
-              style={{ color: '#D6433A' }}
+              style={{ color: 'var(--ui-negative, #D6433A)' }}
               title={trader.last_runtime_error || trader.startup_warning}
             >
               {trader.last_runtime_error_code &&
@@ -455,7 +456,7 @@ function TraderRow({
               title={language === 'zh' ? 'Copy' : 'Copy'}
             >
               {isCopied ? (
-                <Check className="w-3 h-3" style={{ color: '#2E8B57' }} />
+                <Check className="w-3 h-3" style={{ color: 'var(--ui-positive, #2E8B57)' }} />
               ) : (
                 <Copy className="w-3 h-3" style={{ color: 'var(--text-tertiary)' }} />
               )}
@@ -474,11 +475,11 @@ function TraderRow({
               trader.is_running
                 ? {
                     background: 'rgba(46, 139, 87, 0.1)',
-                    color: '#2E8B57',
+                    color: 'var(--ui-positive, #2E8B57)',
                   }
                 : {
                     background: 'rgba(214, 67, 58, 0.1)',
-                    color: '#D6433A',
+                    color: 'var(--ui-negative, #D6433A)',
                   }
             }
           >
@@ -537,11 +538,11 @@ function TraderRow({
               trader.is_running
                 ? {
                     background: 'rgba(214, 67, 58, 0.1)',
-                    color: '#D6433A',
+                    color: 'var(--ui-negative, #D6433A)',
                   }
                 : {
                     background: 'rgba(46, 139, 87, 0.1)',
-                    color: '#2E8B57',
+                    color: 'var(--ui-positive, #2E8B57)',
                   }
             }
           >
@@ -560,7 +561,7 @@ function TraderRow({
               trader.show_in_competition !== false
                 ? {
                     background: 'rgba(46, 139, 87, 0.1)',
-                    color: '#2E8B57',
+                    color: 'var(--ui-positive, #2E8B57)',
                   }
                 : {
                     background: 'rgba(138, 132, 120, 0.1)',
@@ -604,7 +605,7 @@ function TraderRow({
             className="px-2 md:px-3 py-1.5 md:py-2 rounded-sm text-xs md:text-sm font-semibold transition-all hover:scale-105"
             style={{
               background: 'rgba(214, 67, 58, 0.1)',
-              color: '#D6433A',
+              color: 'var(--ui-negative, #D6433A)',
             }}
           >
             <Trash2 className="w-3 h-3 md:w-4 md:h-4" />

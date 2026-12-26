@@ -292,6 +292,30 @@ func (s *DecisionStore) GetRecordsByDate(traderID string, date time.Time) ([]*De
 	return records, nil
 }
 
+// ListRecordsInRange returns cycles with start <= timestamp <= end, oldest first.
+// Replay callers may request a larger window than the dashboard history helper.
+func (s *DecisionStore) ListRecordsInRange(traderID string, start, end time.Time, limit int) ([]*DecisionRecord, error) {
+	if limit <= 0 {
+		limit = 60
+	}
+	if limit > 5000 {
+		limit = 5000
+	}
+	var dbRecords []*DecisionRecordDB
+	err := s.db.Where("trader_id = ? AND timestamp >= ? AND timestamp <= ?", traderID, start, end).
+		Order("timestamp ASC").
+		Limit(limit).
+		Find(&dbRecords).Error
+	if err != nil {
+		return nil, fmt.Errorf("failed to query decision records: %w", err)
+	}
+	records := make([]*DecisionRecord, len(dbRecords))
+	for i, db := range dbRecords {
+		records[i] = db.toRecord()
+	}
+	return records, nil
+}
+
 // GetRecordsInRange returns up to limit cycles with start <= timestamp <= end, oldest first.
 func (s *DecisionStore) GetRecordsInRange(traderID string, start, end time.Time, limit int) ([]*DecisionRecord, error) {
 	if limit <= 0 || limit > 200 {

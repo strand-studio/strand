@@ -485,6 +485,182 @@ func GetGridDecisions(ctx *GridContext, mcpClient mcp.AIClient, config *store.Gr
 	}, nil
 }
 
+const ruleGridBand = 0.0005 // skip levels within 5 bps of the mark so orders stay maker-side
+
+// GetRuleGridDecisions places classic grid orders from level state when no AI key is configured.
+// Empty buy levels below the mark and empty sell levels above the mark get limit orders.
+// A filled buy places a sell on the next higher level; a filled sell places a buy on the next lower level.
+func GetRuleGridDecisions(ctx *GridContext, config *store.GridStrategyConfig) *FullDecision {
+	startTime := time.Now()
+	symbol := ""
+	if config != nil {
+		symbol = config.Symbol
+	}
+	if ctx != nil && ctx.Symbol != "" {
+		symbol = ctx.Symbol
+	}
+
+	decisions := []Decision{}
+	if ctx != nil && ctx.CurrentPrice > 0 && len(ctx.Levels) > 0 {
+		leverage := ctx.Leverage
+		if leverage <= 0 && config != nil {
+			leverage = config.Leverage
+		}
+		if leverage <= 0 {
+			leverage = 1
+		}
+		investment := ctx.TotalInvestment
+		gridCount := ctx.GridCount
+		if config != nil {
+			if investment <= 0 {
+				investment = config.TotalInvestment
+			}
+			if gridCount <= 0 {
+				gridCount = config.GridCount
+			}
+		}
+		if gridCount <= 0 {
+			gridCount = len(ctx.Levels)
+		}
+
+		claimed := make(map[int]bool, len(ctx.Levels))
+		for i, level := range ctx.Levels {
+			if level.State != "filled" {
+				continue
+			}
+			side := strings.ToLower(strings.TrimSpace(level.Side))
+			target := -1
+			action := ""
+			if side == "buy" || side == "" {
+				if i+1 < len(ctx.Levels) {
+					target = i + 1
+					action = "place_sell_limit"
+				}
+			} else if side == "sell" {
+				if i-1 >= 0 {
+					target = i - 1
+					action = "place_buy_limit"
+				}
+			}
+			if target < 0 || claimed[target] {
+				continue
+			}
+			next := ctx.Levels[target]
+			if next.State != "empty" || next.Price <= 0 || nearlyAtPrice(next.Price, ctx.CurrentPrice) {
+				continue
+			}
+			qty := level.PositionSize
+			if qty <= 0 {
+				qty = ruleGridQuantity(level, investment, gridCount, leverage, next.Price)
+			}
+			if qty <= 0 {
+				continue
+			}
+			decisions = append(decisions, Decision{
+				Symbol:     symbol,
+				Action:     action,
+				Price:      next.Price,
+				Quantity:   qty,
+				Leverage:   leverage,
+				LevelIndex: target,
+				Confidence: 85,
+				Reasoning:  "Rule grid: rest the opposite order on the next level after a fill",
+			})
+			claimed[target] = true
+		}
+
+		for i, level := range ctx.Levels {
+			if claimed[i] || level.State != "empty" || level.Price <= 0 {
+				continue
+			}
+			if nearlyAtPrice(level.Price, ctx.CurrentPrice) {
+				continue
+			}
+			side := strings.ToLower(strings.TrimSpace(level.Side))
+			if side == "" {
+				if level.Price < ctx.CurrentPrice {
+					side = "buy"
+				} else {
+					side = "sell"
+				}
+			}
+			if side == "buy" && level.Price >= ctx.CurrentPrice {
+				continue
+			}
+			if side == "sell" && level.Price <= ctx.CurrentPrice {
+				continue
+			}
+			qty := ruleGridQuantity(level, investment, gridCount, leverage, level.Price)
+			if qty <= 0 {
+				continue
+			}
+			action := "place_buy_limit"
+			if side == "sell" {
+				action = "place_sell_limit"
+			}
+			decisions = append(decisions, Decision{
+				Symbol:     symbol,
+				Action:     action,
+				Price:      level.Price,
+				Quantity:   qty,
+				Leverage:   leverage,
+				LevelIndex: i,
+				Confidence: 80,
+				Reasoning:  "Rule grid: rest empty level on the maker side of the mark",
+			})
+			claimed[i] = true
+		}
+	}
+
+	if len(decisions) == 0 {
+		decisions = []Decision{{
+			Symbol:     symbol,
+			Action:     "hold",
+			Confidence: 90,
+			Reasoning:  "Rule grid: current levels already have orders or sit on the mark",
+		}}
+	}
+
+	raw, _ := json.Marshal(decisions)
+	return &FullDecision{
+		SystemPrompt:        "rule_grid",
+		UserPrompt:          "deterministic grid placement without AI",
+		CoTTrace:            "no AI key; placed orders from grid level state",
+		Decisions:           decisions,
+		RawResponse:         string(raw),
+		AIRequestDurationMs: time.Since(startTime).Milliseconds(),
+		Timestamp:           time.Now(),
+	}
+}
+
+func nearlyAtPrice(levelPrice, currentPrice float64) bool {
+	if currentPrice <= 0 {
+		return true
+	}
+	delta := levelPrice - currentPrice
+	if delta < 0 {
+		delta = -delta
+	}
+	return delta/currentPrice <= ruleGridBand
+}
+
+func ruleGridQuantity(level GridLevelInfo, investment float64, gridCount, leverage int, price float64) float64 {
+	if price <= 0 {
+		return 0
+	}
+	if leverage <= 0 {
+		leverage = 1
+	}
+	margin := level.AllocatedUSD
+	if margin <= 0 && investment > 0 && gridCount > 0 {
+		margin = investment / float64(gridCount)
+	}
+	if margin <= 0 {
+		return 0
+	}
+	return margin * float64(leverage) / price
+}
+
 // parseGridDecisions parses AI response into grid decisions
 func parseGridDecisions(response string, symbol string) ([]Decision, error) {
 	// Try to find JSON array in response

@@ -78,6 +78,9 @@ export interface BacktestResult {
   assumptions?: Record<string, number>
   method?: string
   note?: string
+  trader_id?: string
+  trader_name?: string
+  decision_cycles?: number
   equity_curve: Array<{ time: number; equity: number; signal?: string }>
 }
 
@@ -163,6 +166,8 @@ export const strategyApi = {
       initial_balance?: number
       fee_bps?: number
       slippage_bps?: number
+      mode?: 'rule' | 'ai'
+      trader_id?: string
     }
   ): Promise<BacktestResult> {
     const result = await httpClient.post<BacktestResult>(

@@ -1,3 +1,5 @@
+import { currentLanguage } from '../../i18n/runtime'
+import { localeFor } from '../../i18n/languages'
 import { useState, useEffect, useMemo } from 'react'
 import { api } from '../../lib/api'
 import { useLanguage } from '../../contexts/LanguageContext'
@@ -41,7 +43,7 @@ function formatDate(value: number | string): string {
   if (!value) return '-'
   const date = new Date(value)
   if (isNaN(date.getTime())) return '-'
-  return date.toLocaleDateString('zh-CN', {
+  return date.toLocaleDateString(localeFor(currentLanguage()), {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
@@ -550,7 +552,7 @@ export function PositionHistory({ traderId, onReplay }: PositionHistoryProps) {
         style={{
           background: 'rgba(214, 67, 58, 0.1)',
           border: '1px solid rgba(214, 67, 58, 0.3)',
-          color: '#D6433A',
+          color: 'var(--ui-negative, #D6433A)',
         }}
       >
         {error}

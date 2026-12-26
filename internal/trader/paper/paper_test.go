@@ -3,6 +3,8 @@ package paper
 import (
 	"testing"
 	"time"
+
+	"strand/internal/trader/types"
 )
 
 func TestPaperOpenCloseAndStop(t *testing.T) {
@@ -33,6 +35,55 @@ func TestPaperOpenCloseAndStop(t *testing.T) {
 	closed, err := tr.GetClosedPnL(time.Time{}, 10)
 	if err != nil || len(closed) != 1 || closed[0].CloseType != "stop_loss" {
 		t.Fatalf("closed pnl: %v %+v", err, closed)
+	}
+}
+
+func TestPaperLimitOrdersRestAndFill(t *testing.T) {
+	price := 100.0
+	tr := New("acct-limit", "user", 10000, func(symbol string) (float64, error) { return price, nil })
+	buy, err := tr.PlaceLimitOrder(&types.LimitOrderRequest{
+		Symbol: "BTCUSDT", Side: "BUY", Price: 95, Quantity: 1, Leverage: 2, ClientID: "buy-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sell, err := tr.PlaceLimitOrder(&types.LimitOrderRequest{
+		Symbol: "BTCUSDT", Side: "SELL", Price: 105, Quantity: 1, Leverage: 2, ClientID: "sell-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	orders, err := tr.GetOpenOrders("BTCUSDT")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(orders) != 2 {
+		t.Fatalf("expected 2 resting orders, got %d", len(orders))
+	}
+	price = 94
+	orders, err = tr.GetOpenOrders("BTCUSDT")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(orders) != 1 || orders[0].OrderID != sell.OrderID {
+		t.Fatalf("buy should fill at 94, remaining=%+v buy=%s", orders, buy.OrderID)
+	}
+	positions, err := tr.GetPositions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(positions) != 1 || positions[0]["side"] != "long" {
+		t.Fatalf("expected long after buy fill, got %+v", positions)
+	}
+	if err := tr.CancelOrder("BTCUSDT", sell.OrderID); err != nil {
+		t.Fatal(err)
+	}
+	orders, err = tr.GetOpenOrders("BTCUSDT")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(orders) != 0 {
+		t.Fatalf("expected no resting orders after cancel, got %+v", orders)
 	}
 }
 

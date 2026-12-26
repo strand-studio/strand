@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useDismissable } from '../../hooks/useDismissable'
 import type {
   AIModel,
   Exchange,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react'
 import { httpClient } from '../../lib/httpClient'
 import { StrandSelect } from '../ui/select'
+import { isGridStrategy } from '../../lib/strategy/isGridStrategy'
 
 // Extract the name part after the underscore
 function getShortName(fullName: string): string {
@@ -159,6 +161,8 @@ export function TraderConfigModal({
     }
   }, [traderData, isEditMode, availableModels, availableExchanges])
 
+  useDismissable(isOpen, onClose)
+
   if (!isOpen) return null
 
   const handleInputChange = (field: keyof FormState, value: any) => {
@@ -195,7 +199,10 @@ export function TraderConfigModal({
   const selectedStrategy = strategies.find((s) => s.id === formData.strategy_id)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-xs p-4 overflow-y-auto">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-xs p-4 overflow-y-auto"
+      onClick={onClose}
+    >
       <div
         className="bg-strand-bg-lighter border border-strand-gold/20 rounded-xl shadow-2xl max-w-2xl w-full my-8"
         style={{ maxHeight: 'calc(100vh - 4rem)' }}
@@ -261,7 +268,11 @@ export function TraderConfigModal({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-sm text-strand-text block mb-2">
-                    {t('aiModelRequired', language)}
+                    {isGridStrategy(selectedStrategy?.config)
+                      ? language === 'zh'
+                        ? 'AI 模型（网格可选）'
+                        : 'AI model (optional for grid)'
+                      : t('aiModelRequired', language)}
                   </label>
                   <StrandSelect
                     value={formData.ai_model}
@@ -591,8 +602,9 @@ export function TraderConfigModal({
               disabled={
                 isSaving ||
                 !formData.trader_name ||
-                !formData.ai_model ||
-                !formData.exchange_id
+                !formData.exchange_id ||
+                (!isGridStrategy(selectedStrategy?.config) &&
+                  !formData.ai_model)
               }
               className="px-8 py-3 bg-strand-gold text-white rounded-lg hover:bg-strand-gold/90 transition-all duration-200 disabled:bg-strand-bg-deeper disabled:text-strand-text-muted disabled:cursor-not-allowed font-medium shadow-lg"
             >

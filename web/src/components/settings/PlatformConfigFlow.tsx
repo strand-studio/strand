@@ -140,7 +140,7 @@ export function PlatformConfigFlow({
         }
       } else {
         // Create probes the channel server-side and records the health result.
-        await messagingApi.createChannel({
+        const created = await messagingApi.createChannel({
           name: name.trim(),
           platform_type: schema.type,
           credentials: cleanCreds,
@@ -149,7 +149,19 @@ export function PlatformConfigFlow({
           allow_from: allowFrom.trim(),
           bound_peer: boundPeer.trim(),
         })
-        toast.success(t('messagingChannelCreated', language))
+        await messagingApi.reload().catch(() => {})
+        const probe = created?.id
+          ? await resourcesApi.test('platform', created.id)
+          : { ok: true, latency_ms: 0 }
+        if (probe.ok) {
+          toast.success(
+            t('messagingChannelCreated', language) +
+              ` · ${t('resourcesTestOk', language, { ms: String(probe.latency_ms ?? 0) })}`
+          )
+        } else {
+          toast.success(t('messagingChannelCreated', language))
+          toast.error(probe.error || t('resourcesTestFailed', language))
+        }
       }
       await onDone()
     } catch (e) {
@@ -395,6 +407,19 @@ export function PlatformConfigFlow({
         <p className="text-[11px] text-strand-text-muted">
           {t('resourceFlow.steps.platform.d3', language)}
         </p>
+        {alertsEnabled &&
+        !['telegram', 'discord', 'slack'].includes(schema.type) ? (
+          <p className="text-[11px] text-strand-gold">
+            Chat can bind on this platform. Autopilot pause / Safe Mode alerts
+            currently push through console Telegram, Discord, or Slack.
+          </p>
+        ) : null}
+        {schema.type === 'telegram' && alertsEnabled && !boundPeer.trim() ? (
+          <p className="text-[11px] text-strand-gold">
+            Telegram alerts need a bound chat id. Message the bot once, then
+            paste the chat id here.
+          </p>
+        ) : null}
         <div className="flex justify-end gap-2 pt-1">
           <button
             type="button"

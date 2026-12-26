@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { useDismissable } from '../../hooks/useDismissable'
 import type { Exchange } from '../../types'
 import { t, type Language } from '../../i18n/translations'
 import { api } from '../../lib/api'
@@ -313,6 +314,7 @@ export function ExchangeConfigModal({
   onStepChange,
 }: ExchangeConfigModalProps) {
   const { user } = useAuth()
+  useDismissable(!embedded, onClose)
   // Step: 0 = select exchange, 1 = configure
   const editingExchange = editingExchangeId
     ? allExchanges?.find((e) => e.id === editingExchangeId)
@@ -339,6 +341,7 @@ export function ExchangeConfigModal({
   const [webCryptoStatus, setWebCryptoStatus] =
     useState<WebCryptoCheckStatus>('idle')
   const [showBinanceGuide, setShowBinanceGuide] = useState(false)
+  useDismissable(showGuide, () => setShowGuide(false))
 
   // Aster fields
   const [asterUser, setAsterUser] = useState('')
@@ -1110,10 +1113,10 @@ export function ExchangeConfigModal({
                   />
                   <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
                     {language === 'zh'
-                      ? 'Autopilot 仍需要你自己的 AI 模型 Key。模拟账户会出现在 Mainnet 和 Testnet 两个视图里。'
+                      ? 'AI 策略仍需要你自己的模型 Key；网格策略只需这个模拟账户。模拟账户会出现在 Mainnet 和 Testnet 两个视图里。'
                       : language === 'id'
-                        ? 'Autopilot tetap membutuhkan kunci model AI Anda. Akun simulasi tampil di tampilan Mainnet dan Testnet.'
-                        : 'Autopilot still needs your own AI model key. The paper account appears in both Mainnet and Testnet views.'}
+                        ? 'Strategi AI tetap membutuhkan kunci model Anda; strategi grid cukup dengan akun simulasi ini. Akun simulasi tampil di tampilan Mainnet dan Testnet.'
+                        : 'AI strategies still need your own model key; grid strategies can run on this paper account alone. The paper account appears in both Mainnet and Testnet views.'}
                   </p>
                 </div>
               )}

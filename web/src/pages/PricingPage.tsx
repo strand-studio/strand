@@ -8,8 +8,6 @@ import {
   Zap,
 } from 'lucide-react'
 import { Link } from 'react-router'
-import { useState } from 'react'
-import { PageSearch } from '../components/common/PageSearch'
 import HeaderBar from '../components/common/HeaderBar'
 import { SiteFooter } from '../components/common/SiteFooter'
 import { useAuth } from '../contexts/AuthContext'
@@ -44,7 +42,6 @@ export function PricingPage() {
   const { user, token, logout } = useAuth()
   const { language, setLanguage } = useLanguage()
   const isLoggedIn = Boolean(user && token)
-  const [pageQuery, setPageQuery] = useState('')
 
   const tiers: Tier[] = [
     {
@@ -277,23 +274,8 @@ export function PricingPage() {
             </div>
           </section>
 
-          <div className="strand-page-search-row" style={{ padding: '0 24px' }}>
-            <PageSearch
-              value={pageQuery}
-              onChange={setPageQuery}
-              language={language}
-            />
-          </div>
           <section className="pricing-tiers" aria-label="Plans">
-            {tiers
-              .filter((tier) =>
-                !pageQuery.trim()
-                  ? true
-                  : `${tier.name} ${tier.blurb} ${tier.highlights.join(' ')}`
-                      .toLowerCase()
-                      .includes(pageQuery.trim().toLowerCase())
-              )
-              .map((tier) => (
+            {tiers.map((tier) => (
               <article
                 key={tier.id}
                 className={`pricing-tier${tier.featured ? ' is-featured' : ''}`}

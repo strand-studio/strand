@@ -581,14 +581,19 @@ func (tm *TraderManager) LoadUserTradersFromStore(st *store.Store, userID string
 			}
 		}
 
-		if aiModelCfg == nil {
-			logger.Infof("⚠️ AI model %s for trader %s does not exist, skipping", traderCfg.AIModelID, traderCfg.Name)
-			continue
-		}
+		gridLaunch := traderUsesGrid(st, traderCfg)
+		if !gridLaunch {
+			if aiModelCfg == nil {
+				logger.Infof("⚠️ AI model %s for trader %s does not exist, skipping", traderCfg.AIModelID, traderCfg.Name)
+				continue
+			}
 
-		if !aiModelCfg.Enabled {
-			logger.Infof("⚠️ AI model %s for trader %s is not enabled, skipping", traderCfg.AIModelID, traderCfg.Name)
-			continue
+			if !aiModelCfg.Enabled {
+				logger.Infof("⚠️ AI model %s for trader %s is not enabled, skipping", traderCfg.AIModelID, traderCfg.Name)
+				continue
+			}
+		} else if aiModelCfg == nil {
+			aiModelCfg = &store.AIModel{Provider: "grid", Enabled: true, Name: "grid"}
 		}
 
 		// Find exchange config from already queried list
@@ -681,14 +686,19 @@ func (tm *TraderManager) LoadTradersFromStore(st *store.Store) error {
 			}
 		}
 
-		if aiModelCfg == nil {
-			logger.Infof("⚠️  AI model %s for trader %s does not exist, skipping", traderCfg.AIModelID, traderCfg.Name)
-			continue
-		}
+		gridLaunch := traderUsesGrid(st, traderCfg)
+		if !gridLaunch {
+			if aiModelCfg == nil {
+				logger.Infof("⚠️  AI model %s for trader %s does not exist, skipping", traderCfg.AIModelID, traderCfg.Name)
+				continue
+			}
 
-		if !aiModelCfg.Enabled {
-			logger.Infof("⚠️  AI model %s for trader %s is not enabled, skipping", traderCfg.AIModelID, traderCfg.Name)
-			continue
+			if !aiModelCfg.Enabled {
+				logger.Infof("⚠️  AI model %s for trader %s is not enabled, skipping", traderCfg.AIModelID, traderCfg.Name)
+				continue
+			}
+		} else if aiModelCfg == nil {
+			aiModelCfg = &store.AIModel{Provider: "grid", Enabled: true, Name: "grid"}
 		}
 
 		// Get exchange config
@@ -734,6 +744,12 @@ func (tm *TraderManager) LoadTradersFromStore(st *store.Store) error {
 func (tm *TraderManager) addTraderFromStore(traderCfg *store.Trader, aiModelCfg *store.AIModel, exchangeCfg *store.Exchange, st *store.Store) error {
 	if _, exists := tm.traders[traderCfg.ID]; exists {
 		return fmt.Errorf("trader ID '%s' already exists", traderCfg.ID)
+	}
+	if aiModelCfg == nil {
+		if !traderUsesGrid(st, traderCfg) {
+			return fmt.Errorf("AI model for trader %s is missing", traderCfg.Name)
+		}
+		aiModelCfg = &store.AIModel{Provider: "grid", Enabled: true, Name: "grid"}
 	}
 
 	// Load strategy config (must have strategy)
@@ -871,4 +887,27 @@ func (tm *TraderManager) addTraderFromStore(traderCfg *store.Trader, aiModelCfg 
 	// Runtime restore is AutoStartRunningTraders. Starting here as well
 	// launched a second Autopilot loop on every process restart.
 	return nil
+}
+
+func traderUsesGrid(st *store.Store, traderCfg *store.Trader) bool {
+	if st == nil || traderCfg == nil || strings.TrimSpace(traderCfg.StrategyID) == "" {
+		return false
+	}
+	strat, err := st.Strategy().Get(traderCfg.UserID, traderCfg.StrategyID)
+	if err != nil || strat == nil {
+		return false
+	}
+	cfg, err := strat.ParseConfig()
+	if err != nil || cfg == nil {
+		return false
+	}
+	if cfg.GridConfig != nil && strings.TrimSpace(cfg.GridConfig.Symbol) != "" {
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(cfg.StrategyType)) {
+	case "grid", "grid_strategy", "grid-trading", "grid trading", "grid_trading", "grid strategy":
+		return true
+	default:
+		return false
+	}
 }

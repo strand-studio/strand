@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 interface TooltipProps {
   content: string
@@ -7,9 +7,26 @@ interface TooltipProps {
 
 export function Tooltip({ content, children }: TooltipProps) {
   const [show, setShow] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!show) return
+    const close = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setShow(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShow(false)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [show])
 
   return (
-    <div className="relative inline-block">
+    <div className="relative inline-block" ref={rootRef}>
       <div
         onMouseEnter={() => setShow(true)}
         onMouseLeave={() => setShow(false)}

@@ -194,9 +194,20 @@
       meta.textContent = `${this.venue.toUpperCase()} · ${this.symbol}`;
       toolbar.appendChild(meta);
 
+      const timeLabel = document.createElement("div");
+      timeLabel.dataset.fbTime = "1";
+      timeLabel.style.cssText =
+        "font-size:11px;color:var(--text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:8px;";
+      const offset = -new Date().getTimezoneOffset();
+      const offsetHours = Math.trunc(Math.abs(offset) / 60);
+      const offsetMinutes = Math.abs(offset) % 60;
+      timeLabel.title = `UTC${offset >= 0 ? "+" : "-"}${offsetHours}${offsetMinutes ? ":" + String(offsetMinutes).padStart(2, "0") : ""}`;
+      toolbar.appendChild(timeLabel);
+      this.timeEl = timeLabel;
+
       const host = document.createElement("div");
       host.dataset.fbHost = "1";
-      host.style.cssText = "flex:1;min-height:0;height:calc(100% - 38px);width:100%;";
+      host.style.cssText = "flex:1;min-height:0;height:auto;width:100%;";
 
       const wrap = document.createElement("div");
       wrap.style.cssText = "height:100%;display:flex;flex-direction:column;background:var(--panel-bg);";
@@ -206,6 +217,20 @@
       this.root = wrap;
       this.host = host;
       this.metaEl = meta;
+    }
+
+    formatChartTime(time, includeDate = true) {
+      let date;
+      if (typeof time === "number") date = new Date(time * 1000);
+      else if (typeof time === "string") date = new Date(time);
+      else if (time && typeof time === "object")
+        date = new Date(time.year, time.month - 1, time.day);
+      if (!date || Number.isNaN(date.getTime())) return "";
+      const pad = (n) => String(n).padStart(2, "0");
+      const day = `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+      const clock = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      if (this.resolution === "1D") return `${date.getFullYear()}-${day}`;
+      return includeDate ? `${day} ${clock}` : clock;
     }
 
     createChart() {
@@ -225,10 +250,37 @@
         rightPriceScale: { borderColor: colors.border },
         timeScale: {
           borderColor: colors.border,
+          visible: true,
           timeVisible: true,
           secondsVisible: false,
+          ticksVisible: true,
+          borderVisible: true,
+          minimumHeight: 30,
+          tickMarkMaxCharacterLength: 10,
+          tickMarkFormatter: (time, type) => {
+            const label =
+              this.resolution === "1D" || type <= 2
+                ? this.formatChartTime(time, true).split(" ")[0]
+                : this.formatChartTime(time, false);
+            const scale = this.chart?.timeScale();
+            const x = scale?.timeToCoordinate(time);
+            if (x != null) {
+              const half = label.length * 3.6 + 2;
+              if (x < half || x > scale.width() - half) return "";
+            }
+            return label;
+          },
+        },
+        localization: {
+          timeFormatter: (time) => this.formatChartTime(time, true),
         },
         crosshair: { mode: 1 },
+      });
+      this.chart.subscribeCrosshairMove((param) => {
+        if (!this.timeEl || this.disposed) return;
+        const last = this.candles[this.candles.length - 1];
+        const time = param && param.time != null ? param.time : last?.time;
+        this.timeEl.textContent = time != null ? this.formatChartTime(time, true) : "";
       });
 
       const candleOpts = {
@@ -267,7 +319,14 @@
             horzLines: { color: colors.grid },
           },
           rightPriceScale: { borderColor: colors.border },
-          timeScale: { borderColor: colors.border },
+          timeScale: {
+            borderColor: colors.border,
+            visible: true,
+            timeVisible: true,
+            ticksVisible: true,
+            borderVisible: true,
+            minimumHeight: 28,
+          },
         });
         this.series?.applyOptions({
           upColor: colors.up,
@@ -298,16 +357,28 @@
         interval: resolutions[this.resolution] || "1h",
         limit: String(limit),
       });
-      const res = await fetch("/api/planning/candles?" + qs.toString(), {
+      let res = await fetch("/api/planning/candles?" + qs.toString(), {
         credentials: "same-origin",
         headers: this.authHeaders(),
       });
+      // Support guest charts on servers that have not yet been restarted.
+      if (res.status === 401 && !localStorage.getItem("auth_token")) {
+        const publicQuery = new URLSearchParams({
+          exchange: this.venue,
+          symbol: this.symbol,
+          interval: resolutions[this.resolution] || "1h",
+          limit: String(limit),
+        });
+        res = await fetch("/api/klines?" + publicQuery.toString(), {
+          credentials: "same-origin",
+        });
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Market data request failed");
       const rows = Array.isArray(data.candles) ? data.candles : Array.isArray(data) ? data : [];
       return rows
         .map((c) => {
-          let time = Number(c.time ?? c.Time ?? 0);
+          let time = Number(c.time ?? c.Time ?? c.openTime ?? 0);
           if (time > 1e12) time = Math.floor(time / 1000);
           return {
             time,
@@ -346,6 +417,7 @@
             last.close
           ).toLocaleString()}`;
         }
+        if (this.timeEl) this.timeEl.textContent = this.formatChartTime(last.time, true);
         if (!quiet) this.chart?.timeScale().fitContent();
       } else if (!quiet) {
         this.onStatus("No candles for this market", true);

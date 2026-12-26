@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { isGuest } from '../../lib/guest'
 import { t, type Language } from '../../i18n/translations'
+import { translateText } from '../../i18n/runtime'
 
 export function TradeOrderTicket({
   language,
@@ -57,14 +59,22 @@ export function TradeOrderTicket({
           aria-pressed={kind === 'market'}
           onClick={() => setKind('market')}
         >
-          {t('tradeMarket', language)}
+          <span translate="no">
+            {language === 'en'
+              ? t('tradeMarket', language)
+              : translateText('Market order', language)}
+          </span>
         </button>
         <button
           type="button"
           aria-pressed={kind === 'limit'}
           onClick={() => setKind('limit')}
         >
-          {t('tradeLimit', language)}
+          <span translate="no">
+            {language === 'en'
+              ? t('tradeLimit', language)
+              : translateText('Limit order', language)}
+          </span>
         </button>
       </div>
       <label>
@@ -129,7 +139,7 @@ export function TradeOrderTicket({
           disabled={busy}
           onClick={onConnect}
         >
-          {t('tradeConnectAccount', language)}
+          {isGuest() ? t('signIn', language) : t('tradeConnectAccount', language)}
         </button>
       )}
       <p className="trade-ticket-note">{t('pageTradeLiveNotice', language)}</p>

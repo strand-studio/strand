@@ -39,6 +39,7 @@ export function AgentConfigPanel({
   const [saving, setSaving] = useState(false)
   const [step, setStep] = useState<FlowStep>(initialAgentId ? 1 : 0)
   const [workspace, setWorkspace] = useState<MessagingWorkspace | null>(null)
+  const [probeError, setProbeError] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -80,9 +81,12 @@ export function AgentConfigPanel({
       // with Not logged in / Please run /login.
       const probe = await resourcesApi.test('agent', workspace.agent_type)
       if (!probe.ok) {
-        toast.error(probe.error || t('resourcesAgentNotReady', language))
+        const message = probe.error || t('resourcesAgentNotReady', language)
+        setProbeError(message)
+        toast.error(message)
         return
       }
+      setProbeError('')
 
       const next = await messagingApi.saveWorkspace({
         agent_type: workspace.agent_type,
@@ -236,6 +240,11 @@ export function AgentConfigPanel({
         <p className="text-[11px] text-strand-text-muted">
           {t('resourcesAgentConfigDesc', language)}
         </p>
+        {probeError ? (
+          <p className="text-xs text-red-400" role="alert">
+            {probeError}
+          </p>
+        ) : null}
         <div className="flex justify-end gap-2 pt-1">
           <button
             type="button"

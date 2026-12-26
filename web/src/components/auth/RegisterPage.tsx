@@ -1,3 +1,4 @@
+import { AuthPreferences } from './AuthPreferences'
 import React, { useEffect, useState } from 'react'
 import { ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
@@ -109,6 +110,7 @@ export function RegisterPage() {
 
         <section className="flex items-center justify-center p-6 sm:p-12 relative">
           <div className="w-full max-w-sm">
+            <AuthPreferences />
             <div className="lg:hidden flex flex-col items-center gap-3 mb-10">
               <Link
                 to="/"

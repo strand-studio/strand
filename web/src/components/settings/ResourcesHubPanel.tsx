@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useNetwork } from '../../contexts/NetworkContext'
-import { t } from '../../i18n/translations'
+import { t, type Language } from '../../i18n/translations'
 import { api } from '../../lib/api'
 import { exchangeOnNetwork } from '../../lib/marketNetwork'
 import {
@@ -35,6 +35,7 @@ import { ModelConfigModal } from '../trader/ModelConfigModal'
 import { AgentConfigPanel } from './AgentConfigPanel'
 import { PlatformConfigFlow } from './PlatformConfigFlow'
 import { ResourceDetailPanel } from './ResourceDetailPanel'
+import { SettingEditRow } from './SettingEditRow'
 import {
   BindingRuleBadge,
   BindingRuleText,
@@ -80,6 +81,10 @@ export function ResourcesHubPanel({ query = '' }: { query?: string }) {
     alert_platform_ids: [],
   })
   const [savingDefaults, setSavingDefaults] = useState(false)
+  const [editingDefaults, setEditingDefaults] = useState(false)
+  const [defaultsDraft, setDefaultsDraft] = useState<ResourceDefaults | null>(
+    null
+  )
 
   const [configuredModels, setConfiguredModels] = useState<AIModel[]>([])
   const [supportedModels, setSupportedModels] = useState<AIModel[]>([])
@@ -294,15 +299,27 @@ export function ResourcesHubPanel({ query = '' }: { query?: string }) {
     }
   }
 
+  const openDefaultsEditor = () => {
+    setDefaultsDraft({ ...defaults, alert_platform_ids: [...(defaults.alert_platform_ids || [])] })
+    setEditingDefaults(true)
+  }
+
+  const closeDefaultsEditor = () => {
+    setEditingDefaults(false)
+    setDefaultsDraft(null)
+  }
+
   const saveDefaults = async () => {
+    const payload = defaultsDraft || defaults
     setSavingDefaults(true)
     try {
-      const next = await resourcesApi.saveDefaults(defaults)
+      const next = await resourcesApi.saveDefaults(payload)
       setDefaults(next)
       if (next.default_model_id) {
         setPreferredModelId(next.default_model_id)
       }
       toast.success(t('resourcesDefaultsSaved', language))
+      closeDefaultsEditor()
     } catch (e) {
       toast.error(
         e instanceof Error
@@ -315,11 +332,12 @@ export function ResourcesHubPanel({ query = '' }: { query?: string }) {
   }
 
   const toggleAlertPlatform = (id: string) => {
-    setDefaults((d) => {
-      const set = new Set(d.alert_platform_ids || [])
+    setDefaultsDraft((d) => {
+      const current = d || defaults
+      const set = new Set(current.alert_platform_ids || [])
       if (set.has(id)) set.delete(id)
       else set.add(id)
-      return { ...d, alert_platform_ids: Array.from(set) }
+      return { ...current, alert_platform_ids: Array.from(set) }
     })
   }
 
@@ -725,134 +743,165 @@ export function ResourcesHubPanel({ query = '' }: { query?: string }) {
       />
 
       <section className="space-y-3 border-t border-strand-border/40 pt-6">
-        <div className="flex items-center justify-between gap-3">
-          <h4 className="text-sm font-medium text-strand-text">
-            {t('resourcesSceneDefaults', language)}
-          </h4>
-          <button
-            type="button"
-            disabled={savingDefaults}
-            onClick={() => void saveDefaults()}
-            className="text-xs px-3 py-1.5 rounded-lg bg-strand-gold text-strand-bg font-medium disabled:opacity-50"
-          >
-            {t('save', language)}
-          </button>
-        </div>
-        <p className="text-xs text-strand-text-muted">
-          {t('resourcesSceneHint', language)}
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs text-strand-text-muted">
-            {t('resourcesDefaultModel', language)}
-            <select
-              className="mt-1 w-full rounded-lg border border-strand-border/50 bg-strand-bg-lighter px-3 py-2 text-sm text-strand-text"
-              value={defaults.default_model_id}
-              onChange={(e) =>
-                setDefaults((d) => ({ ...d, default_model_id: e.target.value }))
-              }
-            >
-              <option value="">{t('resourcesAuto', language)}</option>
-              {(overview?.models || [])
-                .filter((m) => m.enabled !== false)
-                .map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {String(m.name || m.id)}
-                    {m.last_test_ok === false && m.tested ? ' ✗' : ''}
-                    {preferredLocal === m.id ? ' ★' : ''}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label className="block text-xs text-strand-text-muted">
-            {t('resourcesDefaultAgent', language)}
-            <select
-              className="mt-1 w-full rounded-lg border border-strand-border/50 bg-strand-bg-lighter px-3 py-2 text-sm text-strand-text"
-              value={defaults.default_agent_id}
-              onChange={(e) =>
-                setDefaults((d) => ({ ...d, default_agent_id: e.target.value }))
-              }
-            >
-              <option value="">{t('resourcesAuto', language)}</option>
-              {(overview?.agents || [])
-                .filter((a) => a.enabled !== false)
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                    {a.configured ? ' · in use' : ''}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label className="block text-xs text-strand-text-muted sm:col-span-2">
-            {t('resourcesDefaultExchange', language)}
-            <select
-              className="mt-1 w-full rounded-lg border border-strand-border/50 bg-strand-bg-lighter px-3 py-2 text-sm text-strand-text"
-              value={defaults.default_exchange_id}
-              onChange={(e) =>
-                setDefaults((d) => ({
-                  ...d,
-                  default_exchange_id: e.target.value,
-                }))
-              }
-            >
-              <option value="">{t('resourcesAuto', language)}</option>
-              {(overview?.exchanges || [])
-                .filter(
-                  (e) =>
-                    e.enabled !== false && exchangeOnNetwork(e, isTestnet)
-                )
-                .map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {String(e.account_name || e.name || e.id)}
-                    {e.last_test_ok === false && e.tested ? ' ✗' : ''}
-                  </option>
-                ))}
-            </select>
-          </label>
-        </div>
-
-        <div className="space-y-2">
-          <p className="text-xs font-medium text-strand-text-muted">
-            {t('resourcesAlertPlatforms', language)}
-          </p>
-          <p className="text-[11px] text-strand-text-muted">
-            {t('resourcesAlertHint', language)}
-          </p>
-          {(overview?.platforms || []).filter((p) => p.alerts_enabled)
-            .length === 0 ? (
-            <p className="text-xs text-strand-text-muted">
-              {t('resourcesNoAlertPlatforms', language)}{' '}
-              <a
-                href="#resource-platforms"
-                className="text-strand-gold hover:underline"
+        <SettingEditRow
+          title={t('resourcesSceneDefaults', language)}
+          value={[
+            `${t('resourcesDefaultModel', language)}: ${
+              (overview?.models || []).find((m) => m.id === defaults.default_model_id)
+                ?.name || t('resourcesAuto', language)
+            }`,
+            `${t('resourcesDefaultAgent', language)}: ${
+              (overview?.agents || []).find((a) => a.id === defaults.default_agent_id)
+                ?.name || t('resourcesAuto', language)
+            }`,
+            `${t('resourcesDefaultExchange', language)}: ${
+              (overview?.exchanges || []).find(
+                (e) => e.id === defaults.default_exchange_id
+              )?.account_name ||
+              (overview?.exchanges || []).find(
+                (e) => e.id === defaults.default_exchange_id
+              )?.name ||
+              t('resourcesAuto', language)
+            }`,
+          ].join(' · ')}
+          hint={t('resourcesSceneHint', language)}
+          actionLabel={t('settingsChange', language)}
+          cancelLabel={t('cancel', language)}
+          open={editingDefaults}
+          onOpen={openDefaultsEditor}
+          onClose={closeDefaultsEditor}
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-xs text-strand-text-muted">
+              {t('resourcesDefaultModel', language)}
+              <select
+                className="mt-1 w-full rounded-lg border border-strand-border/50 bg-strand-bg-lighter px-3 py-2 text-sm text-strand-text"
+                value={(defaultsDraft || defaults).default_model_id}
+                onChange={(e) =>
+                  setDefaultsDraft((d) => ({
+                    ...(d || defaults),
+                    default_model_id: e.target.value,
+                  }))
+                }
               >
-                {t('messagingTab', language)}
-              </a>
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {(overview?.platforms || [])
-                .filter((p) => p.alerts_enabled && p.enabled !== false)
-                .map((p) => {
-                  const on = (defaults.alert_platform_ids || []).includes(p.id)
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => toggleAlertPlatform(p.id)}
-                      className={`text-xs px-2.5 py-1 rounded-lg border transition-colors ${
-                        on
-                          ? 'border-strand-gold bg-strand-gold/10 text-strand-gold'
-                          : 'border-strand-border/50 text-strand-text-muted'
-                      }`}
-                    >
-                      {String(p.name || p.id)}
-                    </button>
+                <option value="">{t('resourcesAuto', language)}</option>
+                {(overview?.models || [])
+                  .filter((m) => m.enabled !== false)
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {String(m.name || m.id)}
+                      {m.last_test_ok === false && m.tested ? ' ✗' : ''}
+                      {preferredLocal === m.id ? ' ★' : ''}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="block text-xs text-strand-text-muted">
+              {t('resourcesDefaultAgent', language)}
+              <select
+                className="mt-1 w-full rounded-lg border border-strand-border/50 bg-strand-bg-lighter px-3 py-2 text-sm text-strand-text"
+                value={(defaultsDraft || defaults).default_agent_id}
+                onChange={(e) =>
+                  setDefaultsDraft((d) => ({
+                    ...(d || defaults),
+                    default_agent_id: e.target.value,
+                  }))
+                }
+              >
+                <option value="">{t('resourcesAuto', language)}</option>
+                {(overview?.agents || [])
+                  .filter((a) => a.enabled !== false)
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                      {a.configured ? ' · in use' : ''}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="block text-xs text-strand-text-muted sm:col-span-2">
+              {t('resourcesDefaultExchange', language)}
+              <select
+                className="mt-1 w-full rounded-lg border border-strand-border/50 bg-strand-bg-lighter px-3 py-2 text-sm text-strand-text"
+                value={(defaultsDraft || defaults).default_exchange_id}
+                onChange={(e) =>
+                  setDefaultsDraft((d) => ({
+                    ...(d || defaults),
+                    default_exchange_id: e.target.value,
+                  }))
+                }
+              >
+                <option value="">{t('resourcesAuto', language)}</option>
+                {(overview?.exchanges || [])
+                  .filter(
+                    (e) =>
+                      e.enabled !== false && exchangeOnNetwork(e, isTestnet)
                   )
-                })}
-            </div>
-          )}
-        </div>
+                  .map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {String(e.account_name || e.name || e.id)}
+                      {e.last_test_ok === false && e.tested ? ' ✗' : ''}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-strand-text-muted">
+              {t('resourcesAlertPlatforms', language)}
+            </p>
+            <p className="text-[11px] text-strand-text-muted">
+              {t('resourcesAlertHint', language)}
+            </p>
+            {(overview?.platforms || []).filter((p) => p.alerts_enabled)
+              .length === 0 ? (
+              <p className="text-xs text-strand-text-muted">
+                {t('resourcesNoAlertPlatforms', language)}{' '}
+                <a
+                  href="#resource-platforms"
+                  className="text-strand-gold hover:underline"
+                >
+                  {t('messagingTab', language)}
+                </a>
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {(overview?.platforms || [])
+                  .filter((p) => p.alerts_enabled && p.enabled !== false)
+                  .map((p) => {
+                    const on = (
+                      (defaultsDraft || defaults).alert_platform_ids || []
+                    ).includes(p.id)
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => toggleAlertPlatform(p.id)}
+                        className={`text-xs px-2.5 py-1 rounded-lg border transition-colors ${
+                          on
+                            ? 'border-strand-gold bg-strand-gold/10 text-strand-gold'
+                            : 'border-strand-border/50 text-strand-text-muted'
+                        }`}
+                      >
+                        {String(p.name || p.id)}
+                      </button>
+                    )
+                  })}
+              </div>
+            )}
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              disabled={savingDefaults}
+              onClick={() => void saveDefaults()}
+              className="text-xs px-3 py-1.5 rounded-lg bg-strand-gold text-strand-bg font-medium disabled:opacity-50"
+            >
+              {t('save', language)}
+            </button>
+          </div>
+        </SettingEditRow>
       </section>
 
       <ResourceSection
@@ -1045,7 +1094,7 @@ export function ResourcesHubPanel({ query = '' }: { query?: string }) {
           </p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-strand-border/40">
-            <table className="w-full text-left text-xs">
+            <table className="resources-permission-table w-full text-left text-xs">
               <thead className="bg-strand-bg-lighter text-strand-text-muted">
                 <tr>
                   <th className="px-3 py-2 font-medium">
@@ -1109,7 +1158,7 @@ export function ResourcesHubPanel({ query = '' }: { query?: string }) {
 
 function permissionLabel(
   value: string | undefined,
-  language: 'en' | 'zh' | 'id'
+  language: Language
 ) {
   if (value === 'yes') return t('resourcesPermissionYes', language)
   if (value === 'no') return t('resourcesPermissionNo', language)
@@ -1147,7 +1196,7 @@ function ResourcesUsageStrip({
   onBudgetSaved,
 }: {
   usage?: ResourcesUsage
-  language: 'en' | 'zh' | 'id'
+  language: Language
   onBudgetSaved?: () => void
 }) {
   const spend = usage?.spend
@@ -1162,6 +1211,7 @@ function ResourcesUsageStrip({
     budget > 0 ? String(budget) : ''
   )
   const [savingBudget, setSavingBudget] = useState(false)
+  const [editingBudget, setEditingBudget] = useState(false)
 
   useEffect(() => {
     setDraftBudget(budget > 0 ? String(budget) : '')
@@ -1177,6 +1227,7 @@ function ResourcesUsageStrip({
     try {
       await resourcesApi.saveUsageBudget(next)
       toast.success(t('resourcesUsageBudgetSaved', language))
+      setEditingBudget(false)
       onBudgetSaved?.()
     } catch (e) {
       toast.error(
@@ -1199,9 +1250,6 @@ function ResourcesUsageStrip({
       </div>
       <p className="text-[11px] text-strand-text-muted leading-relaxed">
         {t('resourcesUsageDesc', language)}
-      </p>
-      <p className="text-[11px] text-strand-text-muted leading-relaxed">
-        {t('resourcesUsageBudgetHint', language)}
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="min-w-0">
@@ -1245,29 +1293,48 @@ function ResourcesUsageStrip({
         </div>
       </div>
       <div className="space-y-2">
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="min-w-0 flex-1">
-            <span className="text-[11px] text-strand-text-muted">
-              {t('resourcesUsageBudget', language)}
-            </span>
-            <input
-              type="number"
-              min={0}
-              step="0.01"
-              value={draftBudget}
-              onChange={(e) => setDraftBudget(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-strand-border/50 bg-strand-bg px-2 py-1.5 text-sm tabular-nums text-strand-text"
-            />
-          </label>
-          <button
-            type="button"
-            disabled={savingBudget}
-            onClick={() => void saveBudget()}
-            className="text-xs px-3 py-1.5 rounded-lg bg-strand-gold text-strand-bg font-medium disabled:opacity-50"
-          >
-            {t('resourcesUsageSaveBudget', language)}
-          </button>
-        </div>
+        <SettingEditRow
+          title={t('resourcesUsageBudget', language)}
+          value={budget > 0 ? formatUsd(budget) : t('settingsNotSet', language)}
+          hint={t('resourcesUsageBudgetHint', language)}
+          actionLabel={
+            budget > 0 ? t('settingsChange', language) : t('settingsSet', language)
+          }
+          cancelLabel={t('cancel', language)}
+          open={editingBudget}
+          onOpen={() => {
+            setDraftBudget(budget > 0 ? String(budget) : '')
+            setEditingBudget(true)
+          }}
+          onClose={() => {
+            setDraftBudget(budget > 0 ? String(budget) : '')
+            setEditingBudget(false)
+          }}
+        >
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-0 flex-1">
+              <span className="text-[11px] text-strand-text-muted">
+                {t('resourcesUsageBudget', language)}
+              </span>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={draftBudget}
+                onChange={(e) => setDraftBudget(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-strand-border/50 bg-strand-bg px-2 py-1.5 text-sm tabular-nums text-strand-text"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={savingBudget}
+              onClick={() => void saveBudget()}
+              className="text-xs px-3 py-1.5 rounded-lg bg-strand-gold text-strand-bg font-medium disabled:opacity-50"
+            >
+              {t('resourcesUsageSaveBudget', language)}
+            </button>
+          </div>
+        </SettingEditRow>
         {budget > 0 ? (
           <div className="space-y-1.5">
             <div className="flex items-baseline justify-between gap-3 text-[11px]">
@@ -1404,7 +1471,7 @@ function ResourceSection({
   viewingKey: string | null
   onToggleView: (key: string | null) => void
   hint?: string
-  language: 'en' | 'zh' | 'id'
+  language: Language
 }) {
   return (
     <section id={id} className="space-y-3 border-t border-strand-border/40 pt-6">

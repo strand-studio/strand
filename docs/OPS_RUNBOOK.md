@@ -14,6 +14,18 @@ docker compose logs -f api    # first boot runs `strand config init` into the vo
 
 First boot writes `/data/config.toml` and `/data/.env` (random `JWT_SECRET` + `STRAND_API_TOKEN`) inside the `strand-data` volume.
 
+### Prebuilt images
+
+Build both images locally for the target server architecture:
+
+```bash
+docker buildx build --platform linux/amd64 --load -f docker/Dockerfile.backend -t strand-api:release .
+docker buildx build --platform linux/amd64 --load -f docker/Dockerfile.frontend -t strand-web:release .
+docker save strand-api:release strand-web:release | gzip > strand-images.tar.gz
+```
+
+Load the archive on the server with `docker load -i strand-images.tar.gz`. Before exposing a new instance, create its first administrator through a private connection or the `strand register` CLI.
+
 ### Production checklist
 
 | Item | What to do |

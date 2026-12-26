@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { cssVar, observeChartTheme } from '../../lib/themeColors'
 import {
   createChart,
   type IChartApi,
@@ -42,7 +43,7 @@ export function ChatKlineSpark({
       height,
       layout: {
         background: { color: 'transparent' },
-        textColor: '#94a3b8',
+        textColor: cssVar('--text-secondary', '#94a3b8'),
       },
       grid: {
         vertLines: { visible: false },
@@ -65,7 +66,11 @@ export function ChatKlineSpark({
       if (ref.current) chart.applyOptions({ width: ref.current.clientWidth })
     }
     window.addEventListener('resize', onResize)
+    const stopTheme = observeChartTheme(() => {
+      chart.applyOptions({ layout: { textColor: cssVar('--text-secondary', '#94a3b8') } })
+    })
     return () => {
+      stopTheme()
       window.removeEventListener('resize', onResize)
       chart.remove()
       chartRef.current = null

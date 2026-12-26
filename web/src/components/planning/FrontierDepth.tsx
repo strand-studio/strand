@@ -18,10 +18,12 @@ export function FrontierDepth({
   venue,
   symbol,
   testnet,
+  onLive,
 }: {
   venue: string
   symbol: string
   testnet: boolean
+  onLive?: (live: boolean) => void
 }) {
   const [book, setBook] = useState<Depth | null>(null)
   const [error, setError] = useState('')
@@ -49,9 +51,12 @@ export function FrontierDepth({
             source: next.source,
           })
           setError('')
+          onLive?.(true)
         })
         .catch(() => {
-          if (active) setError('Order book unavailable')
+          if (!active) return
+          setError('Order book unavailable')
+          onLive?.(false)
         })
     }
     load()
@@ -60,7 +65,7 @@ export function FrontierDepth({
       active = false
       window.clearInterval(id)
     }
-  }, [venue, symbol, testnet])
+  }, [venue, symbol, testnet, onLive])
 
   const asks = useMemo(
     () => withTotal((book?.asks || []).slice(0, 12)),
@@ -126,7 +131,14 @@ export function FrontierDepth({
               </li>
             ))}
           </ol>
-          <div className="frontier-depth-spread">{spread}</div>
+          <div className="frontier-depth-spread">
+            <span>
+              {bids[0]
+                ? Number(bids[0].px).toLocaleString('en-US', { maximumFractionDigits: 8 })
+                : '—'}
+            </span>
+            <small>Spread {spread}</small>
+          </div>
           <ol className="frontier-depth-bids">
             {bids.map((row) => (
               <li key={`b-${row.px}-${row.sz}`}>

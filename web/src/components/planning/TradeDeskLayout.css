@@ -1,0 +1,602 @@
+.trade-desk {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--canvas, var(--background));
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+.trade-desk-canvas {
+  position: relative;
+  width: 100%;
+}
+.trade-desk-panel {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--panel-bg);
+  border: 2px solid var(--canvas, var(--background));
+}
+.trade-desk-panel.is-dragging {
+  opacity: 0.65;
+}
+.trade-desk-panel.is-maximized {
+  box-shadow: var(--shadow-lg);
+}
+.trade-desk-handle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 6px 0 8px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  flex: 0 0 30px;
+  background: var(--panel-bg);
+}
+.trade-desk-handle > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trade-desk-grip {
+  flex: none;
+  opacity: 0.65;
+}
+.trade-desk-handle:active {
+  cursor: grabbing;
+}
+.trade-desk-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px !important;
+  min-height: 24px !important;
+  min-width: 24px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  color: var(--text-secondary);
+}
+.strand-shell .planning-page.trade-terminal .trade-desk-actions button:hover {
+  background: var(--panel-bg-hover) !important;
+  color: var(--text-primary);
+}
+.trade-desk-body {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.trade-desk-panel:has(> .trade-desk-body.is-sticky) {
+  overflow: clip;
+}
+.trade-desk-body.is-sticky {
+  position: sticky;
+  top: 0;
+  flex: 0 0 auto;
+  max-height: 100%;
+}
+.trade-desk-body > * {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+
+.trade-desk-resize {
+  position: absolute;
+  z-index: 12;
+  touch-action: none;
+  user-select: none;
+}
+.trade-desk-resize-n,
+.trade-desk-resize-s {
+  left: 10px;
+  right: 10px;
+  height: 6px;
+  cursor: row-resize;
+}
+.trade-desk-resize-n { top: 0; }
+.trade-desk-resize-s { bottom: 0; }
+.trade-desk-resize-e,
+.trade-desk-resize-w {
+  top: 10px;
+  bottom: 10px;
+  width: 6px;
+  cursor: col-resize;
+}
+.trade-desk-resize-e { right: 0; }
+.trade-desk-resize-w { left: 0; }
+.trade-desk-resize-se,
+.trade-desk-resize-sw,
+.trade-desk-resize-ne,
+.trade-desk-resize-nw {
+  width: 12px;
+  height: 12px;
+  z-index: 13;
+}
+.trade-desk-resize-se { right: 0; bottom: 0; cursor: nwse-resize; }
+.trade-desk-resize-nw { left: 0; top: 0; cursor: nwse-resize; }
+.trade-desk-resize-sw { left: 0; bottom: 0; cursor: nesw-resize; }
+.trade-desk-resize-ne { right: 0; top: 0; cursor: nesw-resize; }
+.trade-desk-resize:hover,
+.trade-desk-resize:focus-visible {
+  background: color-mix(in srgb, var(--accent, var(--brand)) 55%, transparent);
+  outline: none;
+}
+.trade-desk-resize-se::after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--text-secondary);
+  border-bottom: 1.5px solid var(--text-secondary);
+  opacity: 0.55;
+}
+.trade-desk-preview {
+  position: absolute;
+  z-index: 25;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 2px solid var(--accent, var(--brand));
+  background: color-mix(in srgb, var(--accent, var(--brand)) 18%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.trade-desk-preview span {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--panel-bg);
+  color: var(--text-primary);
+  font-size: 12px;
+  box-shadow: var(--shadow-md);
+}
+body.trade-desk-dragging,
+body.trade-desk-dragging * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+body.trade-desk-resizing {
+  user-select: none !important;
+}
+body.trade-desk-dragging iframe,
+body.trade-desk-resizing iframe {
+  pointer-events: none;
+}
+
+.trade-desk-menu {
+  position: fixed;
+  z-index: 3000;
+  width: 210px;
+  padding: 5px;
+  box-sizing: border-box;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--panel-bg);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.trade-desk-menu-label {
+  padding: 6px 8px 4px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+.strand-shell .trade-desk-menu button,
+.trade-desk-menu button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  font-size: 12px;
+  cursor: pointer;
+}
+.trade-desk-menu button:hover,
+.trade-desk-menu button:focus-visible {
+  background: var(--panel-bg-hover);
+  outline: none;
+}
+
+/* Panel contents stay within their own boundaries and scroll independently. */
+.strand-shell .planning-page.trade-terminal .trade-desk .planning-chart-pane,
+.strand-shell .planning-page.trade-terminal .trade-desk .planning-assistant,
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-depth,
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-portfolio {
+  display: flex;
+  flex-direction: column;
+  position: static;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 0;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: auto;
+  box-sizing: border-box;
+  background: var(--panel-bg);
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .planning-chart-pane {
+  overflow: hidden;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .planning-chart-frame {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .planning-chart {
+  flex: 1 1 0;
+  width: 100%;
+  height: 100% !important;
+  min-height: 0 !important;
+  border: 0;
+  overflow: hidden;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .planning-execution-band {
+  flex: 0 1 auto;
+  max-height: 30%;
+  overflow: auto;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .trade-market-head {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 8;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .trade-market-strip {
+  min-height: 48px;
+  padding: 6px 12px;
+  gap: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .trade-market-strip > * {
+  flex-shrink: 0;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .trade-market-popover {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  max-height: 320px;
+  overflow: auto;
+  box-shadow: var(--shadow-lg);
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .planning-chart-pane > details {
+  flex: 0 0 auto;
+  max-height: 40%;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-advanced > summary {
+  padding: 5px 12px;
+  font-size: 11px;
+  line-height: 18px;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .strand-fallback-toolbar {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .strand-fallback-toolbar button {
+  flex-shrink: 0;
+}
+
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-portfolio {
+  display: block;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: auto;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-portfolio .frontier-account {
+  padding: 14px 16px;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-account > header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-account > header h2 {
+  font-size: 14px;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-account-actions {
+  width: auto;
+  margin-left: auto;
+  align-items: center;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-account-actions .frontier-long,
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-account-actions .frontier-short {
+  display: none;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-portfolio > .planning-tools {
+  margin: 0;
+  padding: 0 16px;
+  border-top: 1px solid var(--line);
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-portfolio > .frontier-plan-deck {
+  border-top: 1px solid var(--line);
+  background: var(--panel-bg);
+}
+.strand-shell .planning-page.trade-terminal .trade-desk summary:focus {
+  outline: none;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk summary:focus-visible {
+  outline: 2px solid var(--accent, var(--brand));
+  outline-offset: -2px;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-count {
+  background: var(--panel-bg-hover);
+  color: var(--text-secondary);
+}
+
+.strand-shell .planning-page.trade-terminal .trade-desk .planning-assistant > * {
+  flex-shrink: 0;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .trade-ticket {
+  padding: 12px;
+  gap: 12px;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .trade-ticket input:not([type='checkbox']),
+.strand-shell .planning-page.trade-terminal .trade-desk .trade-ticket select {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .trade-ticket-check input {
+  width: 14px;
+  height: 14px;
+  min-height: 0;
+  margin: 0;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .trade-ticket-meta {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  gap: 8px;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .trade-ticket-submit:not(.is-long):not(.is-short) {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+:where(html[data-theme='dark']) .strand-shell .planning-page.trade-terminal .trade-desk .trade-ticket-submit:not(.is-long):not(.is-short) {
+  background: #3459c9;
+  color: #fff;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .trade-connections-slot {
+  margin-top: auto;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .trade-connections-slot .frontier-connections {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .trade-connections-slot .frontier-connections > button {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  text-align: left;
+  background: transparent;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .trade-connections-slot .frontier-connections b {
+  font-size: 12px;
+  font-weight: 500;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .trade-connections-slot .frontier-funds-metric {
+  width: 100%;
+  justify-content: space-between;
+  border: 0;
+  padding: 0;
+  white-space: normal;
+}
+
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-depth > * {
+  flex-shrink: 0;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-depth-head,
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-depth li {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-depth ol {
+  padding: 0;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-depth li {
+  padding-top: 4px;
+  padding-bottom: 4px;
+  font-size: 12px;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-depth li > b,
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-depth li > span {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-depth li > b {
+  font-weight: 500;
+  text-align: left;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-depth-spread {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-depth-spread small {
+  font-weight: 400;
+}
+
+.trade-terminal #chart-container table,
+.trade-terminal .tv-lightweight-charts table {
+  margin: 0 !important;
+}
+.trade-terminal #chart-container td,
+.trade-terminal #chart-container th,
+.trade-terminal .tv-lightweight-charts td,
+.trade-terminal .tv-lightweight-charts th {
+  padding: 0 !important;
+  border: 0 !important;
+}
+.trade-terminal #chart-container tr,
+.trade-terminal .tv-lightweight-charts tr {
+  border: 0 !important;
+  background: transparent !important;
+}
+
+@media (max-width: 900px) {
+  .trade-desk {
+    overflow-y: auto;
+  }
+  .trade-desk-canvas {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .trade-desk-panel {
+    position: relative;
+    flex: 0 0 auto;
+    width: 100%;
+    height: 420px;
+  }
+  .trade-desk-panel[data-panel='chart'] {
+    height: 520px;
+  }
+  .trade-desk-panel[data-panel='ticket'] {
+    height: 620px;
+  }
+  .trade-desk-handle {
+    cursor: default;
+    touch-action: auto;
+  }
+  .trade-desk-grip {
+    display: none;
+  }
+  .strand-shell .planning-page.trade-terminal .trade-desk .frontier-account > header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .strand-shell .planning-page.trade-terminal .trade-desk .frontier-account-actions {
+    margin-left: 0;
+  }
+}
+
+.strand-shell .planning-page.trade-terminal .trade-desk [data-panel='chart'] .trade-desk-body {
+  container-type: inline-size;
+  container-name: trade-chart;
+}
+@container trade-chart (max-width: 1100px) {
+  .strand-shell .planning-page.trade-terminal .trade-desk .trade-market-strip {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    overflow: visible;
+  }
+  .strand-shell .planning-page.trade-terminal .trade-desk .trade-strip-field > span {
+    display: none;
+  }
+}
+@container trade-chart (max-width: 560px) {
+  .strand-shell .planning-page.trade-terminal .trade-desk .strand-fallback-toolbar [data-fb-meta] {
+    display: none;
+  }
+  .strand-shell .planning-page.trade-terminal .trade-desk .strand-fallback-toolbar [data-fb-time] {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 900px) {
+  .strand-shell .planning-page.trade-terminal .trade-desk-actions button[aria-pressed] {
+    display: none;
+  }
+}
+
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-account-link {
+  color: var(--text-secondary) !important;
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .frontier-account-link:hover {
+  color: var(--text-primary) !important;
+}
+
+.strand-shell .planning-page.trade-terminal .trade-desk [data-panel='book'] .trade-desk-body {
+  container-type: inline-size;
+  container-name: trade-book;
+}
+@container trade-book (max-width: 215px) {
+  .strand-shell .planning-page.trade-terminal .trade-desk .frontier-depth-head,
+  .strand-shell .planning-page.trade-terminal .trade-desk .frontier-depth li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding-left: 6px;
+    padding-right: 6px;
+    font-size: 11px;
+  }
+  .strand-shell .planning-page.trade-terminal .trade-desk .frontier-depth-head > :nth-child(3),
+  .strand-shell .planning-page.trade-terminal .trade-desk .frontier-depth li > span:last-child {
+    display: none;
+  }
+}
+.strand-shell .planning-page.trade-terminal .trade-desk .trade-ticket-sides button {
+  white-space: nowrap;
+  padding-left: 4px;
+  padding-right: 4px;
+}
